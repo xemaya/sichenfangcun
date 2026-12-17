@@ -104,7 +104,7 @@ function quickAfterPlay(state, action, aiColor) {
 function actionSortKey(action) {
   if (action.type === 'clamp') return `${action.line}:${action.sign}`;
   if (action.type === 'pass') return 'pass';
-  return `${action.cardId}:${action.cell}:${action.target ?? 'x'}:${action.skipTarget ? 's' : ''}`;
+  return `${action.cardId}:${action.cell}`;
 }
 
 function rankActions(actions) {

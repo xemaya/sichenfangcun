@@ -54,7 +54,7 @@ export const PERSONAS = [
     level: '高手',
     seal: '律',
     accent: '#69a7bd',
-    blurb: '拨齿、焊表、算准四十四分；每一步都替你记着。',
+    blurb: '拨向、焊表、算准四十四分；每一步都替你记着。',
     deck: [...AI_RECOMMENDED_DECK],
     startLine: '九格之内，每一齿都有它的时刻。',
     playLines: [

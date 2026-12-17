@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CARDS, RECOMMENDED_DECK, AI_RECOMMENDED_DECK, validateDeck } from '../src/game/cards.js';
+import { CARDS, BOILER_ACTIONS, RECOMMENDED_DECK, AI_RECOMMENDED_DECK, validateDeck } from '../src/game/cards.js';
 import {
   BASE_THRESHOLD,
   LINE_IDS,
   applyClamp,
+  cardPorts,
   cardValueInLine,
   cellLabel,
   cellLines,
@@ -18,8 +19,8 @@ import {
   passTurn,
   playCard,
   setCardForTest,
-  targetOptions,
   createEmptyLines,
+  rotateDirection,
 } from '../src/game/engine.js';
 
 const RED_DECK = ['01', '02', '03', '04', '05', '06', '07', '08'];
@@ -31,15 +32,8 @@ function fresh(redHand = [], blueHand = []) {
     for (const id of deck) if (base.length < 8 && !base.includes(id)) base.push(id);
     return base;
   };
-  const s = createGame(filler(RED_DECK, redHand), filler(BLUE_DECK, blueHand), {
-    redHand: (() => {
-      // createGame 要求 5 张，测试里随后会直接覆盖 hands。
-      return undefined;
-    })(),
-    rng: makeRng(100),
-  });
+  const s = createGame(filler(RED_DECK, redHand), filler(BLUE_DECK, blueHand), { rng: makeRng(100) });
   s.hands = { red: [...redHand], blue: [...blueHand] };
-  // 测试中常只放零到几张手牌；补一张不会影响盘面的牌，避免“双方均无牌”提前终局。
   if (s.hands.red.length === 0) s.hands.red.push('01');
   if (s.hands.blue.length === 0) s.hands.blue.push('03');
   s.phase = 'playing';
@@ -59,19 +53,26 @@ function makeBlank(s, cell, cardId, owner) {
   inst.bonus = 0;
   inst.drain = 0;
   inst.shield = 0;
-  inst.arrowBonus = 0;
   return s;
 }
 
-test('15 张原型卡齐全，编号、稀有度、基础点与箭头初始方向符合规则书', () => {
+test('v1.2 零文字卡：15 张卡、5 种锅炉动作、1~4 个铜嘴端口', () => {
   assert.equal(CARDS.length, 15);
   assert.deepEqual(CARDS.map((c) => c.id), Array.from({ length: 15 }, (_, i) => String(i + 1).padStart(2, '0')));
   assert.equal(new Set(CARDS.map((c) => c.name)).size, 15);
   assert.equal(CARDS.filter((c) => c.rarity === '普通').length, 7);
   assert.equal(CARDS.filter((c) => c.rarity === '稀有').length, 4);
   assert.equal(CARDS.filter((c) => c.rarity === '神兽').length, 4);
-  assert.equal(CARDS.find((c) => c.id === '08').arrow.initialDir, 1);
-  assert.equal(CARDS.find((c) => c.id === '14').arrow.initialDir, 0);
+  assert.deepEqual(Object.keys(BOILER_ACTIONS).sort(), ['boost', 'relief', 'shift', 'siphon', 'valve']);
+  for (const c of CARDS) {
+    assert.ok(BOILER_ACTIONS[c.action], `${c.name} 缺少锅炉动作`);
+    assert.ok(c.ports.length >= 1 && c.ports.length <= 4, `${c.name} 的铜嘴必须 1~4 个`);
+    assert.equal(new Set(c.ports).size, c.ports.length);
+    assert.ok(c.faceValue);
+    assert.equal(c.arrow, undefined);
+  }
+  assert.equal(CARDS.find((c) => c.id === '08').bias.dir, 'right');
+  assert.equal(CARDS.find((c) => c.id === '14').bias.dir, 'up');
   assert.equal(validateDeck(RECOMMENDED_DECK).ok, true);
   assert.equal(validateDeck(AI_RECOMMENDED_DECK).ok, true);
   assert.equal(validateDeck(RECOMMENDED_DECK.slice(0, 7)).ok, false);
@@ -97,343 +98,293 @@ test('开局：双方从 8 张卡组抽 5，红方先手，蓝方持一次微调
   }
 });
 
-test('08 箭头：朝右时横行 8、竖列 4；07 顺时针拧转后转为朝下并额外 +1', () => {
-  let s = fresh(['07'], []);
-  put(s, 1, '08', 'blue'); // R1C2，初始朝右
+test('端口方向随 90° 旋转：有铜嘴的方向转，没铜嘴的方向保持平滑', () => {
+  assert.equal(rotateDirection('up', 1), 'right');
+  assert.equal(rotateDirection('right', 1), 'down');
+  const inst = { cardId: '04', rotation: 1 };
+  assert.deepEqual(cardPorts(inst).sort(), ['down', 'right'].sort());
+  const inst2 = { cardId: '08', rotation: 0 };
+  assert.deepEqual(cardPorts(inst2), ['right']);
+  inst2.rotation = 2;
+  assert.deepEqual(cardPorts(inst2), ['left']);
+});
+
+test('08 偏压：右侧端口朝横时 8/4，旋转后切换为 4/8', () => {
+  const s = fresh([], []);
+  put(s, 1, '08', 'blue', { rotation: 0 });
   assert.equal(cardValueInLine(s, 1, s.board[1], 'r0'), 8);
   assert.equal(cardValueInLine(s, 1, s.board[1], 'c1'), 4);
-
-  const res = playCard(s, { cardId: '07', cell: 0, target: 1 });
-  s = res.state;
-  assert.equal(s.board[1].rotation, 2); // 朝右 → 朝下（顺时针 90°）
-  assert.equal(s.board[1].arrowBonus, 5);
+  s.board[1].rotation = 1;
   assert.equal(cardValueInLine(s, 1, s.board[1], 'r0'), 4);
-  assert.equal(cardValueInLine(s, 1, s.board[1], 'c1'), 9);
-  assert.equal(computeLineData(s, 'r0').total, 7); // 07=3 + 08=4
-  assert.equal(computeLineData(s, 'c1').total, 9);
-  assert.equal(res.steps.some((st) => st.events.some((ev) => ev.type === 'rotate' && ev.arrowGain)), true);
+  assert.equal(cardValueInLine(s, 1, s.board[1], 'c1'), 8);
 });
 
-test('14 零号肥鸟：自身朝上为竖列 +4，并同时拧转所有相邻带箭头卡牌', () => {
-  let s = fresh([], ['14']);
-  put(s, 1, '08', 'blue'); // R1C2，朝右
-  put(s, 0, '13', 'red'); // 无箭头邻牌不应被拧
-  put(s, 2, '02', 'blue');
-  s.turn = 'blue';
-  const res = playCard(s, { cardId: '14', cell: 4 }); // 中心，邻接 1
-  s = res.state;
-  const afterWhirl = res.steps.find((st) => st.kind === 'onPlay').state;
-  assert.equal(afterWhirl.board[1].rotation, 2); // 08 被顺时针拧到朝下
-  assert.equal(afterWhirl.board[1].arrowBonus, 4); // 双旋不增加箭头加成
-  assert.equal(afterWhirl.board[4].rotation, 0);
-  assert.equal(afterWhirl.board[0].rotation, 0); // 无箭头卡不转
-  assert.equal(cardValueInLine(afterWhirl, 4, afterWhirl.board[4], 'c1'), 8);
-  assert.equal(cardValueInLine(afterWhirl, 4, afterWhirl.board[4], 'r1'), 4);
-  assert.equal(cardValueInLine(afterWhirl, 1, afterWhirl.board[1], 'c1'), 8);
-  // c1: 14=8 + 08（拧后朝下）=8 = 16 → 触发爆表，并列最高的 08 与 14 一起被裁。
-  // 这也验证了旋转结果在爆表检定前就已生效。
-  assert.equal(s.board[4].blank, true);
-  assert.equal(s.board[1].blank, true);
-  assert.equal(s.board[2].blank, false);
-});
-
-test('11 守宫：顶行 7 点；中心 3 点且免裁', () => {
-  let s = fresh(['05'], []);
-  put(s, 4, '11', 'red');
-  assert.equal(cardValueInLine(s, 4, s.board[4], 'r1'), 3);
-  assert.equal(cardValueInLine(s, 4, s.board[4], 'c1'), 3);
-  assert.equal(isProtected(s, 4, s.board[4]), true);
-
-  s = fresh([], []);
-  put(s, 1, '11', 'red');
-  assert.equal(cardValueInLine(s, 1, s.board[1], 'r0'), 7);
-  assert.equal(cardValueInLine(s, 1, s.board[1], 'c1'), 7);
-  assert.equal(isProtected(s, 1, s.board[1]), false);
-});
-
-test('02 黄油卷 + 03 炸鱼摊：同行/同列互相 +2；落子时不在场则给右侧邻牌 +1', () => {
-  let s = fresh(['03'], []);
-  put(s, 0, '02', 'blue');
-  let res = playCard(s, { cardId: '03', cell: 3 }); // R2C1：与 02 同 C1
-  s = res.state;
-  assert.equal(cardValueInLine(s, 0, s.board[0], 'c0'), 7); // 5 + 2
-  assert.equal(cardValueInLine(s, 3, s.board[3], 'c0'), 6); // 4 + 2
-  // 规则书说“两张牌各自获得 +2 点”：所以 03 在另一条横行上也按加值后的 6 点计入
-  assert.equal(cardValueInLine(s, 3, s.board[3], 'r1'), 6);
-  assert.equal(s.board[0].bonus, 0);
-  assert.equal(res.steps.some((st) => st.events.some((ev) => ev.type === 'pepperRight')), false);
-
-  // 没有巴顿叔时：右侧邻牌 +1（包含敌牌）
-  s = fresh(['03'], []);
-  put(s, 1, '05', 'blue');
-  res = playCard(s, { cardId: '03', cell: 0 });
-  s = res.state;
-  assert.equal(s.board[1].bonus, 1);
-  assert.equal(s.board[1].cardId, '05');
-  assert.equal(s.lines.r0.alarm, 0); // 05 是测试摆上的，未经过它的 On-Play
-  assert.equal(res.steps.some((st) => st.events.some((ev) => ev.type === 'pepperRight')), true);
-  assert.equal(computeLineData(s, 'r0').total, 11); // 03=4 + 05=7
-});
-
-test('05 闹钟虫：所在横行红线永久 -2，满 12 即过载', () => {
-  let s = fresh(['05'], []);
-  const res = playCard(s, { cardId: '05', cell: 1 });
-  s = res.state;
-  assert.equal(s.lines.r0.alarm, 2);
-  assert.equal(computeLineData(s, 'r0').threshold, 12);
-  assert.equal(computeLineData(s, 'r1').threshold, 14);
-  assert.equal(res.steps.some((st) => st.events.some((ev) => ev.type === 'alarm')), true);
-});
-
-test('06 偷秒谷鸟：优先吸取上下敌方卡牌 2 点，自身 +2', () => {
-  let s = fresh(['06'], []);
-  put(s, 1, '11', 'blue'); // 顶行 7 点
-  put(s, 7, '02', 'red'); // 下方是己方
-  assert.deepEqual(targetOptions(s, '06', 4, 'red'), [1]); // 只列敌方（优先）
-  let res = playCard(s, { cardId: '06', cell: 4 }); // 未指定 target，自动选优先目标
-  s = res.state;
-  const afterEffect = res.steps.find((st) => st.kind === 'onPlay').state;
-  assert.equal(afterEffect.board[1].drain, 2);
-  assert.equal(cardValueInLine(afterEffect, 1, afterEffect.board[1], 'c1'), 5);
-  assert.equal(afterEffect.board[4].bonus, 2);
-  assert.equal(cardValueInLine(afterEffect, 4, afterEffect.board[4], 'r1'), 5);
-  assert.equal(res.steps.some((st) => st.events.some((ev) => ev.type === 'steal')), true);
-  // c1: 5 + 5 + 5 = 15 > 14 → 三张 5 点并列最高，全部被裁
-  assert.equal(s.board[1].blank, true);
-  assert.equal(s.board[4].blank, true);
-  assert.equal(s.board[7].blank, true);
-});
-
-test('06 偷秒谷鸟：没有敌方邻牌时不吸自己人，静默发动', () => {
-  let s = fresh(['06'], []);
+test('02 增压光环：只给端口相邻的己方牌 +2；旋转后方向也跟着转', () => {
+  const s = fresh([], []);
   put(s, 1, '02', 'red');
-  assert.deepEqual(targetOptions(s, '06', 4, 'red'), []);
-  const res = playCard(s, { cardId: '06', cell: 4 });
-  assert.equal(res.state.board[1].drain, 0);
-  assert.equal(res.state.board[4].bonus, 0);
-  assert.equal(res.state.board[4].blank, false);
+  put(s, 0, '04', 'red'); // 左侧 → +2
+  put(s, 2, '04', 'red'); // 右侧 → +2
+  put(s, 4, '04', 'red'); // 下方空向 → 不+
+  put(s, 5, '04', 'blue'); // 敌方 → 不+
+  assert.equal(cardValueInLine(s, 0, s.board[0], 'r0'), 3);
+  assert.equal(cardValueInLine(s, 2, s.board[2], 'r0'), 3);
+  assert.equal(cardValueInLine(s, 4, s.board[4], 'r1'), 1);
+  assert.equal(cardValueInLine(s, 5, s.board[5], 'c2'), 1);
+  s.board[1].rotation = 1; // 左右 → 上下
+  assert.equal(cardValueInLine(s, 4, s.board[4], 'c1'), 3);
+  assert.equal(cardValueInLine(s, 0, s.board[0], 'r0'), 1);
 });
 
-test('04 露水护盾：挡下裁剪后本轮挂起，下一次动作再重新检定', () => {
-  let s = fresh(['04'], []);
-  put(s, 0, '11', 'red'); // 顶行 7
-  put(s, 2, '05', 'blue'); // 6（摆牌不触发闹钟）
-  s.lines.r0.clamp = 2; // 测试预设：让 R1 总量 7+1+6+2=16
-  const res = playCard(s, { cardId: '04', cell: 1, target: 0 });
-  s = res.state;
-  const bursts = res.steps.filter((st) => st.kind === 'burst').map((st) => st.events[0]);
-  assert.equal(bursts.length, 1);
-  assert.deepEqual(bursts[0].shieldCells, [0]);
-  assert.deepEqual(bursts[0].cutCells, []);
-  assert.equal(bursts[0].shieldedUids[0], 'red-11');
-  assert.equal(s.board[0].shield, 0);
-  assert.equal(s.board[0].blank, false); // 同一股超压不会追斩
-  assert.equal(s.board[1].blank, false); // 04 自己 1 点不是最大
-  assert.equal(computeLineData(s, 'r0').overloaded, true);
-  assert.equal(s.turn, 'blue');
-
-  // 新动作开启新的一轮结算：护盾已经碎了，这次 11 被裁
-  const next = playCard(s, { cardId: '03', cell: 8 });
-  const nextBursts = next.steps.filter((st) => st.kind === 'burst').map((st) => st.events[0]);
-  assert.equal(nextBursts.length, 1);
-  assert.equal(nextBursts[0].cutCells.includes(0), true);
-  assert.equal(next.state.board[0].blank, true);
-});
-
-test('01 空白晒纸：免疫裁剪；行/列每次爆表各永久 +4', () => {
-  let s = fresh(['02'], []);
-  put(s, 0, '01', 'blue');
-  put(s, 1, '05', 'blue');
-  put(s, 2, '11', 'blue'); // 顶行 7
-  s.lines.r0.alarm = 2; // 05 曾经落子留下的永久乱鸣
-  assert.equal(computeLineData(s, 'r0').threshold, 12);
-  assert.equal(computeLineData(s, 'r0').total, 15);
-
-  const res = playCard(s, { cardId: '02', cell: 6 }); // 在别处落子，仍会重检所有战线
-  s = res.state;
-  assert.equal(s.board[2].blank, true); // 11 以 7 点最高被裁
-  assert.equal(s.board[0].blank, false);
-  assert.equal(s.board[0].bonus, 4);
-  assert.equal(cardValueInLine(s, 0, s.board[0], 'r0'), 6);
-  assert.equal(computeLineData(s, 'r0').total, 12); // 6 + 05 的 6 = 12 安全
-  assert.equal(computeLineData(s, 'r0').overloaded, false);
-});
-
-test('09 黄铜备忘匣：只数落子前已存在的空白废纸，每张 +3', () => {
-  let s = fresh(['09'], []);
-  makeBlank(s, 0, '04', 'red');
-  makeBlank(s, 1, '03', 'blue');
-  const res = playCard(s, { cardId: '09', cell: 5 });
-  s = res.state;
-  assert.equal(s.board[5].bonus, 6);
-  assert.equal(cardValueInLine(s, 5, s.board[5], 'r1'), 8);
-  assert.equal(cardValueInLine(s, 5, s.board[5], 'c2'), 8);
-  assert.equal(res.steps.some((st) => st.events.some((ev) => ev.type === 'reclaim' && ev.blanks === 2 && ev.gain === 6)), true);
-});
-
-test('10 四四街钟：落子后行/列恰好两张 4 点牌便焊死；焊死后 >红线也不裁剪', () => {
-  let s = fresh(['10'], []);
-  makeBlank(s, 0, '04', 'red');
-  makeBlank(s, 1, '03', 'blue');
-  put(s, 2, '04', 'blue');
-  put(s, 3, '08', 'red', { rotation: 0 }); // 箭头朝上：横行 4、竖列 8
-  put(s, 5, '09', 'blue', { bonus: 6 }); // 2 + 6 = 8
-  assert.equal(computeLineData(s, 'r1').total, 12); // 4 + 8，未落 10 前安全
-  const res = playCard(s, { cardId: '10', cell: 4 });
-  s = res.state;
-  assert.equal(s.lines.r1.weld, true);
-  assert.equal(s.lines.c1.weld, false);
-  assert.equal(computeLineData(s, 'r1').total, 16);
-  assert.equal(computeLineData(s, 'r1').weld, true);
-  assert.equal(computeLineData(s, 'r1').overloaded, false);
+test('03 增压喷气：上下端口相邻的牌不分敌我各 +2', () => {
+  const s = fresh(['03'], []);
+  put(s, 1, '04', 'blue');
+  put(s, 7, '04', 'red');
+  const res = playCard(s, { cardId: '03', cell: 4 });
+  const after = res.steps.find((st) => st.kind === 'onPlay').state;
+  assert.equal(after.board[1].bonus, 2);
+  assert.equal(after.board[7].bonus, 2);
+  assert.equal(cardValueInLine(after, 1, after.board[1], 'r0'), 3);
+  assert.equal(cardValueInLine(after, 7, after.board[7], 'r2'), 3);
+  const injects = res.steps.find((st) => st.kind === 'onPlay').events.filter((e) => e.type === 'inject');
+  assert.equal(injects.length, 2);
+  assert.deepEqual(injects.map((e) => e.direction).sort(), ['down', 'up']);
+  assert.equal(computeLineData(res.state, 'c1').total, 10); // 1+4+1+2+2
   assert.equal(res.steps.some((st) => st.kind === 'burst'), false);
-  assert.equal(s.board[5].blank, false); // 8 点盒子没有被裁
-  const weldStep = res.steps.find((st) => st.kind === 'weld');
-  assert.deepEqual(weldStep.events[0].lines, ['r1']);
 });
 
-test('10 四四街钟：三张 4 点牌不算“恰好两张”，不焊死', () => {
+test('04 固封：只给上方与右方的己方邻居扣防爆栓', () => {
+  const s = fresh(['04'], []);
+  for (const cell of [1, 3, 5, 7]) put(s, cell, '04', cell === 5 ? 'blue' : 'red');
+  const res = playCard(s, { cardId: '04', cell: 4 });
+  const after = res.state;
+  assert.equal(after.board[1].shield, 1); // 上方己方
+  assert.equal(after.board[5].shield, 0); // 右方但敌方
+  assert.equal(after.board[3].shield, 0); // 左方
+  assert.equal(after.board[7].shield, 0); // 下方
+  const shields = res.steps.find((st) => st.kind === 'onPlay').events.filter((e) => e.type === 'shield');
+  assert.equal(shields.length, 1);
+  assert.equal(shields[0].direction, 'up');
+});
+
+test('05 限阀：左右横标只降本横行红线；满 12 即爆', () => {
+  const s = fresh(['05'], []);
+  const res = playCard(s, { cardId: '05', cell: 1 });
+  assert.equal(res.state.lines.r0.alarm, 2);
+  assert.equal(computeLineData(res.state, 'r0').threshold, 12);
+  assert.equal(computeLineData(res.state, 'r1').threshold, 14);
+  assert.equal(computeLineData(res.state, 'c1').threshold, 14);
+  assert.equal(res.steps.some((st) => st.events.some((ev) => ev.type === 'alarm' && ev.line === 'r0')), true);
+});
+
+test('06 抽压：只吸上方的敌方 2 点；下方、己方、无邻牌都不偷', () => {
+  let s = fresh(['06'], []);
+  put(s, 1, '04', 'blue'); // 上方敌方 1 → 3
+  let res = playCard(s, { cardId: '06', cell: 4 });
+  let after = res.steps.find((st) => st.kind === 'onPlay').state;
+  assert.equal(after.board[1].drain, 2);
+  assert.equal(after.board[4].bonus, 2);
+  assert.equal(cardValueInLine(after, 1, after.board[1], 'c1'), 0); // 1-2 钳到 0
+  assert.equal(cardValueInLine(after, 4, after.board[4], 'r1'), 5);
+
+  s = fresh(['06'], []);
+  put(s, 7, '04', 'blue'); // 下方敌方：不理
+  put(s, 1, '04', 'red'); // 上方己方：不偷
+  res = playCard(s, { cardId: '06', cell: 4 });
+  after = res.steps.find((st) => st.kind === 'onPlay').state;
+  assert.equal(after.board[7].drain, 0);
+  assert.equal(after.board[1].drain, 0);
+  assert.equal(after.board[4].bonus, 0);
+  assert.equal(res.steps.some((st) => st.events.some((ev) => ev.type === 'steal')), false);
+});
+
+test('07 拨向：只拧右侧邻居 90° 并永久 +1；不需要选目标', () => {
+  const s = fresh(['07'], []);
+  put(s, 5, '08', 'blue', { rotation: 0 }); // 右侧相邻
+  put(s, 3, '08', 'blue', { rotation: 0 }); // 左侧，不应被拧
+  const actions = legalPlayActions(s);
+  assert.equal(actions.every((a) => a.cardId !== '07' || (a.cell >= 0 && !('target' in a))), true);
+  assert.equal(actions.some((a) => a.target != null || a.skipTarget), false);
+  const res = playCard(s, { cardId: '07', cell: 4 });
+  const after = res.state;
+  assert.equal(after.board[5].rotation, 1);
+  assert.equal(after.board[5].bonus, 1);
+  assert.equal(after.board[3].rotation, 0);
+  // 08 的偏压也被拧到竖轴；基础 +1 让它纵列 9、横行 5
+  assert.equal(cardValueInLine(after, 5, after.board[5], 'r1'), 5);
+  assert.equal(cardValueInLine(after, 5, after.board[5], 'c2'), 9);
+});
+
+test('09 抽压：只数四个端口相邻的空白废纸，每张 +3', () => {
+  const s = fresh(['09'], []);
+  makeBlank(s, 1, '04', 'red');
+  makeBlank(s, 5, '04', 'blue');
+  makeBlank(s, 7, '04', 'red');
+  makeBlank(s, 0, '04', 'blue'); // 远，不算
+  const res = playCard(s, { cardId: '09', cell: 4 });
+  const after = res.steps.find((st) => st.kind === 'onPlay').state;
+  assert.equal(after.board[4].bonus, 9);
+  assert.equal(cardValueInLine(after, 4, after.board[4], 'r1'), 11);
+  assert.equal(res.steps.some((st) => st.events.some((ev) => ev.type === 'reclaim' && ev.blanks === 3 && ev.gain === 9)), true);
+});
+
+test('10 固封锁：本横行总气压恰好 8 或 12 才焊死（仅横行）', () => {
   let s = fresh(['10'], []);
-  put(s, 3, '08', 'red', { rotation: 0 }); // 横行 4
-  put(s, 5, '03', 'blue'); // 基础 4（同行无 02 巴顿叔，保持 4）
-  // 放入 10 后，R2 有三张 4 点牌 → 不焊死；总量 12 仍安全
-  const res = playCard(s, { cardId: '10', cell: 4 });
-  s = res.state;
-  assert.equal(computeLineData(s, 'r1').total, 12);
-  assert.equal(s.lines.r1.weld, false);
+  put(s, 4, '04', 'blue'); // 1
+  put(s, 5, '06', 'red'); // 3
+  let res = playCard(s, { cardId: '10', cell: 3 }); // 4 + 1 + 3 = 8
+  assert.equal(computeLineData(res.state, 'r1').total, 8);
+  assert.equal(res.state.lines.r1.weld, true);
+  assert.equal(res.state.lines.c1.weld, false);
+  assert.equal(res.state.lines.c0.weld, false);
+  assert.deepEqual(res.steps.find((st) => st.kind === 'weld').events[0].lines, ['r1']);
+  assert.equal(res.state.board[4].blank, false);
+
+  s = fresh(['10'], []);
+  put(s, 4, '08', 'red'); // 朝右：横行 8
+  res = playCard(s, { cardId: '10', cell: 3 }); // 4+8=12
+  assert.equal(computeLineData(res.state, 'r1').total, 12);
+  assert.equal(res.state.lines.r1.weld, true);
+
+  s = fresh(['10'], []);
+  res = playCard(s, { cardId: '10', cell: 3 }); // 只有 4 点 → 不锁
+  assert.equal(computeLineData(res.state, 'r1').total, 4);
+  assert.equal(res.state.lines.r1.weld, false);
   assert.equal(res.steps.some((st) => st.kind === 'weld'), false);
 });
 
-test('12 茶壶河狸：存活时所在行/列红线 +4；被裁后扩容失效并重新检爆', () => {
-  let s = fresh([], []);
-  s.turn = 'blue';
-  put(s, 0, '12', 'blue'); // R1C1
-  put(s, 1, '15', 'red');
-  put(s, 2, '11', 'red'); // 顶行 7，另受 15 同行 +2 → 9
-  s.lines.r0.alarm = 2; // 旧闹钟留下的 -2
-  // 现在 R1：12(4) + 15(3) + 11(9) = 16；红线 14-2+4 = 16，恰好安全。
-  assert.equal(computeLineData(s, 'r0').total, 16);
-  assert.equal(computeLineData(s, 'r0').threshold, 16);
-  assert.equal(computeLineData(s, 'r0').overloaded, false);
+test('11 边界感应：顶行朝上的端口 +2；只发一枚防爆栓，用掉不补', () => {
+  let s = fresh(['06', '01'], ['04', '03']);
+  put(s, 1, '11', 'red');
+  put(s, 2, '05', 'blue', { bonus: 0 });
+  let res = playCard(s, { cardId: '06', cell: 6 }); // 06 在 R3C1，不碰 R1；顶行 13 安全
+  let after = res.state;
+  assert.equal(cardValueInLine(after, 1, after.board[1], 'r0'), 7);
+  assert.equal(after.board[1].shield, 1);
+  assert.equal(after.board[1].boundaryAwarded, true);
+  assert.equal(res.steps.some((st) => st.events.some((ev) => ev.type === 'boundary')), true);
 
-  // 蓝方用 +2 微调夹把 R1 推到 18 > 16。
-  // 15 的横行优先裁剪先裁敌方：即使 11 有 9 点，也先裁蓝方 12。
-  // 12 被裁后红线掉回 12，此时 15+11+夹 = 14 > 12，再触发第二次裁剪，裁 11。
-  const res = applyClamp(s, 'r0', 2);
-  s = res.state;
-  const bursts = res.steps.filter((st) => st.kind === 'burst').map((st) => st.events[0]);
-  assert.equal(bursts.length, 2);
-  assert.deepEqual(bursts[0].cutCells, [0]); // 12
-  assert.deepEqual(bursts[1].cutCells, [2]); // 11
-  assert.equal(s.board[0].blank, true);
-  assert.equal(s.board[2].blank, true);
-  assert.equal(s.board[1].blank, false); // 15 作为己方最后才可能被裁
-  assert.equal(computeLineData(s, 'r0').threshold, 12); // 14 - alarm 2
-  assert.equal(computeLineData(s, 'r0').overloaded, false);
+  // 这一枚防爆栓挡下一次裁剪后，本轮挂起；下一手重检不再补发，11 被裁
+  after.lines.r0.clamp = 2; // 7 + 6 + 2 = 15
+  res = playCard(after, { cardId: '04', cell: 8 });
+  assert.equal(res.state.board[1].shield, 0);
+  assert.equal(res.state.board[1].blank, false);
+  res = playCard(res.state, { cardId: '01', cell: 7 });
+  assert.equal(res.state.board[1].blank, true);
+
+  s = fresh([], []);
+  put(s, 1, '11', 'red', { rotation: 1 }); // 端口转右，不再顶到上边框
+  assert.equal(cardValueInLine(s, 1, s.board[1], 'r0'), 5);
 });
 
-test('15 铁链连船：同行其余己方卡牌各 +2（含箭头牌），不惠及敌方也不惠及自己', () => {
+test('12 扩阀：十字端口使行与列红线同时 +4；被裁后失效', () => {
+  const s = fresh([], []);
+  put(s, 0, '12', 'blue');
+  assert.equal(computeLineData(s, 'r0').threshold, 18);
+  assert.equal(computeLineData(s, 'c0').threshold, 18);
+  assert.equal(computeLineData(s, 'r1').threshold, 14);
+  assert.equal(computeLineData(s, 'c1').threshold, 14);
+  s.board[0].blank = true;
+  assert.equal(computeLineData(s, 'r0').threshold, 14);
+  assert.equal(computeLineData(s, 'c0').threshold, 14);
+});
+
+test('13 增压虚火：竖向端口只塞本纵列 +3，进压力表不进得分', () => {
+  const s = fresh(['13'], []);
+  const res = playCard(s, { cardId: '13', cell: 1 });
+  assert.equal(res.state.lines.c1.spark, 3);
+  assert.equal(computeLineData(res.state, 'r0').spark, 0);
+  const d = computeLineData(res.state, 'c1');
+  assert.equal(d.spark, 3);
+  assert.equal(d.red, 5);
+  assert.equal(d.total, 8);
+  assert.equal(res.state.lines.c1.weld, false);
+});
+
+test('14 拨向：上、左、右三个端口相邻的牌都转 90°；下方不转', () => {
+  const s = fresh([], ['14']);
+  s.turn = 'blue';
+  for (const cell of [1, 3, 5, 7]) put(s, cell, '04', 'red');
+  const res = playCard(s, { cardId: '14', cell: 4 });
+  const after = res.steps.find((st) => st.kind === 'onPlay').state;
+  assert.equal(after.board[1].rotation, 1);
+  assert.equal(after.board[3].rotation, 1);
+  assert.equal(after.board[5].rotation, 1);
+  assert.equal(after.board[7].rotation, 0);
+  assert.equal(cardValueInLine(after, 4, after.board[4], 'c1'), 8); // 朝上偏压 4 + 基础 4
+  assert.equal(cardValueInLine(after, 4, after.board[4], 'r1'), 4);
+  assert.equal(after.board[4].rotation, 0);
+});
+
+test('15 铁链：只给端口相邻己方牌 +1；唯一铁链所在线优先裁敌', () => {
   let s = fresh([], []);
   put(s, 0, '15', 'red');
-  put(s, 1, '08', 'red'); // 朝右，横行 8 + 2 = 10
-  put(s, 2, '02', 'blue');
-  assert.equal(cardValueInLine(s, 0, s.board[0], 'r0'), 3);
-  assert.equal(cardValueInLine(s, 1, s.board[1], 'r0'), 10);
-  assert.equal(cardValueInLine(s, 2, s.board[2], 'r0'), 5);
-  assert.equal(cardValueInLine(s, 2, s.board[2], 'c2'), 5);
+  put(s, 1, '04', 'red');
+  put(s, 2, '04', 'blue');
+  assert.equal(cardValueInLine(s, 1, s.board[1], 'r0'), 2);
 
-  // 15 给的是“牌面点数 +2”，08 的竖列身价也随加值变为 6；
-  // 但它自己的箭头加成仍只在横行生效（竖列没有 +4 箭头）。
-  assert.equal(cardValueInLine(s, 1, s.board[1], 'c1'), 6);
-  assert.equal(computeLineData(s, 'r0').total, 18); // 3+10+5
-});
-
-test('15 铁链连船：横行爆表时优先裁敌方（无视谁更大），除非敌方已不可裁', () => {
-  let s = fresh([], []);
-  put(s, 0, '15', 'red'); // 3
-  put(s, 1, '11', 'red'); // 顶行 7 + 2 = 9
-  put(s, 2, '08', 'blue'); // 朝右，8（全部 8 点里最大）
-  // R1 = 3 + 9 + 8 = 20 > 14；若没有铁链会裁 9 点的 11？不，是 8 点 08 大于 9? 8 < 9，所以裁 11。
-  // 有铁链：优先裁敌方 08（8），即便己方 11 有 9 点。
-  s.turn = 'blue';
-  s.hands.blue = ['02'];
-  s.clamp.available = false;
-  const res = playCard(s, { cardId: '02', cell: 5 }); // 在 R2C3 落子，触发 R1 重检
-  s = res.state;
-  assert.equal(s.board[2].blank, true);
-  assert.equal(s.board[1].blank, false);
-  assert.equal(s.board[0].blank, false);
-  const burst = res.steps.find((st) => st.kind === 'burst');
-  assert.ok(burst);
-  assert.deepEqual(burst.events[0].cutCells, [2]);
-});
-
-test('真实过载：>14 立即裁剪最高者，并列最高者全裁；废纸仍占格', () => {
-  let s = fresh(['04'], []);
-  put(s, 0, '05', 'blue'); // R1C1 6
-  put(s, 1, '11', 'blue'); // R1C2 顶行 7
-  put(s, 2, '08', 'blue'); // R1C3 朝右 8
-  assert.equal(computeLineData(s, 'r0').total, 21);
-  const res = playCard(s, { cardId: '04', cell: 8 }); // R3C3，04 无己方邻牌
-  s = res.state;
-  assert.equal(s.board[2].blank, true); // 8 点最大
-  assert.equal(s.board[1].blank, false);
-  assert.equal(s.board[0].blank, false);
-  assert.ok(s.board[2]); // 废纸仍占格
-  assert.equal(s.board[2].blank, true);
-  assert.equal(cellLabel(2), 'R1C3');
-  assert.equal(computeLineData(s, 'r0').total, 13);
-});
-
-test('并列最高：同线两张 7 点一起被裁', () => {
-  let s = fresh([], []);
-  put(s, 0, '11', 'blue'); // 顶行 7
-  put(s, 1, '11', 'red'); // 这里为了造并列，测试可重复摆放同一张（仅测试）
-  put(s, 2, '05', 'blue'); // 6
-  s.lines.r0.alarm = 0;
-  // R1 = 7 + 7 + 6 = 20 > 14
+  // 有 15 的唯一一方（红）时：先裁敌方的 1 点 04，而不是点数最高的己方牌
+  s.lines.r0.clamp = 3; // 15(3) + 红 04(1+6+1) + 蓝 04(1) + 3 = 15 → 超线
+  put(s, 0, '15', 'red');
+  s.board[1].bonus = 6; // 把红方 04 抬成 7 点（受 15 光环 +1 后 8）
+  s.hands = { red: ['06'], blue: ['03'] };
   s.turn = 'red';
   s.clamp.available = false;
-  s.hands.red = ['02'];
-  const res = playCard(s, { cardId: '02', cell: 8 });
-  s = res.state;
-  assert.equal(s.board[0].blank, true);
-  assert.equal(s.board[1].blank, true);
-  assert.equal(s.board[2].blank, false);
+  s.clamp.owner = 'blue';
+  const res = playCard(s, { cardId: '06', cell: 8 }); // 在 R3C3 落子，触发 R1 重检
+  const bursts = res.steps.filter((st) => st.kind === 'burst').map((st) => st.events[0]);
+  assert.ok(bursts.length > 0);
+  assert.equal(bursts[0].cutCells.includes(2), true); // 先裁敌方 04
+  assert.equal(res.state.board[2].blank, true);
+  assert.equal(res.state.board[1].blank, false);
 });
 
-test('微调夹：+2 可以即时引爆；-2 可以即时保命；整局仅一次且属于后手', () => {
-  let s = fresh([], []);
-  s.turn = 'blue';
-  put(s, 0, '05', 'blue');
-  put(s, 1, '11', 'blue'); // R1: 6+7=13
-  s.clamp.available = true;
-  s.clamp.owner = 'blue';
-  // 先手（红）不能使用
-  const redTry = fresh([], []); redTry.turn = 'red';
-  assert.throws(() => applyClamp(redTry, 'r0', 2), /不是微调夹持有者/);
+test('01 余压：只有与端口相邻的牌被裁才永久 +3', () => {
+  const s = fresh(['06'], []);
+  put(s, 0, '01', 'blue');
+  put(s, 1, '08', 'blue'); // 朝右：横行 8
+  put(s, 2, '05', 'red'); // 6
+  assert.equal(computeLineData(s, 'r0').total, 16);
+  const res = playCard(s, { cardId: '06', cell: 8 }); // 另起动作触发 R1 重检
+  const s2 = res.state;
+  assert.equal(s2.board[1].blank, true); // 8 点最高被裁
+  assert.equal(s2.board[0].blank, false);
+  assert.equal(s2.board[0].bonus, 3);
+  assert.equal(cardValueInLine(s2, 0, s2.board[0], 'r0'), 5);
+  const burst = res.steps.find((st) => st.kind === 'burst').events[0];
+  assert.deepEqual(burst.buffed.map((b) => b.cell), [0]);
+  assert.equal(burst.buffed[0].amount, 3);
 
-  // +2 → 15 > 14；最高 11 被裁
-  let res = applyClamp(s, 'r0', 2);
+  // 远处（不相邻）的牌被裁不会给它加
+  const remote = fresh(['06'], []);
+  put(remote, 0, '01', 'blue');
+  put(remote, 2, '08', 'blue');
+  put(remote, 1, '05', 'red');
+  const rr = playCard(remote, { cardId: '06', cell: 8 });
+  assert.equal(rr.state.board[2].blank, true);
+  assert.equal(rr.state.board[0].bonus, 0); // 01 与 08 相隔一格
+});
+
+test('04 防爆栓挡下裁剪后同一股超压挂起，下一动作再重检', () => {
+  let s = fresh(['04'], []);
+  put(s, 1, '08', 'red', { rotation: 0 }); // 顶行 8（有偏压）
+  put(s, 2, '05', 'blue'); // 6
+  s.lines.r0.clamp = 2; // 8 + 6 + 2 = 16 → 会爆
+  const res = playCard(s, { cardId: '04', cell: 4 }); // 04 的上端口 → 给 08 扣栓
   s = res.state;
-  assert.equal(s.board[1].blank, true);
-  assert.equal(s.clamp.available, false);
-  assert.equal(s.lines.r0.clamp, 2);
+  const bursts = res.steps.filter((st) => st.kind === 'burst').map((st) => st.events[0]);
+  assert.equal(bursts.length, 1);
+  assert.deepEqual(bursts[0].shieldCells, [1]);
+  assert.deepEqual(bursts[0].cutCells, []);
+  assert.equal(s.board[1].shield, 0);
+  assert.equal(s.board[1].blank, false);
+  assert.equal(computeLineData(s, 'r0').overloaded, true);
   assert.equal(s.turn, 'blue');
-  assert.equal(s.phase, 'playing');
-  assert.throws(() => applyClamp(s, 'r1', 2), /已经用过/);
 
-  // -2 保命：13 - 2 = 11，无人被裁
-  let safe = fresh([], []);
-  safe.turn = 'blue';
-  put(safe, 0, '05', 'blue');
-  put(safe, 1, '11', 'blue'); // 13
-  res = applyClamp(safe, 'r0', -2);
-  assert.equal(res.state.lines.r0.clamp, -2);
-  assert.equal(computeLineData(res.state, 'r0').total, 11);
-  assert.equal(res.state.board[1].blank, false);
-  assert.equal(res.state.board[0].blank, false);
-  assert.equal(res.steps.filter((st) => st.kind === 'burst').length, 0);
+  const next = playCard(s, { cardId: '03', cell: 8 });
+  const nextBursts = next.steps.filter((st) => st.kind === 'burst').map((st) => st.events[0]);
+  assert.equal(nextBursts.length, 1);
+  assert.equal(nextBursts[0].cutCells.includes(1), true);
+  assert.equal(next.state.board[1].blank, true);
 });
 
 test('蓝方前三次落子后自动换手，不再停 postPlay', () => {
@@ -442,16 +393,16 @@ test('蓝方前三次落子后自动换手，不再停 postPlay', () => {
   s.clamp.available = true;
   s.clamp.owner = 'blue';
   put(s, 0, '05', 'blue');
-  put(s, 1, '11', 'blue'); // 13，待爆
+  put(s, 1, '11', 'blue');
   const res = playCard(s, { cardId: '04', cell: 8 });
   assert.equal(res.state.phase, 'playing');
   assert.equal(res.state.turn, 'red');
-  assert.equal(res.state.clamp.available, true); // 夹还在，但落子后直接换手
+  assert.equal(res.state.clamp.available, true);
   assert.equal(res.state.turnNo, 2);
 });
 
 test('终局前最后拨夹窗口：第 8 手且夹未用时才停 postPlay', () => {
-  let s = fresh([], ['04']); // red 无牌也先让蓝方回合
+  let s = fresh([], ['04']);
   s.turn = 'blue';
   s.clamp.available = true;
   s.clamp.owner = 'blue';
@@ -462,7 +413,6 @@ test('终局前最后拨夹窗口：第 8 手且夹未用时才停 postPlay', ()
   assert.equal(res.state.turnNo, 1);
   assert.equal(res.state.board[7].cardId, '04');
   assert.equal(res.state.board.filter(Boolean).length, 8);
-  // 仍在 postPlay 时禁止继续落子
   assert.throws(() => playCard(res.state, { cardId: '03', cell: 8 }), /落子后窗口/);
 
   const res2 = applyClamp(res.state, 'r0', 2);
@@ -484,52 +434,28 @@ test('第 8 手时微调夹已用：不进入 postPlay，直接换手', () => {
   assert.equal(res.state.turn, 'red');
 });
 
-test('07 拨齿：选目标阶段可跳过，纯落子不转动任何邻牌', () => {
-  let s = fresh(['07'], []);
-  put(s, 1, '08', 'red');
-  const beforeRotation = s.board[1].rotation;
-  const beforeBonuses = s.board[1].arrowBonus;
-  assert.deepEqual(targetOptions(s, '07', 4, 'red'), [1]);
-  assert.equal(
-    legalPlayActions(s).some((a) => a.cardId === '07' && a.cell === 4 && a.skipTarget === true),
-    true,
-  );
-  const res = playCard(s, { cardId: '07', cell: 4, skipTarget: true });
-  assert.equal(res.state.board[1].rotation, beforeRotation);
-  assert.equal(res.state.board[1].arrowBonus, beforeBonuses);
-  assert.equal(res.state.board[4].cardId, '07');
-  assert.equal(res.steps.some((st) => st.events.some((ev) => ev.type === 'rotate')), false);
-});
-
-test('终局：战线先比、战线打平比存活卡牌身价总和，再平则平局', () => {
-  let s = fresh([], []);
-  // R1：红 11(7) + 03(4) vs 蓝 02(5+2=7) → 11 : 7，红胜
-  put(s, 0, '11', 'red');
-  put(s, 1, '03', 'red');
-  put(s, 2, '02', 'blue');
-  // R2：红 05(6) vs 蓝 13(6) → 平局，不计战线
+test('终局：六线赢家、身价总和与平局裁定', () => {
+  const s = fresh([], []);
+  put(s, 0, '08', 'red'); // R1 横行 8
+  put(s, 1, '04', 'red');
+  put(s, 2, '03', 'blue');
   put(s, 3, '05', 'red');
   put(s, 4, '13', 'blue');
-  // R3：蓝 09(2) + 红 04(1) vs …… 让蓝略胜
-  put(s, 6, '04', 'blue');
-  put(s, 7, '09', 'red');
+  put(s, 6, '09', 'blue');
+  put(s, 7, '14', 'red'); // 朝上：纵列 8
   put(s, 8, '10', 'blue');
   const result = computeFinalScores(s);
-  // 逐线核对红蓝得分与胜者
-  // 03 与敌方的 02 同在 R1，会各自 +2 → 红 11(7) + 03(6) = 13
-  assert.equal(result.lines.r0.red, 13);
-  assert.equal(result.lines.r0.blue, 7);
   assert.equal(result.lines.r0.winner, 'red');
-  assert.equal(result.lines.r1.winner, null);
-  const expectedRedLines = ['r0', 'r1', 'r2', 'c0', 'c1', 'c2'].filter((l) => result.lines[l].red > result.lines[l].blue).length;
-  const expectedBlueLines = ['r0', 'r1', 'r2', 'c0', 'c1', 'c2'].filter((l) => result.lines[l].blue > result.lines[l].red).length;
-  assert.equal(result.redLines, expectedRedLines);
-  assert.equal(result.blueLines, expectedBlueLines);
-  assert.equal(result.winner, result.redLines > result.blueLines ? 'red' : result.blueLines > result.redLines ? 'blue' : result.redTotal > result.blueTotal ? 'red' : result.blueTotal > result.redTotal ? 'blue' : 'draw');
-  assert.equal(result.decidedBy, result.redLines === result.blueLines && result.redTotal !== result.blueTotal ? 'total' : result.redLines === result.blueLines ? 'draw' : 'lines');
+  assert.equal(result.lines.r1.winner, 'red');
+  assert.equal(result.lines.r2.winner, 'blue');
+  assert.equal(result.lines.c0.winner, 'red');
+  assert.equal(result.lines.c1.winner, 'red');
+  assert.equal(result.lines.c2.winner, 'blue');
+  assert.equal(result.winner, 'red');
+  assert.equal(result.decidedBy, 'lines');
 });
 
-test('随机整局回归：合法动作 + 随机用夹，30 局全部能正常终局，九格填满', () => {
+test('随机整局回归：30 局全部正常终局，九格填满', () => {
   for (let seed = 1; seed <= 30; seed++) {
     const rng = makeRng(seed * 97);
     let s = createGame(RECOMMENDED_DECK, AI_RECOMMENDED_DECK, { rng });

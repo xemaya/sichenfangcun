@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { CARDS, CARD_BY_ID } from '../game/cards.js';
-import { LINE_IDS, LINE_META, computeAllLines, cellRow, cellCol } from '../game/engine.js';
+import { LINE_IDS, LINE_META, computeAllLines, cellRow, cellCol, rotateDirection, directionFromTo } from '../game/engine.js';
 
 const TAU = Math.PI * 2;
 const DEG = Math.PI / 180;
@@ -866,6 +866,8 @@ export class TableScene {
       cardBody: new RoundedBoxGeometry(TABLE_GEO.cardW + 0.03, 0.048, TABLE_GEO.cardH + 0.03, 3, 0.04),
       cardTop: new THREE.PlaneGeometry(TABLE_GEO.cardW, TABLE_GEO.cardH),
       cardCorner: new RoundedBoxGeometry(0.105, 0.018, 0.105, 2, 0.028),
+      portNozzle: new THREE.CylinderGeometry(0.038, 0.064, 0.14, 12),
+      portCollar: new THREE.CylinderGeometry(0.07, 0.072, 0.04, 14),
       arrowGear: flatGearGeometry(0.115, 14, 0.24, 0.03, 0.3),
       arrowHead: (() => {
         const s = new THREE.Shape();
@@ -1625,31 +1627,48 @@ export class TableScene {
     corners.visible = !inst.blank;
     root.add(corners);
 
-    let arrow = null;
-    if (card.arrow) {
-      arrow = new THREE.Group();
-      arrow.name = 'arrow-gear';
-      const gear = new THREE.Mesh(this.geos.arrowGear, this.mat.brassBright);
-      gear.position.set(0, 0, -(G.cardH / 2 + 0.022));
-      gear.castShadow = true;
-      arrow.add(gear);
-      const head = new THREE.Mesh(this.geos.arrowHead, this.mat.brassBright);
-      head.position.set(0, 0.012, -(G.cardH / 2 + 0.012));
-      head.castShadow = true;
-      arrow.add(head);
-      const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.04, 16), this.mat.brassDark);
-      hub.position.set(0, 0.035, -(G.cardH / 2 + 0.022));
-      arrow.add(hub);
-      arrow.visible = !inst.blank;
-      root.add(arrow);
+    // 四边铜嘴：用真实的 3D 锥形阀嘴从边框探出，随卡牌整体顺时针转 90°。
+    // 每个端口朝向都在卡面上有对应的黄铜指示标与 SVG 铜嘴。
+    const portsGroup = new THREE.Group();
+    portsGroup.name = 'port-nozzles';
+    for (const dir of card.ports || []) {
+      const nozzle = new THREE.Mesh(this.geos.portNozzle, this.mat.brassBright);
+      const collar = new THREE.Mesh(this.geos.portCollar, this.mat.brassDark);
+      const y = 0.061;
+      if (dir === 'up') {
+        nozzle.position.set(0, y, -(G.cardH / 2 + 0.02));
+        nozzle.rotation.x = -Math.PI / 2;
+        collar.position.set(0, 0.034, -(G.cardH / 2 + 0.002));
+        collar.rotation.x = -Math.PI / 2;
+      } else if (dir === 'down') {
+        nozzle.position.set(0, y, G.cardH / 2 + 0.02);
+        nozzle.rotation.x = Math.PI / 2;
+        collar.position.set(0, 0.034, G.cardH / 2 + 0.002);
+        collar.rotation.x = Math.PI / 2;
+      } else if (dir === 'right') {
+        nozzle.position.set(G.cardW / 2 + 0.02, y, 0);
+        nozzle.rotation.z = -Math.PI / 2;
+        collar.position.set(G.cardW / 2 + 0.002, 0.034, 0);
+        collar.rotation.z = -Math.PI / 2;
+      } else {
+        nozzle.position.set(-(G.cardW / 2 + 0.02), y, 0);
+        nozzle.rotation.z = Math.PI / 2;
+        collar.position.set(-(G.cardW / 2 + 0.002), 0.034, 0);
+        collar.rotation.z = Math.PI / 2;
+      }
+      nozzle.castShadow = true;
+      collar.castShadow = true;
+      portsGroup.add(collar, nozzle);
     }
+    portsGroup.visible = !inst.blank;
+    root.add(portsGroup);
     root.userData = {
       ...inst,
       rotation: inst.blank ? 0 : inst.rotation,
       top,
       topMat,
       rim,
-      arrow,
+      portsGroup,
       body,
       corners,
       cell: null,
@@ -1709,7 +1728,7 @@ export class TableScene {
           ud.rim.material = this.mat.rimAsh;
           ud.body.material = this.mat.rimAsh;
           ud.corners.visible = false;
-          if (ud.arrow) ud.arrow.visible = false;
+          ud.portsGroup.visible = false;
           ud.rotation = 0;
           group.rotation.y = 0;
           if (animate) promises.push(this._animateBlankCard(group, cell));
@@ -1719,7 +1738,7 @@ export class TableScene {
           ud.rim.material = inst.owner === 'red' ? this.mat.rimRed : this.mat.rimBlue;
           ud.body.material = inst.owner === 'red' ? this.mat.rimRed : this.mat.rimBlue;
           ud.corners.visible = true;
-          if (ud.arrow) ud.arrow.visible = true;
+          ud.portsGroup.visible = true;
         }
         const targetRotation = inst.blank ? 0 : inst.rotation;
         if (!inst.blank && targetRotation !== prevRotation) {
@@ -1763,8 +1782,29 @@ export class TableScene {
         // little landing puff
         const { x, z } = this.cellCenter(cell);
         this.spawnRing(x, z, 0xd3ab6d, { startScale: 0.85, endScale: 1.35, duration: 0.45, y: 0.3, opacity: 0.36 });
+        // 落子瞬间所有铜嘴一起朝各自的朝向喷一口白汽——这是“响应指示标”的 3D 回声。
+        this._ventPorts(cell, group.userData.rotation || 0, CARD_BY_ID[group.userData.cardId].ports || []);
       },
     });
+  }
+
+  _ventPorts(cell, rotation, basePorts, color = 0xf1ddb4) {
+    const { x, z } = this.cellCenter(cell);
+    for (const baseDir of basePorts) {
+      const dir = rotateDirection(baseDir, rotation);
+      const ux = dir === 'right' ? 1 : dir === 'left' ? -1 : 0;
+      const uz = dir === 'down' ? 1 : dir === 'up' ? -1 : 0;
+      const ox = ux * (ux ? TABLE_GEO.cardW / 2 + 0.08 : 0);
+      const oz = uz * (uz ? TABLE_GEO.cardH / 2 + 0.08 : 0);
+      this.emitSteam(x + ox, 0.36, z + oz, 3, 0.16, 0.55);
+      this.spawnRing(x + ox, z + oz, color, {
+        startScale: 0.18,
+        endScale: 0.62,
+        duration: 0.3,
+        y: 0.32,
+        opacity: 0.5,
+      });
+    }
   }
 
   _animateCardRotation(group, steps) {
@@ -1862,7 +1902,7 @@ export class TableScene {
     const { x, z } = this.cellCenter(cell);
     const root = new THREE.Group();
     root.position.set(x, 0.29, z);
-    const rotation = card.arrow ? card.arrow.initialDir : 0;
+    const rotation = 0;
     root.rotation.y = -rotation * (Math.PI / 2);
     const mat = new THREE.MeshBasicMaterial({ map: this.textures[cardId], transparent: true, opacity: 0.86, depthWrite: false, side: THREE.DoubleSide });
     const plane = new THREE.Mesh(this.geos.cardTop, mat);
@@ -1944,10 +1984,27 @@ export class TableScene {
     await sleep(210);
   }
 
+  _portJet(fromCell, targetCell, direction, color = 0xf1d6a3) {
+    const a = this.cellCenter(fromCell);
+    const b = this.cellCenter(targetCell);
+    const ux = direction === 'right' ? 1 : direction === 'left' ? -1 : 0;
+    const uz = direction === 'down' ? 1 : direction === 'up' ? -1 : 0;
+    const sx = a.x + ux * (ux ? TABLE_GEO.cardW / 2 + 0.06 : 0);
+    const sz = a.z + uz * (uz ? TABLE_GEO.cardH / 2 + 0.06 : 0);
+    this.emitSteam(sx, 0.35, sz, 4, 0.15, 0.75);
+    this.spawnRing(sx, sz, color, { startScale: 0.18, endScale: 0.66, duration: 0.32, y: 0.32, opacity: 0.58 });
+    this.spawnArc(new THREE.Vector3(sx, 0.34, sz), new THREE.Vector3(b.x, 0.33, b.z), color, 0.25);
+  }
+
   async playEvents(events = []) {
     if (!events.length) return;
     let waited = false;
     for (const ev of events) {
+      if (ev.direction && ev.targetCell != null && ['shield', 'inject', 'steal', 'rotate'].includes(ev.type)) {
+        const color = ev.type === 'shield' ? 0xa9eadc : ev.type === 'inject' ? 0xffd28a : ev.type === 'steal' ? 0xc6e4f2 : 0xa9e6df;
+        this._portJet(ev.cell, ev.targetCell, ev.direction, color);
+        waited = true;
+      }
       switch (ev.type) {
         case 'shield': {
           const { x, z } = this.cellCenter(ev.targetCell);
@@ -1956,18 +2013,26 @@ export class TableScene {
           waited = true;
           break;
         }
+        case 'inject': {
+          const { x, z } = this.cellCenter(ev.targetCell);
+          this.spawnSparks(x, 0.33, z, { count: 12, colorA: 0xffe2a1, colorB: 0xdca064, speed: 0.8, up: 1.0, size: 0.05, gravity: 1.1, life: 0.7 });
+          waited = true;
+          break;
+        }
+        case 'boundary': {
+          const { x, z } = this.cellCenter(ev.cell);
+          this.spawnRing(x, z, 0xf4d99f, { startScale: 0.55, endScale: 1.3, duration: 0.5, y: 0.3, opacity: 0.7 });
+          this.spawnSparks(x, 0.32, z, { count: 10, colorA: 0xffefc7, colorB: 0xd7b56e, speed: 0.55, up: 0.8, size: 0.045, gravity: 0.8, life: 0.6 });
+          waited = true;
+          break;
+        }
         case 'steal': {
           const a = this.cellCenter(ev.targetCell);
-          const b = this.cellCenter(ev.cell);
-          this.spawnArc(new THREE.Vector3(a.x, 0.34, a.z), new THREE.Vector3(b.x, 0.34, b.z), 0xb7e0d2, 0.46);
           this.spawnSparks(a.x, 0.33, a.z, { count: 12, colorA: 0xd2efdf, colorB: 0x85b5a8, speed: 0.9, up: 1.1, size: 0.055, gravity: 1.2, life: 0.65 });
           waited = true;
           break;
         }
         case 'rotate': {
-          const a = this.cellCenter(ev.cell);
-          const b = this.cellCenter(ev.targetCell);
-          this.spawnArc(new THREE.Vector3(a.x, 0.31, a.z), new THREE.Vector3(b.x, 0.31, b.z), 0xffd590, 0.3);
           waited = true;
           break;
         }
@@ -1976,7 +2041,7 @@ export class TableScene {
           for (const t of ev.targets) {
             const q = this.cellCenter(t.cell);
             this.spawnRing(q.x, q.z, 0x9edbd5, { startScale: 0.6, endScale: 1.25, duration: 0.45, y: 0.3, opacity: 0.55 });
-            this.spawnArc(new THREE.Vector3(origin.x, 0.32, origin.z), new THREE.Vector3(q.x, 0.32, q.z), 0xa9e6df, 0.32);
+            this._portJet(ev.cell, t.cell, t.direction, 0xa9e6df);
           }
           waited = true;
           break;
@@ -1985,6 +2050,9 @@ export class TableScene {
           this.shakeGauge(ev.line, 0.55);
           const g = this.gauges[ev.line];
           this.spawnRing(g.basePos.x, g.basePos.z, 0xff6d45, { startScale: 1.0, endScale: 2.1, duration: 0.5, y: 0.26, opacity: 0.7 });
+          const a = this.cellCenter(ev.cell);
+          this.spawnArc(new THREE.Vector3(a.x, 0.34, a.z), new THREE.Vector3(g.basePos.x, 0.35, g.basePos.z), 0xff9b78, 0.32);
+          this.emitSteam(a.x, 0.33, a.z, 4, 0.3, 1.0);
           waited = true;
           break;
         }
@@ -1992,12 +2060,17 @@ export class TableScene {
           this.shakeGauge(ev.line, 0.45);
           const { x, z } = this.cellCenter(ev.cell);
           this.spawnSparks(x, 0.34, z, { count: 20, colorA: 0xffd179, colorB: 0xf58143, speed: 0.8, up: 1.5, size: 0.06, gravity: 1.5, life: 0.85 });
+          const g = this.gauges[ev.line];
+          this.spawnArc(new THREE.Vector3(x, 0.36, z), new THREE.Vector3(g.basePos.x, 0.35, g.basePos.z), 0xffb46d, 0.32);
           waited = true;
           break;
         }
         case 'reclaim': {
           const { x, z } = this.cellCenter(ev.cell);
           this.spawnSparks(x, 0.32, z, { count: 18, colorA: 0xffe2a1, colorB: 0xc9a05e, speed: 0.7, up: 1.0, size: 0.055, gravity: 0.6, life: 0.8 });
+          for (const tc of ev.targetCells || []) {
+            this._portJet(ev.cell, tc, directionFromTo(ev.cell, tc), 0xe6d2a6);
+          }
           waited = true;
           break;
         }

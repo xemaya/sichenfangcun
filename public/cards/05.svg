@@ -60,46 +60,26 @@
     <linearGradient id="wingGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6dc0c0"/><stop offset=".6" stop-color="#2e7287"/><stop offset="1" stop-color="#173b58"/></linearGradient>
     <linearGradient id="hullGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#705137"/><stop offset="1" stop-color="#322317"/></linearGradient>
   </defs>
+    <defs>
+      <clipPath id="fullArtClip"><rect x="10" y="10" width="460" height="660" rx="18"/></clipPath>
+      <linearGradient id="topShade" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#0b0705" stop-opacity=".62"/>
+        <stop offset=".28" stop-color="#0b0705" stop-opacity=".12"/>
+        <stop offset=".72" stop-color="#0b0705" stop-opacity="0"/>
+        <stop offset="1" stop-color="#0b0705" stop-opacity=".3"/>
+      </linearGradient>
+    </defs>
+    <title>催命闹钟虫</title>
+
     <!-- outer leather binding -->
     <rect x="0" y="0" width="480" height="680" rx="24" fill="#1b120c"/>
     <rect x="5" y="5" width="470" height="670" rx="21" fill="none" stroke="#9e7d4c" stroke-width="2.5"/>
-    <rect x="9" y="9" width="462" height="662" rx="18" fill="url(#paper)" filter="url(#dropShadow)"/>
-    <!-- stained-paper mottling -->
-    <g clip-path="url(#paperEdge)">
-      <ellipse cx="82" cy="544" rx="150" ry="87" fill="#8e6d45" opacity=".12" filter="url(#blur20)"/>
-      <ellipse cx="405" cy="174" rx="110" ry="130" fill="#fff4db" opacity=".26" filter="url(#blur20)"/>
-      <ellipse cx="396" cy="600" rx="118" ry="74" fill="#6b4c30" opacity=".13" filter="url(#blur20)"/>
-    </g>
-    <clipPath id="paperEdge"><rect x="12" y="12" width="456" height="656" rx="16"/></clipPath>
-    <rect x="12" y="12" width="456" height="656" rx="16" fill="url(#speckle)" opacity=".72"/>
-    <rect x="20" y="20" width="440" height="640" rx="13" fill="none" stroke="#7e5e3a" stroke-width="1.2" opacity=".62"/>
-    <rect x="24" y="24" width="432" height="632" rx="11" fill="none" stroke="#b18e59" stroke-width=".8" opacity=".62"/>
-    <g transform="translate(25 25) scale(1 1)" fill="none" stroke="#9c7a48" stroke-width="1.5">
-    <path d="M0 17 V4 Q0 0 4 0 H17"/><circle cx="13" cy="13" r="2.1" fill="#a78450" stroke="none"/>
-    <path d="M5 15 L15 5" opacity=".55"/>
-  </g><g transform="translate(455 25) scale(-1 1)" fill="none" stroke="#9c7a48" stroke-width="1.5">
-    <path d="M0 17 V4 Q0 0 4 0 H17"/><circle cx="13" cy="13" r="2.1" fill="#a78450" stroke="none"/>
-    <path d="M5 15 L15 5" opacity=".55"/>
-  </g><g transform="translate(25 655) scale(1 -1)" fill="none" stroke="#9c7a48" stroke-width="1.5">
-    <path d="M0 17 V4 Q0 0 4 0 H17"/><circle cx="13" cy="13" r="2.1" fill="#a78450" stroke="none"/>
-    <path d="M5 15 L15 5" opacity=".55"/>
-  </g><g transform="translate(455 655) scale(-1 -1)" fill="none" stroke="#9c7a48" stroke-width="1.5">
-    <path d="M0 17 V4 Q0 0 4 0 H17"/><circle cx="13" cy="13" r="2.1" fill="#a78450" stroke="none"/>
-    <path d="M5 15 L15 5" opacity=".55"/>
-  </g>
+    <rect x="9" y="9" width="462" height="662" rx="18" fill="#241a12"/>
 
-    <!-- title ribbon -->
-    <g filter="url(#dropShadow)">
-      <path d="M27 35 Q240 15 453 35 L436 85 Q240 105 44 85Z" fill="url(#ribbon)" stroke="#b58f55" stroke-width="2.2"/>
-      <path d="M42 42 Q240 25 438 42" fill="none" stroke="#d7b77f" stroke-width=".9" opacity=".55"/>
-      <path d="M53 79 Q240 96 427 79" fill="none" stroke="#c6a369" stroke-width=".8" opacity=".55"/>
-    </g>
-    <text x="240" y="62" text-anchor="middle" font-family="Songti SC, STSong, Noto Serif CJK SC, serif" font-weight="900" font-size="33" fill="#f2dfb5" letter-spacing="2.2">催命闹钟虫</text>
-    <text x="240" y="82" text-anchor="middle" font-family="Songti SC, STSong, Noto Serif CJK SC, serif" font-weight="600" font-size="15" fill="#d8b274" letter-spacing="2.2">乱鸣 · 过载引信</text>
-
-    <!-- illustration window -->
-    <g clip-path="url(#artClip)">
-      <g transform="translate(34 92)">
+    <!-- 全画幅风物插画：由 412×288 原画按中心裁切，铺满整张卡 -->
+    <g clip-path="url(#fullArtClip)">
+      <svg x="10" y="10" width="460" height="660" viewBox="0 0 412 288" preserveAspectRatio="xMidYMid slice">
+        
     <rect width="412" height="288" fill="url(#artBg)"/>
     <circle cx="206" cy="128" r="153" fill="#ffc17a" opacity="0.1125"/>
     <circle cx="206" cy="128" r="125" fill="url(#halo)" opacity="0.5"/>
@@ -165,66 +145,43 @@
       <path d="M86 169 l2 7 7 2 -7 2 -2 7 -2 -7 -7 -2 7 -2Z"/>
       <path d="M328 151 l2 6 6 2 -6 2 -2 6 -2 -6 -6 -2 6 -2Z"/>
       <circle cx="131" cy="72" r="2.3"/><circle cx="286" cy="65" r="2"/><circle cx="305" cy="224" r="2.5"/>
-    </g></g>
-      <rect x="34" y="92" width="412" height="288" fill="none" stroke="#000" stroke-width="14" opacity=".16"/>
     </g>
-    <rect x="34" y="92" width="412" height="288" rx="16" fill="none" stroke="#9c7846" stroke-width="4"/>
-    <rect x="40" y="98" width="400" height="276" rx="12" fill="none" stroke="#f3d8a4" stroke-width="1" opacity=".44"/>
-    <g filter="url(#dropShadow)" transform="translate(383 334)">
-    <circle r="39" fill="#1b1611" stroke="url(#gold)" stroke-width="4.5"/>
-    <circle r="32" fill="rgba(10,8,6,.46)" stroke="rgba(233,131,99,.72)" stroke-width="1.4"/>
-    <g transform="translate(-12 -29)"><g transform="scale(0.750)" fill="none" stroke="#e98c67" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 24 A12 12 0 1 1 27.5 24"/><path d="M16 23 L22 11"/><circle cx="16" cy="23" r="2.3" fill="#e98c67" stroke="none"/><path d="M23.5 19 L27 17" stroke-width="3"/></g></g>
-    <text x="0" y="27" text-anchor="middle" font-family="Baskerville, Cochin, Georgia, serif" font-weight="700" font-size="32" fill="#ffc19d" letter-spacing=".5">−2</text>
-  </g>
+      </svg>
+      <rect x="10" y="10" width="460" height="660" fill="url(#topShade)"/>
+      <rect x="10" y="10" width="460" height="660" fill="none" stroke="#f0d49a" stroke-width="1" opacity=".34"/>
+      <rect x="16" y="16" width="448" height="648" rx="14" fill="none" stroke="#d8b477" stroke-width="1" opacity=".35"/>
+    </g>
 
-    <!-- point medallion -->
+    <!-- 左上：大号压印气压值 -->
     <g filter="url(#dropShadow)">
-      <circle cx="64" cy="122" r="39" fill="#231811" stroke="url(#gold)" stroke-width="5"/>
-      <circle cx="64" cy="122" r="32" fill="none" stroke="#e4c17d" stroke-width="1.2" opacity=".68"/>
-      <circle cx="64" cy="122" r="30" fill="none" stroke="#0c0805" stroke-width="1" opacity=".7"/>
+      <circle cx="65" cy="68" r="46" fill="#211610" stroke="#2a1b13" stroke-width="8"/>
+      <circle cx="65" cy="68" r="46" fill="none" stroke="url(#gold)" stroke-width="5"/>
+      <circle cx="65" cy="68" r="37" fill="none" stroke="#e5c17e" stroke-width="1.2" opacity=".62"/>
     </g>
-    <text x="64" y="140" text-anchor="middle" font-family="Baskerville, Cochin, Georgia, serif" font-weight="700" font-size="53" fill="#f8e4b7">6</text>
-    <text x="64" y="154" text-anchor="middle" font-family="Songti SC, STSong, serif" font-weight="600" font-size="9" fill="#cba86e" letter-spacing="2">基 点</text>
+    <text x="65" y="91" text-anchor="middle" font-family="Baskerville, Cochin, Georgia, serif" font-weight="700" font-size="55" fill="#fae6b7">6</text>
 
-    <!-- rarity seal / serial -->
-    <g>
-      <rect x="374" y="103" width="66" height="22" rx="11" fill="#1c1511" stroke="#a58d6d" stroke-width="1.5"/>
-      <circle cx="386" cy="114" r="3.4" fill="#a58d6d"/>
-      <text x="391" y="118.5" font-family="Songti SC, STSong, serif" font-weight="700" font-size="12.5" fill="#a58d6d" letter-spacing="1.4">普通</text>
-      <text x="437" y="144" text-anchor="end" font-family="Baskerville, Cochin, Georgia, serif" font-weight="700" font-size="15" fill="#e6c58e" letter-spacing="1.2">No. 05</text>
-    </g>
-
-    <!-- effect panel：timing + icon tokens + big numbers -->
+    <!-- 右上：锅炉动作徽记（类型 + 数值，零文字） -->
     <g filter="url(#dropShadow)">
-      <rect x="39" y="392" width="402" height="200" rx="13" fill="#101c19" stroke="url(#gold)" stroke-width="2.6"/>
-      <rect x="46" y="399" width="388" height="186" rx="9" fill="none" stroke="rgba(236,204,147,.2)" stroke-width="1"/>
-      <rect x="52" y="407" width="66" height="25" rx="5" fill="#d2aa65"/>
-      <text x="85" y="425" text-anchor="middle" font-family="Songti SC, STSong, serif" font-weight="800" font-size="15.5" fill="#21150a" letter-spacing="2">落子</text>
-      <text x="128" y="425" font-family="Baskerville, Cochin, Georgia, serif" font-weight="600" font-size="11" fill="#b59a6d" letter-spacing="2.2">FIELD EFFECT</text>
-      <g>
-      <rect x="50" y="467" width="380" height="50" rx="7" fill="#35211b" stroke="rgba(233,131,99,.72)" stroke-width="1.4"/>
-      <rect x="50" y="467" width="4" height="50" rx="2" fill="#e98c67" opacity=".75"/>
-      <g transform="translate(64 476)"><g transform="scale(1.000)" fill="none" stroke="#e98c67" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 24 A12 12 0 1 1 27.5 24"/><path d="M16 23 L22 11"/><circle cx="16" cy="23" r="2.3" fill="#e98c67" stroke="none"/><path d="M23.5 19 L27 17" stroke-width="3"/></g></g>
-      <text x="106" y="499" font-family="Songti SC, STSong, Noto Serif CJK SC, serif" font-weight="600" font-size="17.5" fill="#ffc19d" letter-spacing=".5">本行红线</text>
-      <text x="420" y="502" text-anchor="end" font-family="Baskerville, Cochin, Georgia, serif" font-weight="700" font-size="35" fill="#ffc19d" letter-spacing=".4">−2</text>
-    </g>
-      <text x="240" y="581" text-anchor="middle" font-family="Songti SC, STSong, serif" font-weight="600" font-size="15.5" fill="#d6c4a5" letter-spacing=".8">永久生效 · 满 12 点即提前爆表</text>
+      <circle cx="414" cy="67" r="45" fill="#18120e" stroke="#2a1b13" stroke-width="7"/>
+      <circle cx="414" cy="67" r="45" fill="#17332c" stroke="#87c7b6" stroke-width="3"/>
+      <circle cx="414" cy="67" r="35" fill="none" stroke="#e9c887" stroke-width="1" opacity=".46"/>
+      <g transform="translate(399 37)"><g transform="scale(0.938)" fill="none" stroke="#87c7b6" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 24 A12 12 0 1 1 27.5 24"/><path d="M16 23 L22 11"/><circle cx="16" cy="23" r="2.4" fill="#87c7b6" stroke="none"/><path d="M25 18 L29 15 M24 27 L28 30" opacity=".65"/></g></g>
+      <text x="414" y="99" text-anchor="middle" font-family="Baskerville, Cochin, Georgia, serif" font-weight="700" font-size="26" fill="#87c7b6" letter-spacing=".2">−2</text>
     </g>
 
-    <g transform="translate(240 608)">
-    <path d="M36 0 H150 M294 0 H408" fill="none" stroke="#967344" stroke-width="1.2" opacity=".65"/>
-    <circle cx="166" cy="0" r="2.2" fill="#997649"/><circle cx="314" cy="0" r="2.2" fill="#997649"/>
-    <g transform="translate(0 0) rotate(4)" opacity="0.85">
-    <path d="M8.3 -1.5 L8.4 0.9 L6.9 1.3 L6.5 2.5 L6.9 4.8 L5.3 6.5 L3.9 5.8 L2.9 6.4 L1.5 8.3 L-0.9 8.4 L-1.3 6.9 L-2.5 6.5 L-4.8 6.9 L-6.5 5.3 L-5.8 3.9 L-6.4 2.9 L-8.3 1.5 L-8.4 -0.9 L-6.9 -1.3 L-6.5 -2.5 L-6.9 -4.8 L-5.3 -6.5 L-3.9 -5.8 L-2.9 -6.4 L-1.5 -8.3 L0.9 -8.4 L1.3 -6.9 L2.5 -6.5 L4.8 -6.9 L6.5 -5.3 L5.8 -3.9 L6.4 -2.9 Z" fill="none" stroke="#957141" stroke-width="1.2" stroke-linejoin="round"/>
-    <circle r="3.9" fill="none" stroke="#957141" stroke-width="1"/>
-    <circle r="1.3" fill="#957141" stroke="#957141" stroke-width="1"/>
-  </g>
-  </g>
-    <text x="240" y="631" text-anchor="middle" font-family="Songti SC, STSong, serif" font-weight="700" font-size="14.5" fill="#6d4d2c" letter-spacing="2">过载引信</text>
-    <text x="240" y="651" text-anchor="middle" font-family="Songti SC, STSong, serif" font-weight="600" font-size="9.5" fill="#87643e" letter-spacing="2.6">本初港 · 风物志 · 西堤街</text>
-    <g transform="translate(240 661)" opacity=".55"><g transform="translate(0 0) rotate(4)" opacity="1">
-    <path d="M5.9 -1.1 L6.0 0.6 L4.9 0.9 L4.7 1.8 L4.9 3.4 L3.8 4.7 L2.8 4.1 L2.1 4.6 L1.1 5.9 L-0.6 6.0 L-0.9 4.9 L-1.8 4.7 L-3.4 4.9 L-4.7 3.8 L-4.1 2.8 L-4.6 2.1 L-5.9 1.1 L-6.0 -0.6 L-4.9 -0.9 L-4.7 -1.8 L-4.9 -3.4 L-3.8 -4.7 L-2.8 -4.1 L-2.1 -4.6 L-1.1 -5.9 L0.6 -6.0 L0.9 -4.9 L1.8 -4.7 L3.4 -4.9 L4.7 -3.8 L4.1 -2.8 L4.6 -2.1 Z" fill="none" stroke="#80613d" stroke-width="1" stroke-linejoin="round"/>
-    <circle r="2.8" fill="none" stroke="#80613d" stroke-width="1"/>
-    <circle r="0.9" fill="#80613d" stroke="#80613d" stroke-width="1"/>
-  </g></g>
+    <!-- 四边：1~4 个黄铜铜嘴，朝向就是效果方向；旋转后整体跟着转 -->
+    <g transform="translate(438 340) rotate(90)" filter="url(#dropShadow)">
+      <path d="M0 -29 L24 -6 L13 -6 L13 20 L-13 20 L-13 -6 L-24 -6Z" fill="url(#gold)" stroke="#2a1b13" stroke-width="2.4"/>
+      <path d="M0 -20 L11 -7 L-11 -7Z" fill="#1a120d" opacity=".74"/>
+      <path d="M-7 7 H7" stroke="#87c7b6" stroke-width="3.2" stroke-linecap="round"/>
+      <path d="M-7 13 H7" stroke="#87c7b6" stroke-width="1.4" opacity=".55" stroke-linecap="round"/>
+    </g><g transform="translate(42 340) rotate(270)" filter="url(#dropShadow)">
+      <path d="M0 -29 L24 -6 L13 -6 L13 20 L-13 20 L-13 -6 L-24 -6Z" fill="url(#gold)" stroke="#2a1b13" stroke-width="2.4"/>
+      <path d="M0 -20 L11 -7 L-11 -7Z" fill="#1a120d" opacity=".74"/>
+      <path d="M-7 7 H7" stroke="#87c7b6" stroke-width="3.2" stroke-linecap="round"/>
+      <path d="M-7 13 H7" stroke="#87c7b6" stroke-width="1.4" opacity=".55" stroke-linecap="round"/>
+    </g>
+
+    <!-- subtle worn rim -->
+    <rect x="14" y="14" width="452" height="652" rx="15" fill="none" stroke="#e4c287" stroke-width="1" opacity=".2"/>
   </svg>

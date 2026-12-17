@@ -2,7 +2,16 @@
  * 《司辰方寸》· 4:44
  * 入口：牌组构筑 → 开局 → 3D 牌桌 → 落子/异能/爆表/终局 → 六线裁定。
  */
-import { CARDS, CARD_BY_ID, RECOMMENDED_DECK, getCard, validateDeck } from './game/cards.js';
+import {
+  BOILER_ACTIONS,
+  PORT_ORDER,
+  PORT_SYMBOL,
+  CARDS,
+  CARD_BY_ID,
+  RECOMMENDED_DECK,
+  getCard,
+  validateDeck,
+} from './game/cards.js';
 import {
   PERSONAS,
   DEFAULT_PERSONA_ID,
@@ -13,6 +22,7 @@ import {
   LINE_IDS,
   LINE_META,
   applyClamp,
+  cardPorts,
   cardValueInLine,
   cellCol,
   cellLabel,
@@ -28,7 +38,6 @@ import {
   otherColor,
   passTurn,
   playCard,
-  targetOptions,
 } from './game/engine.js';
 import { aiNextAction } from './game/ai.js';
 import { TableScene } from './three/table.js';
@@ -155,7 +164,6 @@ let busy = false;
 let actionEpoch = 0;
 
 let selectedCardId = null;
-let targetMode = null; // {cardId, cell, options, name}
 let clampMode = null; // {sign, origin}
 let previewPlay = null;
 let previewClamp = null;
@@ -257,11 +265,11 @@ function buildOpponentOptions() {
 
 function rulesMarkup() {
   const facts = [
-    ['3 × 3', '九宫空槽'],
-    ['14', '默认过载红线'],
-    ['5 + 4', '先手五子 · 后手四子'],
-    ['1 次', '后手黄铜微调夹'],
-    ['15', '首批原型风物'],
+    ['5', '锅炉动作母类'],
+    ['1–4', '每张牌的铜嘴端口'],
+    ['4 向', '上 · 右 · 下 · 左'],
+    ['14', '默认红线'],
+    ['15', '首批蒸汽风物'],
     ['≈ 45 s', '一局推演'],
   ];
   const factsHtml = facts.map(([v, t]) => `<div class="rules-fact"><b>${v}</b><span>${t}</span></div>`).join('');
@@ -269,9 +277,9 @@ function rulesMarkup() {
   return `
     <div class="rules-hero">
       <div class="rules-quote">
-        <span class="rq-small">《四四戏》官方雅称 · 核心规则书 v1.1</span>
+        <span class="rq-small">《四四戏》官方雅称 · 核心规则书 v1.2 · 蒸汽管路版</span>
         <h3>九格方寸，六线锅炉。</h3>
-        <p>红蓝双方轮流把风物牌拍进 3×3 黄铜九宫。每一子落下，先执行卡面的【落子】异能，再重算横三行、竖三列共六条战线的蒸汽压力；任何一条线的总压力越过红线，立刻当场执行【4:44 过载裁剪】。九格落满，六线定局者胜。</p>
+        <p>牌面上没有一句说明：左上角是基础气压，右上角是锅炉动作徽记，四边是 1–4 个铜嘴指示标。落子瞬间，铜嘴朝哪边，蒸汽就喷向哪边——不需要再点选目标。随后重算六条战线；任何一条总压力越过红线，立刻执行 4:44 过载裁剪。九格落满，六线定局者胜。</p>
       </div>
       <div class="rules-facts">${factsHtml}</div>
     </div>
@@ -279,15 +287,15 @@ function rulesMarkup() {
     <div class="rule-steps">
       <div class="rule-step">
         <span class="step-no">1</span>
-        <div><h4>落子 · 触发 On-Play</h4><p>选一张手牌，落入空槽。执行当前牌的即时效果：<b>护盾、偷点、拧齿轮、乱鸣、塞火星</b>。所有需要选目标的异能，都在此时一次选定，<strong>没有回合外响应</strong>。</p></div>
+        <div><h4>拍牌 · 铜嘴指哪打哪</h4><p>选一张手牌，落进空槽。只看三件事：<b>左上气压值</b>、<b>右上动作徽记</b>、<b>四边铜嘴</b>。邻格型动作立刻沿铜嘴方向喷气；改表型动作按铜嘴的横/竖轴改写压力表。整张牌可被顺时针旋转 90°，四个铜嘴和动作方向会一起转。</p></div>
       </div>
       <div class="rule-step">
         <span class="step-no">2</span>
-        <div><h4>检压 · 4:44 过载裁剪</h4><p>实时重算六线压力（含箭头加成、火星、铜夹与红线变化）。只要任意战线 <b>总压力 &gt; 红线</b>，便当场裁剪该线上<strong>当前点数最高的存活牌</strong>；并列最高者<strong>全部同时裁剪</strong>，翻成一张 0 点的【空白废纸】。</p></div>
+        <div><h4>检压 · 4:44 过载裁剪</h4><p>重算六线压力（含偏压、光环、虚火、铜夹与红线变化）。任意战线 <b>总压力 &gt; 红线</b>，就裁剪该线<strong>当前点数最高的存活牌</strong>；并列最高者<strong>全部同时裁剪</strong>，翻成 0 点的【空白废纸】。</p></div>
       </div>
       <div class="rule-step">
         <span class="step-no">3</span>
-        <div><h4>终局 · 六线裁定</h4><p>九格填满即终局。逐条比较横三行与竖三列上红蓝双方的<strong>存活牌点数之和</strong>，大者赢下该战线；赢线多者胜。若赢线数相同，再比盘面所有存活牌的身价总和。</p></div>
+        <div><h4>终局 · 六线裁定</h4><p>九格填满即终局。逐条比较三横行与三纵列上红蓝双方的<strong>存活牌点数之和</strong>，大者赢线；赢线多者胜。若赢线数相同，再比盘面所有存活牌的身价总和。</p></div>
       </div>
     </div>
 
@@ -296,63 +304,80 @@ function rulesMarkup() {
         <h4>4:44 过载裁剪 · 灰烬规则</h4>
         <ul>
           <li>每条线默认红线 <b>14</b>；<b>&gt;</b> 红线才爆，<b>=</b> 红线安全。</li>
-          <li>压力 = 红蓝双方该线存活点数之和 + 【火星压力】 + 【铜夹修正】。箭头牌只有指向当前战线时才计入箭头加成。</li>
+          <li>压力 = 红蓝双方该线存活点数之和 + 【虚火压力】 + 【铜夹修正】。只有带偏压的牌，才把 +4 限定在铜嘴覆盖的轴线上。</li>
           <li>被裁的牌变成<b>空白废纸（0 点）</b>，失去一切异能，但<strong>仍占据该格</strong>，不能在此格再落新牌。</li>
-          <li>若最高牌带【露水护盾】，则先破碎护盾、保留原点数；若本次爆表没有裁掉任何牌，该线本轮挂起，同一股超压不会二次追斩。要等下一次落子或用夹后，才重新检定。</li>
-          <li>一次裁剪让红线扩容失效、连携消失或【留白】成长后，会重新检定所有战线，直到没有可执行的过载。</li>
+          <li>若最高牌带【防爆栓】，先破碎一枚、保留原点数。若本次爆表没有裁掉任何牌，该线本轮挂起——同一股超压不会连斩同一张牌；下一次落子或用夹后才重新检定。</li>
+          <li>一次裁剪让红线扩容失效、光环消失或【余压】成长后，会重新检定所有战线，直到没有可执行的过载。</li>
         </ul>
       </div>
       <div class="rule-card">
-        <h4>六条战线 · 每一条都独立记账</h4>
-        <p><b>R1 / R2 / R3</b> 为三条横行；<b>C1 / C2 / C3</b> 为三条竖列。每块压力表都显示：红方点数、蓝方点数、额外压力与<b>Σ 总压力 / 红线</b>。</p>
-        <p>【记分】只认红蓝双方存活卡牌的点数；<b>火星压力与铜夹修正只进压力表，不进任何一方得分</b>。</p>
-        <p>【箭头】带铜齿箭头的牌，只在箭头所指的那一条战线额外计入 <b>+X</b>：朝左/朝右进横行，朝上/朝下进竖列；另一条垂直战线只算它的基础点数。</p>
+        <h4>六条战线 · 铜嘴的轴向</h4>
+        <p><b>R1 / R2 / R3</b> 是三条横行；<b>C1 / C2 / C3</b> 是三条竖列。每块压力表都显示红蓝点数、额外压力与 <b>Σ 总压力 / 红线</b>。</p>
+        <p><b>左右铜嘴</b>连本横行压力表；<b>上下铜嘴</b>连本纵列压力表；<b>四边全通</b>则横竖双表齐改。邻格动作则直接喷向对应铜嘴的相邻格。</p>
+        <p>【记分】只认红蓝双方存活牌的点数；<b>虚火压力与铜夹修正只进压力表，不进任何一方得分</b>。</p>
       </div>
     </div>
 
     <div class="rule-split">
       <div class="rule-card">
-        <h4>铜齿箭头 · 拧转与锁线</h4>
-        <p><b>07 老调律匠</b>落子时，把上下左右相邻的一张牌顺时针旋转 90°；若该牌带铜齿箭头，其箭头加成再永久 <b>+1</b>。没有箭头也能转，但只有牌面朝向会变。若有多个相邻目标，可在选目标时点【跳过拨齿】纯落子，不旋转任何牌。</p>
-        <p><b>14 零号肥鸟</b>落子时，把所有相邻（上下左右）的带箭头卡牌同时顺时针旋转 90°。一次合页转动，可能让一条原本安全的竖列当场越过红线。</p>
-        <p><b>10 四四街钟</b>落子后、爆表检定前，若它所在的横行或竖列<strong>恰好只有两张当前点数为 4 的牌</strong>（含它自己），该线压力表永久【焊死】：本局不再触发过载爆表。三张 4 点牌不算“恰好两张”。</p>
+        <h4>五大锅炉动作母类</h4>
+        <ul>
+          <li><b>增压 ▲ · 加气</b>：邻格牌 +2（03 不分敌我；02 只用相邻己方光环）；08 偏压 +4；11 顶到上边框 +2；13 向纵列塞 +3 虚火。</li>
+          <li><b>抽压 ▼ · 虹吸</b>：06 从上方敌方牌吸 2 点，自己 +2；09 吃掉四向相邻空白废纸，每张 +3。</li>
+          <li><b>调阀 ⚙ · 改线</b>：05 横轴使本横行红线永久 −2；12 十字四向使所在行、列红线同时 +4。</li>
+          <li><b>拨向 ↻ · 转轴</b>：07 把右邻牌顺时针转 90°，并让目标基础气压永久 +1；14 把上、左、右三个邻居全部转 90°。</li>
+          <li><b>泄压 ❖ · 固封</b>：04 给上/右相邻己方牌扣一枚防爆栓；10 在横行总气压恰为 8 或 12 时焊死该横行；01 吃邻牌被裁的余压 +3；15 以铁链甩压，强制优先裁敌。</li>
+        </ul>
       </div>
+      <div class="rule-card">
+        <h4>铜嘴 · 拧转与焊表</h4>
+        <p><b>07 老调律匠</b>落子时，只拧<b>右侧</b>铜嘴相邻的那张牌：顺时针 90°，并永久 +1 点基础气压。走位决定它能拧谁，不能任选目标。</p>
+        <p><b>14 零号肥鸟</b>落子时，把<b>上、左、右</b>三个铜嘴相邻的所有牌都顺时针转 90°（不拧下方）。它自己朝上时，纵列额外 +4。</p>
+        <p><b>10 四四街钟</b>落子时，若它所在的<b>横行</b>总气压恰好是 <b>8</b> 或 <b>12</b>，该横行压力表永久焊死，本局不再爆表。不是 4 的任意倍数，只看 8 与 12。</p>
+      </div>
+    </div>
+
+    <div class="rule-split">
       <div class="rule-card">
         <h4>黄铜微调夹 · 后手的翻盘筹码</h4>
-        <p>后手（蓝方）整局自带一次实体铜夹：可在自己的<b>任意一个回合</b>，把夹子夹在六块压力表中的任意一块，并拨向 <b>+2 增压</b> 或 <b>−2 泄压</b>。</p>
-        <p>这个修正<strong>直接改变该线的总压力读数</strong>，不计入任何一方得分，并且永久留在表上。若拨动后当场越过红线，立即触发过载裁剪。</p>
-        <p>整局仅一次。前三次落子后自动换手，不再停下来确认；只有在第 8 手（盘面只剩最后一格）且夹尚未使用时，才会出现<b>终局前最后一次拨夹机会</b>：<b>+2 / −2 / 直接结算</b>。</p>
+        <p>后手（蓝方）整局自带一次实体铜夹：可在自己的<b>任意一个回合</b>，把夹子夹在六块压力表中的任意一块，拨向 <b>+2 增压</b> 或 <b>−2 泄压</b>。它直接改变总压力，不计分，永久留在表上。</p>
+        <p>前三次落子后自动换手；只有在第 8 手（盘面只剩最后一格）且夹尚未使用时，才出现<b>终局前最后一次拨夹机会</b>：<b>+2 / −2 / 直接结算</b>。</p>
+        <p>落夹前可以在左侧面板先选方向；夹子一拨，立即重算这条线的过载。</p>
+      </div>
+      <div class="rule-card">
+        <h4>端口光环 · 邻格与转动</h4>
+        <p><b>02 黄油卷</b>：左、右铜嘴相邻的己方牌各 +2。被扳手拧成竖向之后，就改为给上下相邻的己方牌 +2。</p>
+        <p><b>15 铁链连船</b>：铜嘴相邻的己方牌各 +1；当这条线只有一方的铁链时，爆表强制先裁敌方牌，无视谁的点数更高。</p>
+        <p><b>12 茶壶河狸</b>：十字铜嘴全通，所在横、竖两表红线同时 +4；被裁后失效，并重新检爆。</p>
+        <p><b>05 闹钟虫</b>写下的横行 −2 与 <b>13 黑猫</b>的纵列 +3 虚火会留在表上；牌被裁也不撤回。</p>
       </div>
     </div>
 
     <div class="rule-split">
       <div class="rule-card">
-        <h4>街坊羁绊 · 铁链与同行</h4>
+        <h4>免裁、防爆栓与余压</h4>
         <ul>
-          <li><b>02 黄油卷 ↔ 03 炸鱼摊</b>：只要同行或同列同时存在彼此（不分敌我），两张牌各自 +2 点。这是牌面点数增益：加值会同时计入它们的横行与竖列。03 落子时若场上同行/同列没有 02，则右侧相邻的一张牌 +1。</li>
-          <li><b>15 铁链连船</b>：在场时，所在横行其余己方牌各获得 2 点（其纵列也按加值后的点数计入）；该横行过载时，只要线上存在可裁的敌方牌，就只在敌方里挑最高者裁剪，无视敌我谁的点数更大。</li>
-          <li><b>12 茶壶河狸</b>：在场时，使其所在横行与竖列的红线同时 +4；被裁后扩容失效，并立即重新检定所有战线。</li>
-          <li><b>05 乱鸣</b>写下的横行红线 −2、<b>13 火星</b>塞入的竖列 +3 会留在表上；已经写进压力表的修正不会因牌被裁撤而撤回。</li>
+          <li><b>01 空白晒纸</b>免疫裁剪；与它铜嘴相邻的牌每有一张在爆表中被裁，它永久 +3 点（相邻有两张就 +6）。</li>
+          <li><b>11 晒背小守宫</b>：上方铜嘴真的顶到 R1 上边框时 +2 点（变 7 点），并得到一枚一次性防爆栓。被拧转或离开顶行后不再 +2；防爆栓用掉不补。</li>
+          <li><b>04 两叶嫩芽</b>：落子只为上方与右方铜嘴相邻的己方牌扣防爆栓；敌方与左、下邻居不保。</li>
+          <li><b>06 偷秒谷鸟</b>只吸正上方相邻的敌方牌；没有就不发动，绝不回头吸自己人。</li>
+          <li><b>09 黄铜备忘匣</b>只数落子前四个铜嘴方向上相邻的空白废纸，每张 +3；远处废纸不算。</li>
         </ul>
       </div>
       <div class="rule-card">
-        <h4>免裁、护盾与已裁的废纸</h4>
-        <ul>
-          <li><b>01 空白晒纸</b>免疫过载裁剪；每当它所在的行或列发生一次过载裁剪，它永久 +4 点（可能越炸越厚）。</li>
-          <li><b>11 晒背小守宫</b>在最顶行 R1 时点数变为 7；在正中心格时点数变为 3，且永远不会被裁剪。</li>
-          <li><b>04 两叶嫩芽</b>落子时，为上下左右相邻的一张己方牌套上【露水护盾】：抵消一次裁剪、保留原点数；护盾只挡一次，挡下后该线本轮挂起，下一次动作才重新检定。</li>
-          <li><b>06 偷秒谷鸟</b>只吸正上/正下方的一张敌方牌；没有敌方邻牌就不发动，不会吸自己人。</li>
-          <li><b>09 黄铜备忘匣</b>只数它<b>落子前</b>已经存在的空白废纸（不分敌我），每张 +3 点；当次爆表才产生的废纸不算。</li>
-        </ul>
+        <h4>旋转后的“零文字”直觉</h4>
+        <p>卡面上没有“上/下”的固定字：它只说“这个方向”。所以一张牌被 07 或 14 顺时针旋转后，<b>所有铜嘴、偏压轴、光环方向和改表轴都会一起转</b>。</p>
+        <p>例：红 02 在 R1C2，本来左右铜嘴给 R1C3 的己方 04 +2；红 07 落在 R1C1，用右铜嘴把 02 拧成朝上/下——R1C3 的 04 立刻掉回 1 点，而 R2C2 的己方牌接上 +2，同时 02 因被拧而 +1。</p>
+        <p>同理，08 的 +4 偏压会在横竖轴间切换；12 的十字铜嘴始终两轴齐改；15 的“先裁敌”也只看当前铜嘴所在的轴。</p>
       </div>
     </div>
 
     <div class="rule-example">
-      <h4>30 秒算例：一张 3 点谷鸟怎样连扳两条线</h4>
-      <p>蓝方在 R1 已有 7 点【诺蒙】与 5 点【巴顿叔】，总压力 12，离 14 只差 2 点。你在 R1 中间空槽拍下 3 点【偷秒谷鸟】，先执行 On-Play【窃时】：偷走正下方蓝牌 2 点，谷鸟自己变成 5 点。随后重算 R1：<b>7 + 5 + 5 = 17 &gt; 14</b>，当场爆表！全行最高的蓝方 7 点【诺蒙】被裁成空白废纸，R1 剩下 5 比 5；而你正下方那口被吸走 2 点的竖列，也随之易主。</p>
+      <h4>30 秒算例：一扳手关掉一整条光环</h4>
+      <p>红方 02 在 R1C2，朝右的铜嘴使右邻己方 04 从 1 变 3 点。红方 07 落在 R1C1：右铜嘴把 02 顺时针拧 90°，02 的铜嘴变成上下朝向——R1C3 的 04 失去 +2，而 R2C2 的己方牌接上 +2；07 还让 02 的基础气压永久 +1。没有点选任何目标，一步落子就把一条光环拧到了另一条轴。</p>
     </div>
 
-    <p class="rule-footnote">结算次序裁定：同一时刻若有多条战线超压，先结算刚落下棋子（或刚拨动铜夹）所在的那条线（同格先横行、后纵列），随后按 R1 → R3、C1 → C3 的固定顺序逐条裁剪；每裁剪一次都重新计算全部六线。02 / 03 / 15 的 +2 是牌面点数增益，两条战线都按加值后的点数计入；只有箭头加成仍严格限定在箭头所指的那条战线。落子后的【四点四十四】焊表检查在首次爆表检定之前。若赢线数与盘面身价总和仍完全相同，则此局作和。</p>
+    <p class="rule-footnote">结算次序裁定：同一时刻若多条战线超压，先结算落子/用夹所在线（同格先横行后纵列），再按 R1 → R3、C1 → C3 逐条裁剪；每裁一次都重算全部六线。所有 +2 / +1 光环与增压都按“牌面点数”计入两条战线；偏压则只看铜嘴轴线。10 的焊表检查在首次爆表检定之前；04 / 11 的防爆栓在爆表时消耗。若赢线数与盘面身价总和仍完全相同，此局作和。</p>
   `;
 }
 
@@ -375,7 +400,7 @@ function codexMarkup() {
       ${legend}
     </div>
     <div class="codex-grid">${cardsHtml}</div>
-    <p class="codex-footnote">构筑限制：每套卡组恰好 8 张，同名风物限带 1 张；开局随机抽 5 张起手，本局不再补牌。每张牌左下角为<b>基点</b>；箭头牌的立体铜齿会从卡框探出，只为其指向的战线提供加成。</p>
+    <p class="codex-footnote">构筑限制：每套卡组恰好 8 张，同名风物限带 1 张；开局随机抽 5 张起手，本局不再补牌。每张牌左上角为<b>气压值</b>，右上角为<b>锅炉动作徽记</b>，四边是 1–4 个<b>黄铜铜嘴</b>；铜嘴朝哪边，落子就朝哪边喷汽。</p>
   `;
 }
 
@@ -716,7 +741,7 @@ function refreshHandState() {
   const n = state.hands[humanColor]?.length ?? 0;
   dom.handCount.textContent = `手牌 ${n} / ${MAX_HAND}`;
   dom.deckCount.textContent = `牌库 ${state.decks[humanColor]?.length ?? 0} 张`;
-  const canPick = canHumanAct() && state.phase === 'playing' && !clampMode && !targetMode;
+  const canPick = canHumanAct() && state.phase === 'playing' && !clampMode;
   for (const btn of $$('.hand-card', dom.handCards)) {
     const id = btn.dataset.cardId;
     btn.disabled = !canPick;
@@ -754,7 +779,7 @@ function refreshClampWidget() {
     dom.clampOwnerLine.textContent = `${lm ? lm.short : '—'} ${c.value > 0 ? '+2' : '−2'} 已拨`;
   }
 
-  const showActions = own && avail && myTurn && !busy && state.phase === 'playing' && !clampMode && !targetMode;
+  const showActions = own && avail && myTurn && !busy && state.phase === 'playing' && !clampMode;
   dom.clampActions.hidden = !showActions;
   for (const btn of $$('[data-clamp-sign]', dom.clampActions)) {
     btn.classList.toggle('is-active', Boolean(clampMode && Number(btn.dataset.clampSign) === clampMode.sign));
@@ -827,16 +852,6 @@ function refreshGuidance() {
     sig = `clamp:${clampMode.sign}:${clampMode.origin}`;
     text = `黄铜微调夹 <b>${s}</b> → 选压力表`;
     actions = '<button type="button" class="prompt-btn" data-prompt-action="cancel-clamp">取消</button>';
-  } else if (targetMode) {
-    const card = getCard(targetMode.cardId);
-    hint = '选择一个高亮目标';
-    sig = `target:${targetMode.cardId}:${targetMode.cell}:${targetMode.options.join(',')}`;
-    text = `【${esc(card.keyword)}】→ 选目标`;
-    actions =
-      (card.id === '07'
-        ? '<button type="button" class="prompt-btn" data-prompt-action="skip-target">跳过拨齿</button>'
-        : '') +
-      '<button type="button" class="prompt-btn" data-prompt-action="cancel-target">取消</button>';
   } else if (state.phase === 'postPlay') {
     hint = '终局前最后机会：用夹，或直接结算';
     sig = `post:${state.clamp.available}:${state.turnNo}`;
@@ -850,10 +865,9 @@ function refreshGuidance() {
       : '<button type="button" class="prompt-btn primary" data-prompt-action="end-turn">直接结算</button>';
   } else if (selectedCardId) {
     const card = getCard(selectedCardId);
-    const needsTarget = ['04', '06', '07'].includes(card.id);
-    hint = needsTarget ? '选一个空槽（落子后选目标）' : '选一个空槽落子';
+    hint = '选一个空槽，落子即按铜嘴方向结算';
     sig = `selected:${selectedCardId}:${state.turnNo}`;
-    text = `【${esc(card.keyword)}】→ 空槽落子`;
+    text = `【${esc(card.keyword)} ${esc(card.faceValue)} · 铜嘴 ${portSymbols(card.ports)}】→ 空槽落子`;
     actions = '<button type="button" class="prompt-btn" data-prompt-action="cancel-select">收回</button>';
   } else {
     hint = '先选一张手牌';
@@ -898,7 +912,7 @@ function refreshWeights(snapshot = viewState) {
     } else {
       html += `<span class="w-lab">横</span><b>${rv}</b><span class="w-sep"></span><span class="w-lab">竖</span><b>${cv}</b>`;
     }
-    if (inst.shield > 0) html += '<em class="chip-status shield" title="露水护盾">盾</em>';
+    if (inst.shield > 0) html += '<em class="chip-status shield" title="防爆栓">栓</em>';
     if (isProtected(snapshot, cell, inst)) html += '<em class="chip-status immune" title="免疫过载裁剪">免</em>';
     chip.className = `weight-chip is-${inst.owner}${inst.bonus || inst.drain ? ' is-buffed' : ''}`;
     chip.innerHTML = html;
@@ -973,14 +987,12 @@ function refreshSnapshotDom(snapshot) {
 function refreshCellClasses() {
   if (!state) return;
   const myPlaying = state.status === 'playing' && state.turn === humanColor && state.phase === 'playing';
-  const canPlace = myPlaying && !busy && Boolean(selectedCardId) && !targetMode && !clampMode;
-  const targetSet = targetMode ? new Set(targetMode.options) : null;
+  const canPlace = myPlaying && !busy && Boolean(selectedCardId) && !clampMode;
   for (let cell = 0; cell < 9; cell++) {
     const btn = overlay.cells[cell];
     const inst = viewState?.board[cell];
     const cls = ['cell-hit', inst ? 'occupied' : 'empty'];
     if (!inst && canPlace) cls.push('playable');
-    if (targetSet && targetSet.has(cell)) cls.push('target-candidate');
     if (previewCutSet.has(cell)) cls.push('preview-cut');
     if (busy) cls.push('is-disabled');
     btn.className = cls.join(' ');
@@ -992,7 +1004,6 @@ function refreshCellClasses() {
     } else {
       label += canPlace ? '空槽，点击落子' : '空槽';
     }
-    if (targetSet && targetSet.has(cell)) label += '，可选为异能目标';
     btn.setAttribute('aria-label', label);
   }
 }
@@ -1064,10 +1075,19 @@ function anchorTooltipAtElement(el) {
   positionTooltip(lastPointer.x, lastPointer.y);
 }
 
+function portSymbols(ports) {
+  return PORT_ORDER.filter((d) => ports.includes(d)).map((d) => PORT_SYMBOL[d]).join(' ') || '—';
+}
+
 function cardTooltipHtml(cardId, { cell = null, inst = null, snapshot = null } = {}) {
   const c = getCard(cardId);
-  const extra = [];
-  if (c.arrow) extra.push(`<span>铜齿箭头 <b>${c.arrow.bonus > 0 ? `+${c.arrow.bonus}` : ''}</b> · 初始${['朝上', '朝右', '朝下', '朝左'][c.arrow.initialDir]}</span>`);
+  const action = BOILER_ACTIONS[c.action];
+  const ports = inst ? cardPorts(inst) : c.ports;
+  const extra = [
+    `<span>锅炉动作 <b>${esc(action.label)}</b> ${esc(c.faceValue)}</span>`,
+    `<span>铜嘴 <b>${portSymbols(ports)}</b></span>`,
+  ];
+  if (c.bias) extra.push(`<span>偏压 <b>+${c.bias.value}</b> · 朝${esc(PORT_SYMBOL[c.bias.dir])}</span>`);
   let cellLine = '';
   if (inst && snapshot) {
     if (inst.blank) {
@@ -1076,15 +1096,15 @@ function cardTooltipHtml(cardId, { cell = null, inst = null, snapshot = null } =
       const rv = cardValueInLine(snapshot, cell, inst, `r${cellRow(cell)}`);
       const cv = cardValueInLine(snapshot, cell, inst, `c${cellCol(cell)}`);
       const bits = [`横行 <b>${rv}</b> 点`, `纵列 <b>${cv}</b> 点`];
-      if (inst.shield > 0) bits.push('【露水护盾】×' + inst.shield);
+      if (inst.shield > 0) bits.push('防爆栓 ×' + inst.shield);
       if (isProtected(snapshot, cell, inst)) bits.push('免疫裁剪');
-      if (inst.rotation !== (c.arrow ? c.arrow.initialDir : 0)) bits.push(`已转 ${(inst.rotation * 90) % 360}°`);
+      if (inst.rotation) bits.push(`已转 ${(inst.rotation * 90) % 360}°`);
       cellLine = `<div class="tt-line">${cellLabel(cell)} · ${bits.join(' · ')}</div>`;
     }
   }
   return (
     `<div class="tt-head"><h4 class="tt-name">${esc(c.name)}</h4><span class="tt-rarity ${c.rarityKey}">${esc(c.rarity)} · No.${c.id}</span></div>` +
-    `<div class="tt-stats"><span>基础 <b>${c.base}</b> 点</span>${extra.join('')}<span class="tt-flow">${esc(c.keyword)}</span></div>` +
+    `<div class="tt-stats"><span>基础 <b>${c.base}</b> 点</span>${extra.join('')}</div>` +
     `<p class="tt-effect">${esc(c.effect)}</p>` +
     `<p class="tt-flavor">“${esc(c.flavor)}”</p>` +
     cellLine
@@ -1102,7 +1122,7 @@ function lineTooltipHtml(lid, snapshot = viewState) {
   if (!snapshot) return '';
   const d = computeLineData(snapshot, lid);
   const bits = [`红 <span class="tt-red">${d.red}</span>`, `蓝 <span class="tt-blue">${d.blue}</span>`];
-  if (d.spark) bits.push(`火星 +${d.spark}`);
+  if (d.spark) bits.push(`虚火 +${d.spark}`);
   if (d.clamp) bits.push(`铜夹 ${signed(d.clamp)}`);
   const status = d.weld
     ? '<b>压力表已焊死</b>：本局不再触发过载爆表。'
@@ -1165,23 +1185,17 @@ function clearPreviews() {
 
 function clearAllModes() {
   selectedCardId = null;
-  targetMode = null;
   clampMode = null;
   hoverCell = null;
   clearPreviews();
   hideTooltip();
 }
 
-function setPlayPreview(cardId, cell, target = undefined) {
+function setPlayPreview(cardId, cell) {
   if (busy || !state || state.status !== 'playing' || state.turn !== humanColor) return;
-  const opts = targetOptions(state, cardId, cell, humanColor);
-  let t = target;
-  if (opts.length > 0) {
-    if (t === undefined || !opts.includes(t)) t = opts[0];
-  } else t = undefined;
   let res;
   try {
-    res = playCard(state, { cardId, cell, target: t }, { trace: false });
+    res = playCard(state, { cardId, cell }, { trace: false });
   } catch (err) {
     /* 非法预演位置（比如格子已满）直接清理 */
     return;
@@ -1189,7 +1203,7 @@ function setPlayPreview(cardId, cell, target = undefined) {
   const cutCells = compareCutCells(state, res.state);
   const sameGhost = previewPlay && previewPlay.cardId === cardId && previewPlay.cell === cell && table && table.ghost;
   if (!sameGhost) table.showGhost(cardId, cell);
-  previewPlay = { cardId, cell, target: t, state: res.state, cutCells };
+  previewPlay = { cardId, cell, state: res.state, cutCells };
   previewClamp = null;
   applyPreviewVisuals();
 }
@@ -1219,22 +1233,12 @@ function onCellEnter(cell) {
   // 终局前的最后拨夹窗口：别再让悬停特写盖住提示条。
   if (state.phase === 'postPlay') return;
   const inst = viewState?.board[cell];
-  if (targetMode) {
-    if (targetMode.options.includes(cell)) {
-      setPlayPreview(targetMode.cardId, targetMode.cell, cell);
-      if (inst && inst.blank) return;
-    } else {
-      clearPreviews();
-    }
-    if (inst) showTooltip(cardZoomHtml(inst.cardId, { cell, inst, snapshot: viewState }), lastPointer, true);
-    return;
-  }
   if (clampMode) {
     return;
   }
   if (selectedCardId) {
     if (!inst) {
-      setPlayPreview(selectedCardId, cell, undefined);
+      setPlayPreview(selectedCardId, cell);
     } else {
       clearPreviews();
       showTooltip(cardZoomHtml(inst.cardId, { cell, inst, snapshot: viewState }), lastPointer, true);
@@ -1260,7 +1264,7 @@ function onCellFocus(cell) {
     showTooltip(cardZoomHtml(inst.cardId, { cell, inst, snapshot: viewState }), null, true);
     anchorTooltipAtElement(overlay.cells[cell]);
   }
-  else if (!busy && selectedCardId && !targetMode && !clampMode) setPlayPreview(selectedCardId, cell, undefined);
+  else if (!busy && selectedCardId && !clampMode) setPlayPreview(selectedCardId, cell);
 }
 
 function onCellBlur(cell) {
@@ -1328,17 +1332,6 @@ function onCellClick(cell) {
     return;
   }
   if (!state || state.status !== 'playing') return;
-  if (targetMode) {
-    if (!targetMode.options.includes(cell)) {
-      toast('请选择一个高亮的异能与目标。');
-      return;
-    }
-    const { cardId, cell: originCell } = targetMode;
-    targetMode = null;
-    clearPreviews();
-    humanPlay({ cardId, cell: originCell, target: cell });
-    return;
-  }
   if (state.turn !== humanColor) {
     toast(`${activePersona.name}正在推演，请稍候。`);
     return;
@@ -1355,23 +1348,8 @@ function onCellClick(cell) {
     toast('这个格子已经有牌了。空白废纸也会一直占着格子。');
     return;
   }
-  const opts = targetOptions(state, selectedCardId, cell, humanColor);
-  if (opts.length > 1) {
-    targetMode = {
-      cardId: selectedCardId,
-      cell,
-      options: opts,
-      name: getCard(selectedCardId).keyword,
-    };
-    clearPreviews();
-    sfx.select();
-    updateChrome();
-    refreshCellClasses();
-    return;
-  }
-  const action = { cardId: selectedCardId, cell };
-  if (opts.length === 1) action.target = opts[0];
-  humanPlay(action);
+  // 零二次点选：端口已经焊在牌的四边，落子即按端口方向结算。
+  humanPlay({ cardId: selectedCardId, cell });
 }
 
 /* ------------------------------------------------------------------ */
@@ -1379,7 +1357,7 @@ function onCellClick(cell) {
 /* ------------------------------------------------------------------ */
 
 function selectHandCard(cardId) {
-  if (busy || !state || state.status !== 'playing' || state.turn !== humanColor || state.phase !== 'playing' || clampMode || targetMode) return;
+  if (busy || !state || state.status !== 'playing' || state.turn !== humanColor || state.phase !== 'playing' || clampMode) return;
   if (selectedCardId === cardId) {
     selectedCardId = null;
     clearPreviews();
@@ -1400,22 +1378,12 @@ function selectHandCard(cardId) {
 function deselectCard() {
   if (!selectedCardId) return;
   selectedCardId = null;
-  targetMode = null;
   clearPreviews();
   hideTooltip();
   sfx.turn();
   renderHand(state);
   updateChrome();
   refreshCellClasses();
-}
-
-function skipTargetSelection() {
-  if (!targetMode || targetMode.cardId !== '07') return;
-  const { cardId, cell } = targetMode;
-  targetMode = null;
-  clearPreviews();
-  sfx.select();
-  humanPlay({ cardId, cell, skipTarget: true });
 }
 
 function bindHandEvents() {
@@ -1442,7 +1410,7 @@ function bindHandEvents() {
 }
 
 /* ------------------------------------------------------------------ */
-/* 模式：目标 / 微调夹                                                   */
+/* 模式：微调夹                                                         */
 /* ------------------------------------------------------------------ */
 
 function beginClampMode(sign, origin = 'playing') {
@@ -1462,7 +1430,6 @@ function beginClampMode(sign, origin = 'playing') {
   hideTooltip();
   clearPreviews();
   selectedCardId = null;
-  targetMode = null;
   clampMode = { sign, origin: effectiveOrigin };
   sfx.select();
   renderHand(state);
@@ -1479,15 +1446,6 @@ function cancelClampMode() {
   updateChrome();
   refreshCellClasses();
   refreshGaugeModes();
-}
-
-function cancelTargetMode() {
-  if (!targetMode) return;
-  targetMode = null;
-  clearPreviews();
-  sfx.turn();
-  updateChrome();
-  refreshCellClasses();
 }
 
 /* ------------------------------------------------------------------ */
@@ -1518,26 +1476,30 @@ function spawnEventFloats(step) {
   for (const ev of step.events) {
     switch (ev.type) {
       case 'shield':
-        spawnFloatAtCell('露水护盾', ev.targetCell, 'teal');
+        spawnFloatAtCell('防爆栓', ev.targetCell, 'teal');
+        break;
+      case 'boundary':
+        spawnFloatAtCell('边界 +2', ev.cell, '', -24);
+        spawnFloatAtCell('防爆栓', ev.cell, 'teal', -4);
+        break;
+      case 'inject':
+        spawnFloatAtCell('+2', ev.targetCell, '');
         break;
       case 'steal':
         spawnFloatAtCell('−2', ev.targetCell, 'danger');
-        spawnFloatAtCell('谷鸟 +2', ev.cell, '', -22);
+        spawnFloatAtCell('抽压 +2', ev.cell, '', -22);
         break;
       case 'rotate':
-        spawnFloatAtCell(ev.arrowGain ? '齿轮 +1' : '转 90°', ev.targetCell, '');
+        spawnFloatAtCell(ev.baseGain ? '转 90° · +1' : '转 90°', ev.targetCell, '');
         break;
       case 'whirl':
-        spawnFloatAtCell('齿轮齐转', ev.cell, 'teal');
-        break;
-      case 'pepperRight':
-        spawnFloatAtCell('+1', ev.targetCell, '');
+        spawnFloatAtCell('群转 90°', ev.cell, 'teal');
         break;
       case 'alarm':
         spawnFloatAtGauge('红线 −2', ev.line, 'danger');
         break;
       case 'spark':
-        spawnFloatAtGauge('火星 +3', ev.line, 'danger');
+        spawnFloatAtGauge('虚火 +3', ev.line, 'danger');
         break;
       case 'reclaim':
         spawnFloatAtCell(`+${ev.gain}`, ev.cell, '');
@@ -1550,8 +1512,8 @@ function spawnEventFloats(step) {
         break;
       case 'burst': {
         for (const cell of ev.cutCells || []) spawnFloatAtCell('裁成废纸', cell, 'danger', -8);
-        for (const cell of ev.shieldCells || []) spawnFloatAtCell('护盾碎裂', cell, 'teal', -8);
-        for (const b of ev.buffed || []) spawnFloatAtCell('留白 +4', b.cell, '', -26);
+        for (const cell of ev.shieldCells || []) spawnFloatAtCell('防爆栓碎裂', cell, 'teal', -8);
+        for (const b of ev.buffed || []) spawnFloatAtCell(`余压 +${b.amount}`, b.cell, '', -26);
         break;
       }
       default:
@@ -1675,7 +1637,6 @@ async function commitState(newState, ep) {
   state = newState;
   viewState = state;
   selectedCardId = null;
-  targetMode = null;
   clampMode = null;
   hideTooltip();
   previewPlay = null;
@@ -1752,7 +1713,6 @@ async function runAITurnLoop(ep) {
   while (ep === actionEpoch && state && state.status === 'playing' && state.turn === aiColor) {
     busy = true;
     selectedCardId = null;
-    targetMode = null;
     clampMode = null;
     updateChrome();
     refreshGuidance();
@@ -1856,7 +1816,6 @@ async function humanPlay(action) {
   const card = getCard(action.cardId);
   busy = true;
   selectedCardId = null;
-  targetMode = null;
   clampMode = null;
   clearPreviews();
   hideTooltip();
@@ -1901,7 +1860,6 @@ async function humanUseClamp(lid, sign) {
   const wasPostPlay = state.phase === 'postPlay';
   busy = true;
   clampMode = null;
-  targetMode = null;
   selectedCardId = null;
   clearPreviews();
   hideTooltip();
@@ -2075,7 +2033,6 @@ async function startMatch({ side = chosenSide, cards = null, rng = null, opponen
 
   busy = true;
   selectedCardId = null;
-  targetMode = null;
   clampMode = null;
   previewPlay = null;
   previewClamp = null;
@@ -2213,8 +2170,6 @@ function bindGlobalEvents() {
     sfx.ensure();
     if (action === 'cancel-select') deselectCard();
     else if (action === 'cancel-clamp') cancelClampMode();
-    else if (action === 'cancel-target') cancelTargetMode();
-    else if (action === 'skip-target') skipTargetSelection();
     else if (action === 'end-turn') humanEndTurn();
     else if (action === 'clamp-select') beginClampMode(Number(btn.dataset.sign), state?.phase === 'postPlay' ? 'postPlay' : 'playing');
   });
@@ -2388,10 +2343,7 @@ function bindGlobalEvents() {
       }
       if (!dom.screenTitle.hidden || !dom.screenResult.hidden) return;
       if (busy) return;
-      if (targetMode) {
-        cancelTargetMode();
-        e.preventDefault();
-      } else if (clampMode) {
+      if (clampMode) {
         cancelClampMode();
         e.preventDefault();
       } else if (selectedCardId) {
@@ -2407,7 +2359,7 @@ function bindGlobalEvents() {
       return;
     }
     if (e.key >= '1' && e.key <= '5') {
-      if (!canHumanAct() || state.phase !== 'playing' || clampMode || targetMode) return;
+      if (!canHumanAct() || state.phase !== 'playing' || clampMode) return;
       const n = Number(e.key) - 1;
       const cardId = state.hands[humanColor][n];
       if (cardId) {
@@ -2508,7 +2460,6 @@ async function debugLoadState(newState, { human = 'red', logs = [], opponent = n
   const ep = ++actionEpoch;
   busy = false;
   selectedCardId = null;
-  targetMode = null;
   clampMode = null;
   clearPreviews();
   hideTooltip();
@@ -2553,7 +2504,6 @@ function exposeDebugApi() {
       humanColor,
       aiColor,
       selectedCardId,
-      targetMode,
       clampMode,
       epoch: actionEpoch,
       promptSignature,
@@ -2576,8 +2526,7 @@ function exposeDebugApi() {
       computeLineData,
       liveTally,
       legalPlayActions,
-      targetOptions,
-      cardValueInLine,
+          cardValueInLine,
       cellLines: (cell) => [rowLineForDebug(cell), colLineForDebug(cell)],
       otherColor,
       makeRng,

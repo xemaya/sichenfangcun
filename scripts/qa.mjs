@@ -90,7 +90,7 @@ try {
   await page.click('#btn-rules');
   await page.waitForSelector('#screen-rules:not([hidden])');
   assert.equal(await page.locator('#rules-pane .rule-step').count(), 3);
-  assert.match(await page.locator('#rules-pane').innerText(), /核心规则书 v1\.1/);
+  assert.match(await page.locator('#rules-pane').innerText(), /核心规则书 v1\.2/);
   await page.click('.rule-tab[data-tab="codex"]');
   await page.waitForSelector('#codex-pane:not([hidden])');
   assert.equal(await page.locator('.codex-card').count(), 15);

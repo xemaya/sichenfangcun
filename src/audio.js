@@ -180,7 +180,9 @@ export class Sfx {
 
   event(type) {
     switch (type) {
-      case 'shield': this.shield(); break;
+      case 'shield':
+      case 'boundary': this.shield(); break;
+      case 'inject': this._tone({ freq: 430, endFreq: 720, dur: 0.16, gain: 0.065, type: 'triangle' }); break;
       case 'steal': this.steal(); break;
       case 'rotate': case 'whirl': this.rotate(); break;
       case 'alarm': this.alarm(); break;

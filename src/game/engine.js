@@ -146,76 +146,92 @@ export const cellLines = (cell) => [rowLine(cellRow(cell)), colLine(cellCol(cell
 export const isActive = (inst) => Boolean(inst) && inst.blank !== true;
 export const isAlive = isActive;
 
-export function rotationAxis(dir) {
-  return dir % 2 === 0 ? 'v' : 'h';
+/** 方向口诀：顺时针顺序固定为 上 → 右 → 下 → 左。 */
+export const DIRECTIONS = ['up', 'right', 'down', 'left'];
+export const DIR_VECTOR = { up: [-1, 0], right: [0, 1], down: [1, 0], left: [0, -1] };
+
+export function rotateDirection(dir, rotation = 0) {
+  const i = DIRECTIONS.indexOf(dir);
+  if (i < 0) return dir;
+  const r = ((rotation % 4) + 4) % 4;
+  return DIRECTIONS[(i + r) % 4];
 }
 
-/** 卡牌在指定战线上的当前点数（不含箭头时就是它在两条线上相同的部分）。 */
+/** 把 inst 的基础四边端口按当前 rotation 转成实际朝向。 */
+export function cardPorts(inst) {
+  if (!inst) return [];
+  const card = getCard(inst.cardId);
+  return (card.ports || []).map((dir) => rotateDirection(dir, inst.rotation || 0));
+}
+
+export function directionAxis(dir) {
+  return dir === 'left' || dir === 'right' ? 'h' : 'v';
+}
+
+export function portsOnAxis(ports, axis) {
+  return ports.some((dir) => directionAxis(dir) === axis);
+}
+
+/** 从 cell 沿一个方向走一格；越界返回 -1。 */
+export function portNeighbor(cell, dir) {
+  const v = DIR_VECTOR[dir];
+  if (!v) return -1;
+  const row = cellRow(cell) + v[0];
+  const col = cellCol(cell) + v[1];
+  if (row < 0 || row > 2 || col < 0 || col > 2) return -1;
+  return row * 3 + col;
+}
+
+/** 两张相邻格之间，从 from 指向 to 的方向；不相邻返回 null。 */
+export function directionFromTo(from, to) {
+  const dr = cellRow(to) - cellRow(from);
+  const dc = cellCol(to) - cellCol(from);
+  for (const dir of DIRECTIONS) {
+    if (DIR_VECTOR[dir][0] === dr && DIR_VECTOR[dir][1] === dc) return dir;
+  }
+  return null;
+}
+
+/** 11 · 守宫：上方指示标顶到 R1 上边框时，边界感应生效。 */
+export function topBoundaryActive(cell, inst) {
+  return Boolean(inst && isActive(inst) && inst.cardId === '11' && cellRow(cell) === 0 && cardPorts(inst).includes('up'));
+}
+
+/** 卡牌在指定战线上的当前点数（含光环、偏压与旋转后的端口朝向）。 */
 export function cardValueInLine(state, cell, inst, lid) {
   if (!inst || inst.blank) return 0;
   const card = getCard(inst.cardId);
   const meta = LINE_META[lid];
-  const row = cellRow(cell);
-  const col = cellCol(cell);
   let value = card.base + (inst.bonus || 0) - (inst.drain || 0);
 
-  // 11 · 诺蒙：顶行 +2，中心 -2
-  if (card.id === '11') {
-    if (row === 0) value += 2;
-    if (cell === 4) value -= 2;
+  // 11 · 守宫：R1 顶行 + 上方端口真的朝上时，回响 +2。
+  if (topBoundaryActive(cell, inst)) value += 2;
+
+  // 02 增压光环 +2 / 15 铁链巨口 +1：只惠及“指示标相邻的己方牌”。
+  // 端口随卡牌旋转；所以扳手可以把它的加成方向拧到任何一边。
+  for (let src = 0; src < 9; src++) {
+    const from = state.board[src];
+    if (!isActive(from) || from.owner !== inst.owner) continue;
+    const rate = from.cardId === '02' ? 2 : from.cardId === '15' ? 1 : 0;
+    if (!rate) continue;
+    if (cardPorts(from).some((dir) => portNeighbor(src, dir) === cell)) value += rate;
   }
 
-  // 02 / 03 老街坊羁绊（不分敌我，在同行或同列即可）
-  if (card.id === '02' || card.id === '03') {
-    const mateId = card.id === '02' ? '03' : '02';
-    // 规则书：满足“同行或同列存在”后，两张牌“各自获得 +2 点”。
-    // 因此这是一次牌面点数增益：该牌的横行与竖列都按加值后的点数计入。
-    const nearby = [...lineCells(rowLine(row)), ...lineCells(colLine(col))];
-    const mate = nearby.some((other) => other !== cell && isActive(state.board[other]) && state.board[other].cardId === mateId);
-    if (mate) value += 2;
-  }
-
-  // 15 铁链连船：同一横行、同一方、除自身之外的牌点数 +2。
-  // 与箭头“只在指向战线生效”不同，这里写的是“获得 +2 点”，所以两条战线都用加值后的点数。
-  if (card.id !== '15') {
-    let chains = 0;
-    for (const other of lineCells(rowLine(row))) {
-      const inst2 = state.board[other];
-      if (isActive(inst2) && inst2.cardId === '15' && inst2.owner === inst.owner) chains += 1;
-    }
-    value += 2 * chains;
-  }
-
-  // 08 / 14 铜齿箭头：只有它所指向的那条战线获得箭头加成
-  if (card.arrow && rotationAxis(inst.rotation) === (meta.type === 'row' ? 'h' : 'v')) {
-    value += inst.arrowBonus || 0;
+  // 08 / 14 偏压：偏压方向随卡牌旋转，只在同轴的战线里额外计入。
+  if (card.bias) {
+    const biasDir = rotateDirection(card.bias.dir, inst.rotation || 0);
+    if (directionAxis(biasDir) === (meta.type === 'row' ? 'h' : 'v')) value += card.bias.value;
   }
 
   return Math.max(0, value);
 }
 
-/** 该牌是否免疫裁剪（01 留白；11 位于中心格时）。空白废纸本身也永远不会再被裁剪。 */
+/** 该牌是否免疫裁剪（仅 01 留白；11 的一次性保护走防爆栓）。空白废纸也不再被裁。 */
 export function isProtected(state, cell, inst = state.board[cell]) {
   if (!inst) return false;
   if (inst.blank) return true;
   if (inst.cardId === '01') return true;
-  if (inst.cardId === '11' && cell === 4) return true;
   return false;
-}
-
-export function targetOptions(state, cardId, cell, actor = state.turn) {
-  switch (cardId) {
-    case '04':
-      return orthCells(cell).filter((c) => isActive(state.board[c]) && state.board[c].owner === actor);
-    case '06': {
-      // 只偷敌方；没有敌方邻牌时宁可不发动，也不吸自己人。
-      return verticalCells(cell).filter((c) => isActive(state.board[c]) && state.board[c].owner !== actor);
-    }
-    case '07':
-      return orthCells(cell).filter((c) => isActive(state.board[c]));
-    default:
-      return [];
-  }
 }
 
 /** 计算一条战线的完整压力、归属分与阈值。 */
@@ -227,11 +243,18 @@ export function computeLineData(state, lid) {
   const cards = [];
   let red = 0;
   let blue = 0;
-  let beavers = 0;
+  let expanders = 0;
   for (const cell of cells) {
     const inst = state.board[cell];
     if (!inst) continue;
-    if (isActive(inst) && inst.cardId === '12') beavers += 1;
+    // 12 · 河狸：只在它当前端口覆盖的轴上扩容（十字四标 = 横竖都加）。
+    if (
+      isActive(inst) &&
+      inst.cardId === '12' &&
+      portsOnAxis(cardPorts(inst), meta.type === 'row' ? 'h' : 'v')
+    ) {
+      expanders += 1;
+    }
     const value = cardValueInLine(state, cell, inst, lid);
     if (!inst.blank) {
       if (inst.owner === 'red') red += value;
@@ -242,10 +265,18 @@ export function computeLineData(state, lid) {
   const spark = meta.type === 'col' ? lineState.spark || 0 : 0;
   const clamp = lineState.clamp || 0;
   const baseThreshold = BASE_THRESHOLD - (meta.type === 'row' ? lineState.alarm || 0 : 0);
-  const threshold = baseThreshold + 4 * beavers;
+  const threshold = baseThreshold + 4 * expanders;
   const total = red + blue + spark + clamp;
   const weld = Boolean(lineState.weld);
-  const hasChain = meta.type === 'row' && cells.some((c) => isActive(state.board[c]) && state.board[c].cardId === '15');
+  // 15 · 铁链：端口必须覆盖这条线的轴（横标→横行；竖标→纵列；四边都有→双轴）。
+  // 若只有一方有铁链，爆表时强制先裁另一方；双方都有铁链则没有强制。
+  const chainOwners = [];
+  for (const cell of cells) {
+    const inst = state.board[cell];
+    if (!isActive(inst) || inst.cardId !== '15' || !portsOnAxis(cardPorts(inst), meta.type === 'row' ? 'h' : 'v')) continue;
+    if (!chainOwners.includes(inst.owner)) chainOwners.push(inst.owner);
+  }
+  const hasChain = chainOwners.length > 0;
   return {
     id: lid,
     type: meta.type,
@@ -258,12 +289,13 @@ export function computeLineData(state, lid) {
     blue,
     spark,
     clamp,
-    beavers,
+    expanders,
     baseThreshold,
     threshold,
     total,
     weld,
     hasChain,
+    chainOwners,
     overloaded: !weld && total > threshold,
     overage: total - threshold,
   };
@@ -341,7 +373,6 @@ function blankInstance(inst) {
   inst.bonus = 0;
   inst.drain = 0;
   inst.shield = 0;
-  inst.arrowBonus = 0;
   inst.rotation = 0;
 }
 
@@ -351,17 +382,10 @@ function cuttable(lineData, state) {
     const inst = state.board[c.cell];
     return inst && !inst.blank && !isProtected(state, c.cell, inst);
   });
-  // 15 · 铁链连船：横行过载时，只要存在可裁的敌方卡牌，就先裁敌方（不管谁更大）。
-  if (meta.type === 'row' && lineData.hasChain && pool.length > 0) {
-    const chainOwners = [];
-    for (const cell of lineData.cells) {
-      const inst = state.board[cell];
-      if (isActive(inst) && inst.cardId === '15' && !chainOwners.includes(inst.owner)) chainOwners.push(inst.owner);
-    }
-    if (chainOwners.length === 1) {
-      const enemies = pool.filter((c) => c.owner !== chainOwners[0]);
-      if (enemies.length > 0) pool = enemies;
-    }
+  // 15 · 铁链：这条线只有一方有铁链时，只要线上存在可裁的敌方牌，就先裁敌方。
+  if (lineData.chainOwners.length === 1 && pool.length > 0) {
+    const enemies = pool.filter((c) => c.owner !== lineData.chainOwners[0]);
+    if (enemies.length > 0) pool = enemies;
   }
   return pool;
 }
@@ -418,19 +442,27 @@ function settleBursts(state, focus, steps, trace) {
       }
     }
 
-    // 露水护盾挡下裁剪后，同一股超压不能在本轮结算中立刻再斩它一次。
+    // 防爆栓挡下裁剪后，同一股超压不能在本轮结算中立刻再斩它一次。
     // 该线本轮挂起；下一次落子 / 用夹会开启新的结算轮，再重新检定。
     if (shieldCells.length > 0 && cutCells.length === 0) stalled.add(lid);
 
-    // 01 留白：所在行或列每一次实际发生的过载裁剪，各自永久 +4。
-    const buffed = [];
-    for (const cell of lineCells(lid)) {
-      const inst = state.board[cell];
-      if (isActive(inst) && inst.cardId === '01') {
-        inst.bonus += 4;
-        buffed.push({ cell, uid: inst.uid, amount: 4 });
+
+    // 01 · 余压：四个端口方向每有一张牌在本次爆表中被裁，自身永久 +3。
+    // （同一张 01 若邻接两张被裁牌，就结算两次 +3。）
+    const buffedByCell = new Map();
+    for (const cutCell of cutCells) {
+      for (const neighbor of orthCells(cutCell)) {
+        const paper = state.board[neighbor];
+        if (!isActive(paper) || paper.cardId !== '01') continue;
+        const dir = directionFromTo(neighbor, cutCell);
+        if (!dir || !cardPorts(paper).includes(dir)) continue;
+        paper.bonus += 3;
+        const prev = buffedByCell.get(neighbor);
+        if (prev) prev.amount += 3;
+        else buffedByCell.set(neighbor, { cell: neighbor, uid: paper.uid, amount: 3 });
       }
     }
+    const buffed = [...buffedByCell.values()];
 
     const event = {
       type: 'burst',
@@ -453,115 +485,159 @@ function settleBursts(state, focus, steps, trace) {
 /* On-Play 异能                                                          */
 /* ------------------------------------------------------------------ */
 
-function resolveOnPlay(state, cell, actor, requestedTarget, events, skipTarget = false) {
+function resolveOnPlay(state, cell, actor, events) {
   const inst = state.board[cell];
   const cardId = inst.cardId;
+  const ports = cardPorts(inst);
   const row = cellRow(cell);
   const col = cellCol(cell);
 
+  // 铜嘴指哪打哪：这里只按当前端口方向枚举邻居，不再有“选目标”的停顿。
   switch (cardId) {
+    case '03': {
+      // 增压 · 落子喷气：指向的邻居（不分敌我）各 +2。
+      for (const dir of ports) {
+        const target = portNeighbor(cell, dir);
+        const targetInst = target >= 0 ? state.board[target] : null;
+        if (!isActive(targetInst)) continue;
+        targetInst.bonus += 2;
+        events.push({
+          type: 'inject',
+          uid: inst.uid,
+          cell,
+          targetUid: targetInst.uid,
+          targetCell: target,
+          amount: 2,
+          direction: dir,
+        });
+      }
+      break;
+    }
     case '04': {
-      const options = targetOptions(state, '04', cell, actor);
-      if (options.length > 0) {
-        const target = options.includes(requestedTarget) ? requestedTarget : options[0];
-        const targetInst = state.board[target];
+      // 固封 · 落子扣栓：指向的己方邻居各得一枚防爆栓。
+      for (const dir of ports) {
+        const target = portNeighbor(cell, dir);
+        const targetInst = target >= 0 ? state.board[target] : null;
+        if (!isActive(targetInst) || targetInst.owner !== actor) continue;
         targetInst.shield += 1;
-        events.push({ type: 'shield', uid: inst.uid, cell, targetUid: targetInst.uid, targetCell: target, amount: 1 });
+        events.push({
+          type: 'shield',
+          uid: inst.uid,
+          cell,
+          targetUid: targetInst.uid,
+          targetCell: target,
+          amount: 1,
+          direction: dir,
+        });
+      }
+      break;
+    }
+    case '05': {
+      // 限阀：横轴端口连通本横行压力表。
+      if (portsOnAxis(ports, 'h')) {
+        const line = rowLine(row);
+        state.lines[line].alarm += 2;
+        events.push({
+          type: 'alarm',
+          uid: inst.uid,
+          cell,
+          line,
+          amount: 2,
+          direction: ports.find((d) => directionAxis(d) === 'h'),
+        });
       }
       break;
     }
     case '06': {
-      const options = targetOptions(state, '06', cell, actor);
-      if (options.length > 0) {
-        const target = options.includes(requestedTarget) ? requestedTarget : options[0];
-        const targetInst = state.board[target];
+      // 抽压：只从端口指向的敌方牌虹吸 2 点，一减一加。
+      for (const dir of ports) {
+        const target = portNeighbor(cell, dir);
+        const targetInst = target >= 0 ? state.board[target] : null;
+        if (!isActive(targetInst) || targetInst.owner === actor) continue;
         targetInst.drain += 2;
         inst.bonus += 2;
-        events.push({ type: 'steal', uid: inst.uid, cell, targetUid: targetInst.uid, targetCell: target, amount: 2 });
+        events.push({
+          type: 'steal',
+          uid: inst.uid,
+          cell,
+          targetUid: targetInst.uid,
+          targetCell: target,
+          amount: 2,
+          direction: dir,
+        });
       }
       break;
     }
     case '07': {
-      if (skipTarget) break;
-      const options = targetOptions(state, '07', cell, actor);
-      if (options.length > 0) {
-        const target = options.includes(requestedTarget) ? requestedTarget : options[0];
-        const targetInst = state.board[target];
+      // 拨向：顺时针拧 90°，并把被拧的牌基础气压永久 +1。
+      for (const dir of ports) {
+        const target = portNeighbor(cell, dir);
+        const targetInst = target >= 0 ? state.board[target] : null;
+        if (!isActive(targetInst)) continue;
         targetInst.rotation = (targetInst.rotation + 1) % 4;
-        const arrowGain = Boolean(getCard(targetInst.cardId).arrow);
-        if (arrowGain) targetInst.arrowBonus += 1;
+        targetInst.bonus += 1;
         events.push({
           type: 'rotate',
           uid: inst.uid,
           cell,
           targetUid: targetInst.uid,
           targetCell: target,
-          arrowGain,
+          baseGain: 1,
+          direction: dir,
           rotation: targetInst.rotation,
         });
       }
       break;
     }
-    case '14': {
-      const targets = orthCells(cell).filter((c) => {
-        const t = state.board[c];
-        return isActive(t) && Boolean(getCard(t.cardId).arrow);
-      });
-      const list = [];
-      for (const c of targets) {
-        const t = state.board[c];
-        t.rotation = (t.rotation + 1) % 4;
-        list.push({ uid: t.uid, cell: c, rotation: t.rotation });
-      }
-      if (list.length > 0) events.push({ type: 'whirl', uid: inst.uid, cell, targets: list });
-      break;
-    }
-    case '03': {
-      let hasButter = false;
-      for (const c of [...lineCells(rowLine(row)), ...lineCells(colLine(col))]) {
-        if (c === cell) continue;
-        const t = state.board[c];
-        if (isActive(t) && t.cardId === '02') {
-          hasButter = true;
-          break;
-        }
-      }
-      if (!hasButter && col + 1 < 3) {
-        const right = cell + 1;
-        const targetInst = state.board[right];
-        if (isActive(targetInst)) {
-          targetInst.bonus += 1;
-          events.push({
-            type: 'pepperRight',
-            uid: inst.uid,
-            cell,
-            targetUid: targetInst.uid,
-            targetCell: right,
-            amount: 1,
-          });
-        }
-      }
-      break;
-    }
-    case '05': {
-      const line = rowLine(row);
-      state.lines[line].alarm += 2;
-      events.push({ type: 'alarm', uid: inst.uid, cell, line, amount: 2 });
-      break;
-    }
     case '09': {
-      const blanks = state.board.filter((c) => c && c.blank).length;
-      if (blanks > 0) {
-        const gain = blanks * 3;
+      // 抽压 · 收容：四个端口方向上每有一张已裁废纸，自身 +3。
+      const blankCells = [];
+      for (const dir of ports) {
+        const target = portNeighbor(cell, dir);
+        const targetInst = target >= 0 ? state.board[target] : null;
+        if (targetInst && targetInst.blank) blankCells.push(target);
+      }
+      if (blankCells.length) {
+        const gain = blankCells.length * 3;
         inst.bonus += gain;
-        events.push({ type: 'reclaim', uid: inst.uid, cell, blanks, gain });
+        events.push({
+          type: 'reclaim',
+          uid: inst.uid,
+          cell,
+          blanks: blankCells.length,
+          gain,
+          targetCells: blankCells,
+        });
       }
       break;
     }
     case '13': {
-      const line = colLine(col);
-      state.lines[line].spark += 3;
-      events.push({ type: 'spark', uid: inst.uid, cell, line, amount: 3 });
+      // 增压 · 虚火：竖轴端口连通纵列压力表，只塞 3 点不进得分的火星压力。
+      if (portsOnAxis(ports, 'v')) {
+        const line = colLine(col);
+        state.lines[line].spark += 3;
+        events.push({
+          type: 'spark',
+          uid: inst.uid,
+          cell,
+          line,
+          amount: 3,
+          direction: ports.find((d) => directionAxis(d) === 'v'),
+        });
+      }
+      break;
+    }
+    case '14': {
+      // 拨向：上、左、右（随端口朝向）相邻的所有牌同时顺时针转 90°。
+      const targets = [];
+      for (const dir of ports) {
+        const target = portNeighbor(cell, dir);
+        const targetInst = target >= 0 ? state.board[target] : null;
+        if (!isActive(targetInst)) continue;
+        targetInst.rotation = (targetInst.rotation + 1) % 4;
+        targets.push({ uid: targetInst.uid, cell: target, rotation: targetInst.rotation, direction: dir });
+      }
+      if (targets.length > 0) events.push({ type: 'whirl', uid: inst.uid, cell, targets });
       break;
     }
     default:
@@ -569,27 +645,27 @@ function resolveOnPlay(state, cell, actor, requestedTarget, events, skipTarget =
   }
 }
 
+/** 11 · 守宫：第一次顶到上边框时，发放一枚一次性防爆栓；用掉后不补。 */
+function grantBoundary11Shields(state, events) {
+  for (let cell = 0; cell < 9; cell++) {
+    const inst = state.board[cell];
+    if (!isActive(inst) || inst.cardId !== '11' || inst.boundaryAwarded) continue;
+    if (!topBoundaryActive(cell, inst)) continue;
+    inst.boundaryAwarded = true;
+    inst.shield += 1;
+    if (events) events.push({ type: 'boundary', uid: inst.uid, cell, amount: 1 });
+  }
+}
+
 function evaluateWelds(state, cell, events) {
   const inst = state.board[cell];
   if (!isActive(inst) || inst.cardId !== '10') return;
-  const welded = [];
-  for (const lid of cellLines(cell)) {
-    if (state.lines[lid].weld) continue;
-    const data = computeLineData(state, lid);
-    const fours = data.cards.filter((c) => !c.blank && c.value === 4);
-    if (fours.length === 2) {
-      state.lines[lid].weld = true;
-      welded.push(lid);
-    }
-  }
-  if (welded.length > 0) {
-    events.push({
-      type: 'weld',
-      uid: inst.uid,
-      cell,
-      lines: welded,
-      cards: welded.map((lid) => ({ line: lid, fours: computeLineData(state, lid).cards.filter((c) => !c.blank && c.value === 4).map((c) => c.cell) })),
-    });
+  const lid = rowLine(cellRow(cell));
+  if (state.lines[lid].weld) return;
+  const data = computeLineData(state, lid);
+  if (data.total === 8 || data.total === 12) {
+    state.lines[lid].weld = true;
+    events.push({ type: 'weld', uid: inst.uid, cell, lines: [lid], total: data.total });
   }
 }
 
@@ -625,7 +701,7 @@ export function playCard(state, action, options = {}) {
   const trace = options.trace !== false;
   if (!state || state.status !== 'playing') throw new Error('对局已结束');
   if (state.phase !== 'playing') throw new Error('当前处于落子后窗口，请先使用微调夹或结束回合');
-  const { cardId, cell, target } = action;
+  const { cardId, cell } = action;
   if (!Number.isInteger(cell) || cell < 0 || cell > 8) throw new Error('格子编号不合法');
   if (state.board[cell]) throw new Error('这个格子已经被占据');
   const actor = state.turn;
@@ -639,12 +715,12 @@ export function playCard(state, action, options = {}) {
     uid: `${actor}-${cardId}`,
     cardId,
     owner: actor,
-    rotation: card.arrow ? card.arrow.initialDir : 0,
-    arrowBonus: card.arrow ? card.arrow.bonus : 0,
+    rotation: 0,
     bonus: 0,
     drain: 0,
     shield: 0,
     blank: false,
+    boundaryAwarded: false,
   };
   s.board[cell] = inst;
 
@@ -652,7 +728,8 @@ export function playCard(state, action, options = {}) {
   if (trace) steps.push({ kind: 'place', cell, uid: inst.uid, cardId, state: clone(s), events: [] });
 
   const onPlayEvents = [];
-  resolveOnPlay(s, cell, actor, target, onPlayEvents, Boolean(action.skipTarget));
+  resolveOnPlay(s, cell, actor, onPlayEvents);
+  grantBoundary11Shields(s, onPlayEvents);
   if (trace) steps.push({ kind: 'onPlay', cell, uid: inst.uid, state: clone(s), events: onPlayEvents });
 
   const weldEvents = [];
@@ -720,7 +797,7 @@ export function passTurn(state) {
   return s;
 }
 
-/** 当前手牌所有合法落子（包含每个可选目标），用于 AI 与测试。 */
+/** 当前手牌所有合法落子（无目标选择：效果方向已焊死在铜嘴上），用于 AI 与测试。 */
 export function legalPlayActions(state) {
   if (!state || state.status !== 'playing' || state.phase !== 'playing') return [];
   const actions = [];
@@ -728,15 +805,7 @@ export function legalPlayActions(state) {
   const empties = [];
   for (let cell = 0; cell < 9; cell++) if (!state.board[cell]) empties.push(cell);
   for (const cardId of state.hands[actor]) {
-    for (const cell of empties) {
-      const targets = targetOptions(state, cardId, cell, actor);
-      if (targets.length === 0) actions.push({ type: 'play', cardId, cell });
-      else {
-        for (const target of targets) actions.push({ type: 'play', cardId, cell, target });
-        // 07 拨齿可选：不拧任何邻牌，纯落子。
-        if (cardId === '07') actions.push({ type: 'play', cardId, cell, skipTarget: true });
-      }
-    }
+    for (const cell of empties) actions.push({ type: 'play', cardId, cell });
   }
   return actions;
 }
@@ -765,31 +834,34 @@ export function describeEvents(state, events) {
   for (const ev of events) {
     switch (ev.type) {
       case 'shield':
-        lines.push(`【破晓生机】为 ${cellLabel(ev.targetCell)} 的【${nameOf(ev.targetCell)}】套上露水护盾`);
+        lines.push(`【固封 · 栓】为 ${cellLabel(ev.targetCell)} 的【${nameOf(ev.targetCell)}】扣上一枚防爆栓`);
+        break;
+      case 'boundary':
+        lines.push(`【增压 · 边界感应】${cellLabel(ev.cell)} 的【${nameOf(ev.cell)}】顶到上边框：+2 点并获得一枚防爆栓`);
+        break;
+      case 'inject':
+        lines.push(`【增压】向 ${cellLabel(ev.targetCell)} 的【${nameOf(ev.targetCell)}】注入 2 点`);
         break;
       case 'steal':
-        lines.push(`【窃时】从 ${cellLabel(ev.targetCell)} 的【${nameOf(ev.targetCell)}】吸走 2 点重量，自身 +2`);
+        lines.push(`【抽压】从 ${cellLabel(ev.targetCell)} 的【${nameOf(ev.targetCell)}】抽走 2 点气压，自身 +2`);
         break;
       case 'rotate':
-        lines.push(`【拨齿】将 ${cellLabel(ev.targetCell)} 的【${nameOf(ev.targetCell)}】顺时针旋转 90°${ev.arrowGain ? '，铜齿箭头 +1' : ''}`);
+        lines.push(`【拨向】将 ${cellLabel(ev.targetCell)} 的【${nameOf(ev.targetCell)}】顺时针旋转 90°，基础气压 +1`);
         break;
       case 'whirl':
-        lines.push(`【擒纵风翼】将相邻的 ${ev.targets.length} 张带箭头卡牌顺时针旋转 90°`);
-        break;
-      case 'pepperRight':
-        lines.push(`【隔街斗嘴】使右侧 ${cellLabel(ev.targetCell)} 的【${nameOf(ev.targetCell)}】+1 点`);
+        lines.push(`【拨向】将相邻的 ${ev.targets.length} 张卡牌同时顺时针旋转 90°`);
         break;
       case 'alarm':
-        lines.push(`【乱鸣】${LINE_META[ev.line].label} 红线永久 -2`);
+        lines.push(`【限阀】${LINE_META[ev.line].label} 红线永久 -2`);
         break;
       case 'reclaim':
-        lines.push(`【拾遗】借 ${ev.blanks} 张空白废纸，此牌 +${ev.gain} 点`);
+        lines.push(`【抽压】吸收 ${ev.blanks} 张相邻空白废纸，此牌 +${ev.gain} 点`);
         break;
       case 'spark':
-        lines.push(`【尾巴烟花】${LINE_META[ev.line].label} 额外塞入 +3 火星压力`);
+        lines.push(`【增压】${LINE_META[ev.line].label} 额外塞入 +3 虚火压力`);
         break;
       case 'weld':
-        lines.push(`【四点四十四】${ev.lines.map((l) => LINE_META[l].short).join(' / ')} 压力表焊死，本局不再爆表`);
+        lines.push(`【固封 · 锁】${ev.lines.map((l) => LINE_META[l].short).join(' / ')} 压力表焊死，本局不再爆表`);
         break;
       case 'clamp':
         lines.push(`【黄铜微调夹】${LINE_META[ev.line].short} ${ev.value > 0 ? `+${ev.value}` : ev.value}，${ev.value > 0 ? '增压引爆' : '泄压保命'}`);
@@ -799,10 +871,13 @@ export function describeEvents(state, events) {
           const c = uidToCell(state, uid);
           return c >= 0 ? `${cellLabel(c)}【${nameOf(c)}】` : '卡牌';
         });
-        const shieldText = ev.shieldedUids.length > 0 ? `；${ev.shieldedUids.length} 张护盾挡下一次裁剪` : '';
-        const cutText = cutNames.length > 0 ? `${cutNames.join('、')} 被裁成空白废纸` : '无人被裁，护盾吸收了冲击';
+        const shieldText = ev.shieldedUids.length > 0 ? `；${ev.shieldedUids.length} 枚防爆栓挡下一次裁剪` : '';
+        const cutText = cutNames.length > 0 ? `${cutNames.join('、')} 被裁成空白废纸` : '无人被裁，防爆栓吸收了冲击';
         lines.push(`4:44 过载裁剪！${LINE_META[ev.line].label} ${ev.pressure} > ${ev.threshold}：${cutText}${shieldText}`);
-        if (ev.buffed?.length) lines.push(`【留白】${ev.buffed.length} 张空白晒纸各永久 +4 点`);
+        if (ev.buffed?.length) {
+          const gain = ev.buffed.reduce((sum, b) => sum + (b.amount || 0), 0);
+          lines.push(`【余压】相邻的牌被裁，${ev.buffed.length} 张空白晒纸永久 +${gain} 点`);
+        }
         break;
       }
       default:
@@ -814,17 +889,17 @@ export function describeEvents(state, events) {
 
 /** 给测试/调试使用：从空白九宫快速搭一个牌面。 */
 export function setCardForTest(state, cell, cardId, owner, overrides = {}) {
-  const card = getCard(cardId);
+  getCard(cardId);
   state.board[cell] = {
     uid: `${owner}-${cardId}`,
     cardId,
     owner,
-    rotation: card.arrow ? card.arrow.initialDir : 0,
-    arrowBonus: card.arrow ? card.arrow.bonus : 0,
+    rotation: 0,
     bonus: 0,
     drain: 0,
     shield: 0,
     blank: false,
+    boundaryAwarded: false,
     ...overrides,
   };
   return state;

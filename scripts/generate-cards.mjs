@@ -6,7 +6,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CARDS } from '../src/game/cards.js';
+import { CARDS, BOILER_ACTIONS, PORT_ORDER } from '../src/game/cards.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = resolve(ROOT, 'public/cards');
@@ -956,74 +956,116 @@ function effectPanel(card) {
     </g>`;
 }
 
+function boilerIcon(type, color = '#f1d49a', size = 32) {
+  const common = `fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"`;
+  let body = '';
+  switch (type) {
+    case 'boost':
+      body = `<path d="M16 4 L28 20 H20 V28 H12 V20 H4Z" fill="${color}" fill-opacity=".22"/><path d="M8 30 L12 26 M16 31 L16 27 M24 30 L20 26" opacity=".55"/>`;
+      break;
+    case 'siphon':
+      body = `<path d="M16 28 L28 12 H20 V4 H12 V12 H4Z" fill="${color}" fill-opacity=".22"/><path d="M8 2 L12 6 M16 1 L16 5 M24 2 L20 6" opacity=".55"/>`;
+      break;
+    case 'valve':
+      body = `<path d="M4.5 24 A12 12 0 1 1 27.5 24"/><path d="M16 23 L22 11"/><circle cx="16" cy="23" r="2.4" fill="${color}" stroke="none"/><path d="M25 18 L29 15 M24 27 L28 30" opacity=".65"/>`;
+      break;
+    case 'shift':
+      body = `<path d="M25.5 16 A9.5 9.5 0 1 1 19 7.4"/><path d="M18.6 2.5 V8.5 H24.6"/><circle cx="16" cy="16" r="2.2" fill="${color}" stroke="none"/>`;
+      break;
+    case 'relief':
+      body = `<path d="M16 3 L29 16 L16 29 L3 16Z" fill="${color}" fill-opacity=".2"/><path d="M16 9 L23 16 L16 23 L9 16Z" opacity=".7"/><circle cx="16" cy="16" r="2" fill="${color}" stroke="none"/>`;
+      break;
+    default:
+      body = `<circle cx="16" cy="16" r="9"/>`;
+  }
+  return `<g transform="scale(${(size / 32).toFixed(3)})" ${common}>${body}</g>`;
+}
+
+const PORT_POS = {
+  up: [240, 42, 0],
+  right: [438, 340, 90],
+  down: [240, 638, 180],
+  left: [42, 340, 270],
+};
+
+/** 四边铜嘴：只在 card.ports 声明的方向铸字；未激活的边保持平滑。 */
+function portIndicators(card) {
+  const action = BOILER_ACTIONS[card.action] || BOILER_ACTIONS.boost;
+  let out = '';
+  for (const dir of PORT_ORDER) {
+    if (!card.ports.includes(dir)) continue;
+    const [x, y, rot] = PORT_POS[dir];
+    out += `<g transform="translate(${x} ${y}) rotate(${rot})" filter="url(#dropShadow)">
+      <path d="M0 -29 L24 -6 L13 -6 L13 20 L-13 20 L-13 -6 L-24 -6Z" fill="url(#gold)" stroke="#2a1b13" stroke-width="2.4"/>
+      <path d="M0 -20 L11 -7 L-11 -7Z" fill="#1a120d" opacity=".74"/>
+      <path d="M-7 7 H7" stroke="${action.color}" stroke-width="3.2" stroke-linecap="round"/>
+      <path d="M-7 13 H7" stroke="${action.color}" stroke-width="1.4" opacity=".55" stroke-linecap="round"/>
+    </g>`;
+  }
+  return out;
+}
+
+/** 现在整张卡只有三样东西：全画幅插画、基础气压、锅炉动作徽记。 */
 function cardSvg(card) {
   const pal = ART[card.id];
   const art = ART_FUNCTIONS[card.id](pal);
-  const titleSize = card.name.length >= 10 ? 27 : card.name.length >= 8 ? 30 : 33;
-  const keyword = card.keyword + ' · ' + card.tags[0];
-  const keywordSize = keyword.length > 16 ? 13.5 : 15;
-  const rarityColor = RARITY_COLOR[card.rarity] || '#a58d6d';
+  const action = BOILER_ACTIONS[card.action] || BOILER_ACTIONS.boost;
+  const value = card.faceValue || '';
+  const valueSize = value.length >= 4 ? 18 : value.length >= 3 ? 21 : value.length >= 2 ? 26 : 30;
+  const valueFont = /[0-9°+−\-]/.test(value) && !/[\u3400-\u9fff]/.test(value)
+    ? 'Baskerville, Cochin, Georgia, serif'
+    : 'Songti SC, STSong, Noto Serif CJK SC, serif';
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="720" height="1020" viewBox="0 0 480 680">
     ${sharedDefs(pal)}
+    <defs>
+      <clipPath id="fullArtClip"><rect x="10" y="10" width="460" height="660" rx="18"/></clipPath>
+      <linearGradient id="topShade" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#0b0705" stop-opacity=".62"/>
+        <stop offset=".28" stop-color="#0b0705" stop-opacity=".12"/>
+        <stop offset=".72" stop-color="#0b0705" stop-opacity="0"/>
+        <stop offset="1" stop-color="#0b0705" stop-opacity=".3"/>
+      </linearGradient>
+    </defs>
+    <title>${xmlEsc(card.name)}</title>
+
     <!-- outer leather binding -->
     <rect x="0" y="0" width="480" height="680" rx="24" fill="#1b120c"/>
     <rect x="5" y="5" width="470" height="670" rx="21" fill="none" stroke="#9e7d4c" stroke-width="2.5"/>
-    <rect x="9" y="9" width="462" height="662" rx="18" fill="url(#paper)" filter="url(#dropShadow)"/>
-    <!-- stained-paper mottling -->
-    <g clip-path="url(#paperEdge)">
-      <ellipse cx="82" cy="544" rx="150" ry="87" fill="#8e6d45" opacity=".12" filter="url(#blur20)"/>
-      <ellipse cx="405" cy="174" rx="110" ry="130" fill="#fff4db" opacity=".26" filter="url(#blur20)"/>
-      <ellipse cx="396" cy="600" rx="118" ry="74" fill="#6b4c30" opacity=".13" filter="url(#blur20)"/>
-    </g>
-    <clipPath id="paperEdge"><rect x="12" y="12" width="456" height="656" rx="16"/></clipPath>
-    <rect x="12" y="12" width="456" height="656" rx="16" fill="url(#speckle)" opacity=".72"/>
-    <rect x="20" y="20" width="440" height="640" rx="13" fill="none" stroke="#7e5e3a" stroke-width="1.2" opacity=".62"/>
-    <rect x="24" y="24" width="432" height="632" rx="11" fill="none" stroke="#b18e59" stroke-width=".8" opacity=".62"/>
-    ${cornerMarks()}
+    <rect x="9" y="9" width="462" height="662" rx="18" fill="#241a12"/>
 
-    <!-- title ribbon -->
+    <!-- 全画幅风物插画：由 412×288 原画按中心裁切，铺满整张卡 -->
+    <g clip-path="url(#fullArtClip)">
+      <svg x="10" y="10" width="460" height="660" viewBox="0 0 412 288" preserveAspectRatio="xMidYMid slice">
+        ${art}
+      </svg>
+      <rect x="10" y="10" width="460" height="660" fill="url(#topShade)"/>
+      <rect x="10" y="10" width="460" height="660" fill="none" stroke="#f0d49a" stroke-width="1" opacity=".34"/>
+      <rect x="16" y="16" width="448" height="648" rx="14" fill="none" stroke="#d8b477" stroke-width="1" opacity=".35"/>
+    </g>
+
+    <!-- 左上：大号压印气压值 -->
     <g filter="url(#dropShadow)">
-      <path d="M27 35 Q240 15 453 35 L436 85 Q240 105 44 85Z" fill="url(#ribbon)" stroke="#b58f55" stroke-width="2.2"/>
-      <path d="M42 42 Q240 25 438 42" fill="none" stroke="#d7b77f" stroke-width=".9" opacity=".55"/>
-      <path d="M53 79 Q240 96 427 79" fill="none" stroke="#c6a369" stroke-width=".8" opacity=".55"/>
+      <circle cx="65" cy="68" r="46" fill="#211610" stroke="#2a1b13" stroke-width="8"/>
+      <circle cx="65" cy="68" r="46" fill="none" stroke="url(#gold)" stroke-width="5"/>
+      <circle cx="65" cy="68" r="37" fill="none" stroke="#e5c17e" stroke-width="1.2" opacity=".62"/>
     </g>
-    <text x="240" y="62" text-anchor="middle" font-family="Songti SC, STSong, Noto Serif CJK SC, serif" font-weight="900" font-size="${titleSize}" fill="#f2dfb5" letter-spacing="${titleSize > 29 ? 2.2 : 1.2}">${card.name}</text>
-    <text x="240" y="82" text-anchor="middle" font-family="Songti SC, STSong, Noto Serif CJK SC, serif" font-weight="600" font-size="${keywordSize}" fill="#d8b274" letter-spacing="2.2">${keyword}</text>
+    <text x="65" y="91" text-anchor="middle" font-family="Baskerville, Cochin, Georgia, serif" font-weight="700" font-size="55" fill="#fae6b7">${card.base}</text>
 
-    <!-- illustration window -->
-    <g clip-path="url(#artClip)">
-      <g transform="translate(34 92)">${art}</g>
-      <rect x="34" y="92" width="412" height="288" fill="none" stroke="#000" stroke-width="14" opacity=".16"/>
-    </g>
-    <rect x="34" y="92" width="412" height="288" rx="16" fill="none" stroke="#9c7846" stroke-width="4"/>
-    <rect x="40" y="98" width="400" height="276" rx="12" fill="none" stroke="#f3d8a4" stroke-width="1" opacity=".44"/>
-    ${artSeal(card.fx)}
-
-    <!-- point medallion -->
+    <!-- 右上：锅炉动作徽记（类型 + 数值，零文字） -->
     <g filter="url(#dropShadow)">
-      <circle cx="64" cy="122" r="39" fill="#231811" stroke="url(#gold)" stroke-width="5"/>
-      <circle cx="64" cy="122" r="32" fill="none" stroke="#e4c17d" stroke-width="1.2" opacity=".68"/>
-      <circle cx="64" cy="122" r="30" fill="none" stroke="#0c0805" stroke-width="1" opacity=".7"/>
-    </g>
-    <text x="64" y="140" text-anchor="middle" font-family="Baskerville, Cochin, Georgia, serif" font-weight="700" font-size="53" fill="#f8e4b7">${card.base}</text>
-    <text x="64" y="154" text-anchor="middle" font-family="Songti SC, STSong, serif" font-weight="600" font-size="9" fill="#cba86e" letter-spacing="2">基 点</text>
-
-    <!-- rarity seal / serial -->
-    <g>
-      <rect x="374" y="103" width="66" height="22" rx="11" fill="#1c1511" stroke="${rarityColor}" stroke-width="1.5"/>
-      <circle cx="386" cy="114" r="3.4" fill="${rarityColor}"/>
-      <text x="391" y="118.5" font-family="Songti SC, STSong, serif" font-weight="700" font-size="12.5" fill="${rarityColor}" letter-spacing="1.4">${card.rarity}</text>
-      <text x="437" y="144" text-anchor="end" font-family="Baskerville, Cochin, Georgia, serif" font-weight="700" font-size="15" fill="#e6c58e" letter-spacing="1.2">No. ${card.id}</text>
+      <circle cx="414" cy="67" r="45" fill="#18120e" stroke="#2a1b13" stroke-width="7"/>
+      <circle cx="414" cy="67" r="45" fill="${action.bg}" stroke="${action.color}" stroke-width="3"/>
+      <circle cx="414" cy="67" r="35" fill="none" stroke="#e9c887" stroke-width="1" opacity=".46"/>
+      <g transform="translate(399 37)">${boilerIcon(card.action, action.color, 30)}</g>
+      <text x="414" y="99" text-anchor="middle" font-family="${valueFont}" font-weight="700" font-size="${valueSize}" fill="${action.color}" letter-spacing=".2">${xmlEsc(value)}</text>
     </g>
 
-    <!-- effect panel：timing + icon tokens + big numbers -->
-    ${effectPanel(card)}
+    <!-- 四边：1~4 个黄铜铜嘴，朝向就是效果方向；旋转后整体跟着转 -->
+    ${portIndicators(card)}
 
-    ${miniGearDivider(608)}
-    <text x="240" y="631" text-anchor="middle" font-family="Songti SC, STSong, serif" font-weight="700" font-size="14.5" fill="#6d4d2c" letter-spacing="2">${card.role}</text>
-    <text x="240" y="651" text-anchor="middle" font-family="Songti SC, STSong, serif" font-weight="600" font-size="9.5" fill="#87643e" letter-spacing="2.6">本初港 · 风物志 · 西堤街</text>
-    <g transform="translate(240 661)" opacity=".55">${gear(0, 0, 5, 8, 'none', '#80613d', 1, 1, 4)}</g>
+    <!-- subtle worn rim -->
+    <rect x="14" y="14" width="452" height="652" rx="15" fill="none" stroke="#e4c287" stroke-width="1" opacity=".2"/>
   </svg>`;
 }
 
