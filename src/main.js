@@ -168,6 +168,7 @@ let clampMode = null; // {sign, origin}
 let previewPlay = null;
 let previewClamp = null;
 let previewCutSet = new Set();
+let previewTags = new Map();
 let hoverCell = null;
 
 let deck = [...RECOMMENDED_DECK];
@@ -209,7 +210,10 @@ function buildOverlays() {
     btn.type = 'button';
     btn.className = 'cell-hit empty';
     btn.dataset.cell = String(cell);
-    btn.innerHTML = `<span class="cell-coord">R${cellRow(cell) + 1} · C${cellCol(cell) + 1}</span><span class="cell-plus" aria-hidden="true">＋</span>`;
+    btn.innerHTML =
+      `<span class="cell-coord">R${cellRow(cell) + 1} · C${cellCol(cell) + 1}</span>` +
+      `<span class="cell-plus" aria-hidden="true">＋</span>` +
+      `<span class="cell-tag" aria-hidden="true"></span>`;
     btn.addEventListener('pointerenter', () => onCellEnter(cell));
     btn.addEventListener('pointerleave', () => onCellLeave(cell));
     btn.addEventListener('click', () => onCellClick(cell));
@@ -263,23 +267,39 @@ function buildOpponentOptions() {
   ).join('');
 }
 
+const ACTION_HINT = {
+  boost: '邻格 +2 · 偏压 +4',
+  siphon: '吸敌 2 点 · 吃废纸',
+  valve: '红线 +4 / −2',
+  shift: '相邻牌转 90°',
+  relief: '防爆栓 · 焊表 · 余压',
+};
+
 function rulesMarkup() {
   const facts = [
-    ['5', '锅炉动作母类'],
-    ['1–4', '每张牌的铜嘴端口'],
-    ['4 向', '上 · 右 · 下 · 左'],
+    ['3×3', '九宫格'],
     ['14', '默认红线'],
-    ['15', '首批蒸汽风物'],
-    ['≈ 45 s', '一局推演'],
+    ['5', '锅炉动作'],
+    ['45s', '一局推演'],
   ];
   const factsHtml = facts.map(([v, t]) => `<div class="rules-fact"><b>${v}</b><span>${t}</span></div>`).join('');
+  const actions = Object.entries(BOILER_ACTIONS)
+    .map(
+      ([key, a]) =>
+        `<div class="rule-action" style="--act:${a.color}">` +
+        `<span class="ra-glyph" aria-hidden="true">${a.glyph}</span>` +
+        `<strong>${esc(a.label)}</strong>` +
+        `<small>${esc(ACTION_HINT[key])}</small>` +
+        `</div>`,
+    )
+    .join('');
 
   return `
-    <div class="rules-hero">
+    <div class="rules-hero rules-hero--compact">
       <div class="rules-quote">
-        <span class="rq-small">《四四戏》官方雅称 · 核心规则书 v1.2 · 蒸汽管路版</span>
-        <h3>九格方寸，六线锅炉。</h3>
-        <p>牌面上没有一句说明：左上角是基础气压，右上角是锅炉动作徽记，四边是 1–4 个铜嘴指示标。落子瞬间，铜嘴朝哪边，蒸汽就喷向哪边——不需要再点选目标。随后重算六条战线；任何一条总压力越过红线，立刻执行 4:44 过载裁剪。九格落满，六线定局者胜。</p>
+        <span class="rq-small">《四四戏》核心规则书 v1.3 · 一屏读完</span>
+        <h3>九格落满，六线定局。</h3>
+        <p>一张牌只看三处：<b>左上气压</b>、<b>右上动作</b>、<b>四边铜嘴</b>。铜嘴朝哪边，落子就影响哪边——不用再选目标。九格落满，赢下更多战线的一方胜出。</p>
       </div>
       <div class="rules-facts">${factsHtml}</div>
     </div>
@@ -287,97 +307,28 @@ function rulesMarkup() {
     <div class="rule-steps">
       <div class="rule-step">
         <span class="step-no">1</span>
-        <div><h4>拍牌 · 铜嘴指哪打哪</h4><p>选一张手牌，落进空槽。只看三件事：<b>左上气压值</b>、<b>右上动作徽记</b>、<b>四边铜嘴</b>。邻格型动作立刻沿铜嘴方向喷气；改表型动作按铜嘴的横/竖轴改写压力表。整张牌可被顺时针旋转 90°，四个铜嘴和动作方向会一起转。</p></div>
+        <div><h4>拍牌</h4><p>选一张手牌落进空槽，落子瞬间按<b>铜嘴方向</b>自动生效。牌可以被顺时针旋转 90°，铜嘴与效果方向一起转。</p></div>
       </div>
       <div class="rule-step">
         <span class="step-no">2</span>
-        <div><h4>检压 · 4:44 过载裁剪</h4><p>重算六线压力（含偏压、光环、虚火、铜夹与红线变化）。任意战线 <b>总压力 &gt; 红线</b>，就裁剪该线<strong>当前点数最高的存活牌</strong>；并列最高者<strong>全部同时裁剪</strong>，翻成 0 点的【空白废纸】。</p></div>
+        <div><h4>检压</h4><p>六条战线实时求和。任意一线 <b>总压力 &gt; 红线</b>，当场把该线<b>点数最高</b>的牌裁成 0 点废纸；并列最高一起裁。</p></div>
       </div>
       <div class="rule-step">
         <span class="step-no">3</span>
-        <div><h4>终局 · 六线裁定</h4><p>九格填满即终局。逐条比较三横行与三纵列上红蓝双方的<strong>存活牌点数之和</strong>，大者赢线；赢线多者胜。若赢线数相同，再比盘面所有存活牌的身价总和。</p></div>
+        <div><h4>终局</h4><p>九格填满，逐条比较红蓝点数，<b>赢线多者胜</b>。赢线打平，再比盘面存活牌横/竖较高的身价总和。</p></div>
       </div>
     </div>
 
-    <div class="rule-split">
-      <div class="rule-card danger">
-        <h4>4:44 过载裁剪 · 灰烬规则</h4>
-        <ul>
-          <li>每条线默认红线 <b>14</b>；<b>&gt;</b> 红线才爆，<b>=</b> 红线安全。</li>
-          <li>压力 = 红蓝双方该线存活点数之和 + 【虚火压力】 + 【铜夹修正】。只有带偏压的牌，才把 +4 限定在铜嘴覆盖的轴线上。</li>
-          <li>被裁的牌变成<b>空白废纸（0 点）</b>，失去一切异能，但<strong>仍占据该格</strong>，不能在此格再落新牌。</li>
-          <li>若最高牌带【防爆栓】，先破碎一枚、保留原点数。若本次爆表没有裁掉任何牌，该线本轮挂起——同一股超压不会连斩同一张牌；下一次落子或用夹后才重新检定。</li>
-          <li>一次裁剪让红线扩容失效、光环消失或【余压】成长后，会重新检定所有战线，直到没有可执行的过载。</li>
-        </ul>
-      </div>
-      <div class="rule-card">
-        <h4>六条战线 · 铜嘴的轴向</h4>
-        <p><b>R1 / R2 / R3</b> 是三条横行；<b>C1 / C2 / C3</b> 是三条竖列。每块压力表都显示红蓝点数、额外压力与 <b>Σ 总压力 / 红线</b>。</p>
-        <p><b>左右铜嘴</b>连本横行压力表；<b>上下铜嘴</b>连本纵列压力表；<b>四边全通</b>则横竖双表齐改。邻格动作则直接喷向对应铜嘴的相邻格。</p>
-        <p>【记分】只认红蓝双方存活牌的点数；<b>虚火压力与铜夹修正只进压力表，不进任何一方得分</b>。</p>
-      </div>
+    <div class="rule-actions-title">五种锅炉动作 · 认图标就够</div>
+    <div class="rule-actions">${actions}</div>
+
+    <div class="rule-notes">
+      <span><b>14</b> 默认红线；超过才爆，等于安全。</span>
+      <span>被裁的牌变 0 点废纸，<b>仍占格</b>，不能再落子。</span>
+      <span>蓝方有一次 <b>±2 铜夹</b>；落子前随时可拨。</span>
     </div>
 
-    <div class="rule-split">
-      <div class="rule-card">
-        <h4>五大锅炉动作母类</h4>
-        <ul>
-          <li><b>增压 ▲ · 加气</b>：邻格牌 +2（03 不分敌我；02 只用相邻己方光环）；08 偏压 +4；11 顶到上边框 +2；13 向纵列塞 +3 虚火。</li>
-          <li><b>抽压 ▼ · 虹吸</b>：06 从上方敌方牌吸 2 点，自己 +2；09 吃掉四向相邻空白废纸，每张 +3。</li>
-          <li><b>调阀 ⚙ · 改线</b>：05 横轴使本横行红线永久 −2；12 十字四向使所在行、列红线同时 +4。</li>
-          <li><b>拨向 ↻ · 转轴</b>：07 把右邻牌顺时针转 90°，并让目标基础气压永久 +1；14 把上、左、右三个邻居全部转 90°。</li>
-          <li><b>泄压 ❖ · 固封</b>：04 给上/右相邻己方牌扣一枚防爆栓；10 在横行总气压恰为 8 或 12 时焊死该横行；01 吃邻牌被裁的余压 +3；15 以铁链甩压，强制优先裁敌。</li>
-        </ul>
-      </div>
-      <div class="rule-card">
-        <h4>铜嘴 · 拧转与焊表</h4>
-        <p><b>07 老调律匠</b>落子时，只拧<b>右侧</b>铜嘴相邻的那张牌：顺时针 90°，并永久 +1 点基础气压。走位决定它能拧谁，不能任选目标。</p>
-        <p><b>14 零号肥鸟</b>落子时，把<b>上、左、右</b>三个铜嘴相邻的所有牌都顺时针转 90°（不拧下方）。它自己朝上时，纵列额外 +4。</p>
-        <p><b>10 四四街钟</b>落子时，若它所在的<b>横行</b>总气压恰好是 <b>8</b> 或 <b>12</b>，该横行压力表永久焊死，本局不再爆表。不是 4 的任意倍数，只看 8 与 12。</p>
-      </div>
-    </div>
-
-    <div class="rule-split">
-      <div class="rule-card">
-        <h4>黄铜微调夹 · 后手的翻盘筹码</h4>
-        <p>后手（蓝方）整局自带一次实体铜夹：可在自己的<b>任意一个回合</b>，把夹子夹在六块压力表中的任意一块，拨向 <b>+2 增压</b> 或 <b>−2 泄压</b>。它直接改变总压力，不计分，永久留在表上。</p>
-        <p>前三次落子后自动换手；只有在第 8 手（盘面只剩最后一格）且夹尚未使用时，才出现<b>终局前最后一次拨夹机会</b>：<b>+2 / −2 / 直接结算</b>。</p>
-        <p>落夹前可以在左侧面板先选方向；夹子一拨，立即重算这条线的过载。</p>
-      </div>
-      <div class="rule-card">
-        <h4>端口光环 · 邻格与转动</h4>
-        <p><b>02 黄油卷</b>：左、右铜嘴相邻的己方牌各 +2。被扳手拧成竖向之后，就改为给上下相邻的己方牌 +2。</p>
-        <p><b>15 铁链连船</b>：铜嘴相邻的己方牌各 +1；当这条线只有一方的铁链时，爆表强制先裁敌方牌，无视谁的点数更高。</p>
-        <p><b>12 茶壶河狸</b>：十字铜嘴全通，所在横、竖两表红线同时 +4；被裁后失效，并重新检爆。</p>
-        <p><b>05 闹钟虫</b>写下的横行 −2 与 <b>13 黑猫</b>的纵列 +3 虚火会留在表上；牌被裁也不撤回。</p>
-      </div>
-    </div>
-
-    <div class="rule-split">
-      <div class="rule-card">
-        <h4>免裁、防爆栓与余压</h4>
-        <ul>
-          <li><b>01 空白晒纸</b>免疫裁剪；与它铜嘴相邻的牌每有一张在爆表中被裁，它永久 +3 点（相邻有两张就 +6）。</li>
-          <li><b>11 晒背小守宫</b>：上方铜嘴真的顶到 R1 上边框时 +2 点（变 7 点），并得到一枚一次性防爆栓。被拧转或离开顶行后不再 +2；防爆栓用掉不补。</li>
-          <li><b>04 两叶嫩芽</b>：落子只为上方与右方铜嘴相邻的己方牌扣防爆栓；敌方与左、下邻居不保。</li>
-          <li><b>06 偷秒谷鸟</b>只吸正上方相邻的敌方牌；没有就不发动，绝不回头吸自己人。</li>
-          <li><b>09 黄铜备忘匣</b>只数落子前四个铜嘴方向上相邻的空白废纸，每张 +3；远处废纸不算。</li>
-        </ul>
-      </div>
-      <div class="rule-card">
-        <h4>旋转后的“零文字”直觉</h4>
-        <p>卡面上没有“上/下”的固定字：它只说“这个方向”。所以一张牌被 07 或 14 顺时针旋转后，<b>所有铜嘴、偏压轴、光环方向和改表轴都会一起转</b>。</p>
-        <p>例：红 02 在 R1C2，本来左右铜嘴给 R1C3 的己方 04 +2；红 07 落在 R1C1，用右铜嘴把 02 拧成朝上/下——R1C3 的 04 立刻掉回 1 点，而 R2C2 的己方牌接上 +2，同时 02 因被拧而 +1。</p>
-        <p>同理，08 的 +4 偏压会在横竖轴间切换；12 的十字铜嘴始终两轴齐改；15 的“先裁敌”也只看当前铜嘴所在的轴。</p>
-      </div>
-    </div>
-
-    <div class="rule-example">
-      <h4>30 秒算例：一扳手关掉一整条光环</h4>
-      <p>红方 02 在 R1C2，朝右的铜嘴使右邻己方 04 从 1 变 3 点。红方 07 落在 R1C1：右铜嘴把 02 顺时针拧 90°，02 的铜嘴变成上下朝向——R1C3 的 04 失去 +2，而 R2C2 的己方牌接上 +2；07 还让 02 的基础气压永久 +1。没有点选任何目标，一步落子就把一条光环拧到了另一条轴。</p>
-    </div>
-
-    <p class="rule-footnote">结算次序裁定：同一时刻若多条战线超压，先结算落子/用夹所在线（同格先横行后纵列），再按 R1 → R3、C1 → C3 逐条裁剪；每裁一次都重算全部六线。所有 +2 / +1 光环与增压都按“牌面点数”计入两条战线；偏压则只看铜嘴轴线。10 的焊表检查在首次爆表检定之前；04 / 11 的防爆栓在爆表时消耗。若赢线数与盘面身价总和仍完全相同，此局作和。</p>
+    <p class="rule-footnote">更细的结算口径：先结算落子或用夹所在线（先横后纵），再按 R1→R3、C1→C3 逐条处理，每裁一次重算全部六线。防爆栓在爆表时消耗；若本轮无人被裁，该线挂起，不追斩同一张牌。</p>
   `;
 }
 
@@ -932,12 +883,18 @@ function refreshGaugeTickets(stats, { preview = false } = {}) {
     const prev = gaugePrevTotals[lid];
     const delta = typeof prev === 'number' ? d.total - prev : 0;
     const bump = delta > 0 ? ' is-up' : delta < 0 ? ' is-down' : '';
+    // 预演时直接贴在读数后面：R2 14 (+4) / 红线 14
+    const base = currentStats?.[lid];
+    const previewDelta = preview && base ? d.total - base.total : 0;
+    const deltaChip = previewDelta
+      ? `<span class="g-delta${d.overloaded ? ' is-danger' : ''}">${previewDelta > 0 ? '+' : '−'}${Math.abs(previewDelta)}</span>`
+      : '';
     const hasCards = d.red + d.blue > 0;
     const bar = hasCards
       ? `<i class="gr" style="--n:${d.red}"></i><i class="gb" style="--n:${d.blue}"></i>`
       : '<i class="gz"></i>';
     card.innerHTML =
-      `<span class="g-row"><b class="g-name">${d.short}</b><b class="g-total${bump}">${d.total}</b><small class="g-th${d.threshold > 14 ? ' is-high' : d.threshold < 14 ? ' is-low' : ''}">${d.weld ? '焊' : `/ ${d.threshold}`}</small></span>` +
+      `<span class="g-row"><b class="g-name">${d.short}</b><b class="g-total${bump}">${d.total}</b>${deltaChip}<small class="g-th${d.threshold > 14 ? ' is-high' : d.threshold < 14 ? ' is-low' : ''}">${d.weld ? '焊' : `/ ${d.threshold}`}</small></span>` +
       `<span class="g-bar">${bar}</span>`;
     gaugePrevTotals[lid] = d.total;
     btn.classList.toggle('danger', Boolean(d.overloaded));
@@ -995,6 +952,18 @@ function refreshCellClasses() {
     if (!inst && canPlace) cls.push('playable');
     if (previewCutSet.has(cell)) cls.push('preview-cut');
     if (busy) cls.push('is-disabled');
+    const tag = previewTags.get(cell);
+    const tagEl = btn.querySelector('.cell-tag');
+    if (tag && !busy) {
+      cls.push('has-tag', 'preview-target');
+      if (tagEl) {
+        tagEl.textContent = tag.text;
+        tagEl.className = `cell-tag ${tag.tone}`.trim();
+      }
+    } else if (tagEl) {
+      tagEl.textContent = '';
+      tagEl.className = 'cell-tag';
+    }
     btn.className = cls.join(' ');
 
     let label = `${cellLabel(cell)}，`;
@@ -1019,7 +988,7 @@ function renderHand(snapshot = state) {
     return;
   }
   const ids = snapshot.hands[humanColor] || [];
-  dom.handCards.innerHTML = ids
+  const cards = ids
     .map((id, i) => {
       const c = getCard(id);
       return (
@@ -1029,6 +998,11 @@ function renderHand(snapshot = state) {
       );
     })
     .join('');
+  const deckLeft = snapshot.decks?.[humanColor]?.length ?? 0;
+  const deck = `<div class="hand-deck" aria-label="牌库剩余 ${deckLeft} 张">` +
+    `<img src="cards/back.svg" alt="" draggable="false" />` +
+    `<span class="hand-deck-count">牌库 ${deckLeft}</span></div>`;
+  dom.handCards.innerHTML = cards + deck;
   refreshHandState();
 }
 
@@ -1151,12 +1125,58 @@ function compareCutCells(preState, postState) {
   return out;
 }
 
+/** 把预演出的落子异能事件，翻译成棋盘上的短标签。 */
+function buildPreviewTags(events = []) {
+  const tags = new Map();
+  const put = (cell, text, tone) => {
+    if (!Number.isInteger(cell) || cell < 0) return;
+    const prev = tags.get(cell);
+    if (prev) {
+      if (prev.text.includes(text)) return;
+      prev.text += ` · ${text}`;
+      if (tone) prev.tone = tone;
+    } else {
+      tags.set(cell, { text, tone: tone || '' });
+    }
+  };
+  for (const ev of events) {
+    switch (ev.type) {
+      case 'inject':
+        put(ev.targetCell, '+2', 'is-up');
+        break;
+      case 'shield':
+        put(ev.targetCell, '❖ 栓', 'is-mark');
+        break;
+      case 'steal':
+        put(ev.targetCell, '−2', 'is-down');
+        break;
+      case 'rotate':
+        put(ev.targetCell, '↻ 90°', 'is-mark');
+        break;
+      case 'whirl':
+        for (const t of ev.targets || []) put(t.cell, '↻ 90°', 'is-mark');
+        break;
+      case 'reclaim':
+        put(ev.cell, `+${ev.gain}`, 'is-up');
+        break;
+      case 'boundary':
+        put(ev.cell, '+2 · 栓', 'is-up');
+        break;
+      default:
+        break;
+    }
+  }
+  return tags;
+}
+
 function applyPreviewVisuals() {
   const pv = previewPlay || previewClamp;
   if (!pv) {
     table.clearGhost();
+    table.clearPortPreview();
     table.restoreGauges();
     previewCutSet.clear();
+    previewTags = new Map();
     refreshGaugeTickets(currentStats, { preview: false });
     refreshCellClasses();
     refreshGaugeModes();
@@ -1164,6 +1184,7 @@ function applyPreviewVisuals() {
   }
   const stats = computeAllLines(pv.state);
   previewCutSet = new Set(pv.cutCells || []);
+  previewTags = previewPlay ? buildPreviewTags(previewPlay.events) : new Map();
   table.setGaugeData(stats);
   refreshGaugeTickets(stats, { preview: true });
   refreshCellClasses();
@@ -1174,8 +1195,10 @@ function clearPreviews() {
   previewPlay = null;
   previewClamp = null;
   previewCutSet = new Set();
+  previewTags = new Map();
   if (table) {
     table.clearGhost();
+    table.clearPortPreview();
     table.restoreGauges();
   }
   if (currentStats) refreshGaugeTickets(currentStats, { preview: false });
@@ -1194,16 +1217,22 @@ function clearAllModes() {
 function setPlayPreview(cardId, cell) {
   if (busy || !state || state.status !== 'playing' || state.turn !== humanColor) return;
   let res;
+  let traced;
   try {
     res = playCard(state, { cardId, cell }, { trace: false });
+    traced = playCard(state, { cardId, cell }, { trace: true });
   } catch (err) {
     /* 非法预演位置（比如格子已满）直接清理 */
     return;
   }
   const cutCells = compareCutCells(state, res.state);
+  const events = traced?.steps?.find((s) => s.kind === 'onPlay')?.events || [];
   const sameGhost = previewPlay && previewPlay.cardId === cardId && previewPlay.cell === cell && table && table.ghost;
-  if (!sameGhost) table.showGhost(cardId, cell);
-  previewPlay = { cardId, cell, state: res.state, cutCells };
+  if (!sameGhost) {
+    table.showGhost(cardId, cell);
+    table.showPortPreview(cell, cardId, 0);
+  }
+  previewPlay = { cardId, cell, state: res.state, cutCells, events };
   previewClamp = null;
   applyPreviewVisuals();
 }
@@ -1220,6 +1249,7 @@ function setClampPreview(lid) {
   previewClamp = { line: lid, sign: clampMode.sign, state: res.state, cutCells };
   previewPlay = null;
   table.clearGhost();
+  table.clearPortPreview();
   applyPreviewVisuals();
 }
 
@@ -1476,43 +1506,43 @@ function spawnEventFloats(step) {
   for (const ev of step.events) {
     switch (ev.type) {
       case 'shield':
-        spawnFloatAtCell('防爆栓', ev.targetCell, 'teal');
+        spawnFloatAtCell('❖ 防爆栓', ev.targetCell, 'teal');
         break;
       case 'boundary':
-        spawnFloatAtCell('边界 +2', ev.cell, '', -24);
-        spawnFloatAtCell('防爆栓', ev.cell, 'teal', -4);
+        spawnFloatAtCell('▲ 边界 +2', ev.cell, '', -28);
+        spawnFloatAtCell('❖ 防爆栓', ev.cell, 'teal', -2);
         break;
       case 'inject':
-        spawnFloatAtCell('+2', ev.targetCell, '');
+        spawnFloatAtCell('▲ +2', ev.targetCell, '');
         break;
       case 'steal':
-        spawnFloatAtCell('−2', ev.targetCell, 'danger');
-        spawnFloatAtCell('抽压 +2', ev.cell, '', -22);
+        spawnFloatAtCell('▼ −2', ev.targetCell, 'danger');
+        spawnFloatAtCell('▼ 抽压 +2', ev.cell, '', -26);
         break;
       case 'rotate':
-        spawnFloatAtCell(ev.baseGain ? '转 90° · +1' : '转 90°', ev.targetCell, '');
+        spawnFloatAtCell(ev.baseGain ? '↻ 90° · +1' : '↻ 90°', ev.targetCell, '');
         break;
       case 'whirl':
-        spawnFloatAtCell('群转 90°', ev.cell, 'teal');
+        spawnFloatAtCell('↻ 群转 90°', ev.cell, 'teal');
         break;
       case 'alarm':
-        spawnFloatAtGauge('红线 −2', ev.line, 'danger');
+        spawnFloatAtGauge('⚙ 红线 −2', ev.line, 'danger');
         break;
       case 'spark':
-        spawnFloatAtGauge('虚火 +3', ev.line, 'danger');
+        spawnFloatAtGauge('▲ 虚火 +3', ev.line, 'danger');
         break;
       case 'reclaim':
-        spawnFloatAtCell(`+${ev.gain}`, ev.cell, '');
+        spawnFloatAtCell(`▼ +${ev.gain}`, ev.cell, '');
         break;
       case 'weld':
-        for (const lid of ev.lines) spawnFloatAtGauge('已焊死', lid, 'teal');
+        for (const lid of ev.lines) spawnFloatAtGauge('❖ 已焊死', lid, 'teal');
         break;
       case 'clamp':
         spawnFloatAtGauge(ev.value > 0 ? '+2 增压' : '−2 泄压', ev.line, ev.value > 0 ? 'danger' : 'teal');
         break;
       case 'burst': {
         for (const cell of ev.cutCells || []) spawnFloatAtCell('裁成废纸', cell, 'danger', -8);
-        for (const cell of ev.shieldCells || []) spawnFloatAtCell('防爆栓碎裂', cell, 'teal', -8);
+        for (const cell of ev.shieldCells || []) spawnFloatAtCell('❖ 栓碎裂', cell, 'teal', -8);
         for (const b of ev.buffed || []) spawnFloatAtCell(`余压 +${b.amount}`, b.cell, '', -26);
         break;
       }
@@ -1563,6 +1593,14 @@ async function animateSteps(steps, ep, actor) {
       appendStepLogs(step, actor);
       applyEventSfx(step.events);
       spawnEventFloats(step);
+      const playedInst = viewState.board[step.cell];
+      const playedCard = playedInst ? getCard(playedInst.cardId) : null;
+      const act = playedCard ? BOILER_ACTIONS[playedCard.action] : null;
+      if (act) {
+        const tone = playedCard.action === 'relief' || playedCard.action === 'shift' ? 'tone-teal' : 'tone-danger';
+        showBanner(`${act.en} · ON PLAY`, `${act.glyph} ${act.label} ${playedCard.faceValue}`, tone);
+        triggerFlash(playedCard.action === 'relief' || playedCard.action === 'shift' ? 'teal' : 'warm');
+      }
       await table.playEvents(step.events);
       if (ep !== actionEpoch) return false;
       if (!(await waitAnimation(75, ep))) return false;
@@ -1642,7 +1680,11 @@ async function commitState(newState, ep) {
   previewPlay = null;
   previewClamp = null;
   previewCutSet = new Set();
-  if (table) table.clearGhost();
+  previewTags = new Map();
+  if (table) {
+    table.clearGhost();
+    table.clearPortPreview();
+  }
   await table.syncBoard(state, { animate: false });
   if (ep !== actionEpoch) return false;
   currentStats = computeAllLines(state);
@@ -2005,7 +2047,10 @@ function showTitle() {
   setupOrigin = null;
   hoveredHandId = null;
   hidePersonaLine();
-  if (table) table.clearGhost();
+  if (table) {
+    table.clearGhost();
+    table.clearPortPreview();
+  }
   // 中断可能在途的结算动画；界面的下一次开局会重新 reset。
   dom.sceneShell.classList.remove('is-thinking');
 }

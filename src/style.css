@@ -5674,3 +5674,547 @@ kbd {
     white-space: nowrap;
   }
 }
+
+/* ==========================================================================
+   v1.3 · 左手牌栏 / 更大的牌桌 / 更醒目的动作与预演
+   ========================================================================== */
+
+:root {
+  --hand-w: 360px;
+  --hand-gap: 9px;
+}
+
+/* 牌堆只出现在左手牌栏里 */
+.hand-deck {
+  display: none;
+}
+
+/* — 左侧手牌栏（只在够宽 + 够横的桌面上启用；窄屏仍回到底部手牌坞） — */
+@media (min-width: 1120px) {
+  :root {
+    --hand-w: clamp(292px, 25.5vw, 380px);
+  }
+
+  #hand-dock {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: auto;
+    bottom: 0;
+    width: var(--hand-w);
+    height: auto;
+    z-index: 42;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 10px 13px 12px;
+    border-top: 0;
+    border-right: 1px solid rgba(214, 170, 101, 0.38);
+    background:
+      radial-gradient(ellipse at 50% -8%, rgba(168, 114, 52, 0.24), transparent 46%),
+      linear-gradient(90deg, #0b0705 0%, #150e09 46%, #1d150e 100%);
+    box-shadow:
+      20px 0 46px rgba(0, 0, 0, 0.55),
+      inset -1px 0 0 rgba(255, 230, 180, 0.07);
+  }
+
+  #app.mode-title #hand-dock {
+    transform: translateX(-104%);
+  }
+
+  .dock-crease {
+    left: auto;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    width: 4px;
+    height: auto;
+    background: linear-gradient(180deg, transparent 0, rgba(221, 178, 103, 0.65) 25%, rgba(251, 220, 160, 0.45) 50%, rgba(221, 178, 103, 0.65) 75%, transparent 100%);
+  }
+
+  .dock-crease::before,
+  .dock-crease::after {
+    display: none;
+  }
+
+  .dock-left {
+    flex: none;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 2px 2px 9px;
+    border-bottom: 1px solid rgba(211, 170, 102, 0.2);
+  }
+
+  .dock-player {
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .side-gem {
+    width: 20px;
+    height: 20px;
+  }
+
+  .dock-player-copy strong {
+    font-size: 16px;
+    white-space: nowrap;
+  }
+
+  .hand-meta {
+    padding-left: 0;
+    margin: 0;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 1px;
+    white-space: nowrap;
+  }
+
+  #deck-count {
+    display: block;
+  }
+
+  #hand-area {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    align-items: flex-start;
+    padding: 0;
+    overflow: hidden;
+  }
+
+  #hand-cards {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: center;
+    align-items: start;
+    justify-items: center;
+    gap: var(--hand-gap);
+    width: 100%;
+    height: 100%;
+    max-height: 100%;
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .hand-card {
+    width: 100%;
+    height: auto;
+    max-height: none;
+    aspect-ratio: 480 / 680;
+    margin: 0;
+    border-radius: 8px;
+    transform-origin: 50% 50%;
+  }
+
+  .hand-card img {
+    border-radius: 8px;
+    object-fit: contain;
+  }
+
+  .hand-card .hand-key {
+    left: 6px;
+    right: auto;
+    bottom: 5px;
+    width: 19px;
+    height: 19px;
+    font-size: 10px;
+    transform: none;
+    background: rgba(12, 8, 6, 0.88);
+  }
+
+  #hand-cards .hand-card:hover:not(:disabled) {
+    transform: translateY(-2px) scale(1.035);
+    z-index: 12;
+  }
+
+  #hand-cards .hand-card.is-selected {
+    transform: translateY(-2px) scale(1.045);
+    z-index: 18;
+    filter: drop-shadow(0 12px 20px rgba(0, 0, 0, 0.66)) drop-shadow(0 0 16px rgba(246, 191, 100, 0.34));
+  }
+
+  #hand-cards .hand-card.is-selected::after {
+    inset: -3px;
+    border-width: 2px;
+  }
+
+  #hand-cards .hand-card.is-leaving {
+    transform: translateY(-8px) scale(0.9);
+  }
+
+  /* 牌堆：填满六宫格的最后一格，顺手显示剩余牌数 */
+  .hand-deck {
+    display: grid;
+    position: relative;
+    width: 100%;
+    aspect-ratio: 480 / 680;
+    border-radius: 8px;
+    border: 1px dashed rgba(206, 166, 97, 0.3);
+    background:
+      radial-gradient(ellipse at 50% 30%, rgba(196, 148, 78, 0.12), transparent 68%),
+      rgba(12, 9, 6, 0.5);
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  .hand-deck::before,
+  .hand-deck::after {
+    content: "";
+    position: absolute;
+    inset: 7px;
+    border-radius: 6px;
+    border: 1px solid rgba(200, 160, 96, 0.18);
+  }
+
+  .hand-deck::after {
+    inset: 13px;
+    border-style: dotted;
+    border-color: rgba(200, 160, 96, 0.12);
+  }
+
+  .hand-deck img {
+    width: 62%;
+    height: auto;
+    opacity: 0.5;
+    filter: saturate(0.7) drop-shadow(0 6px 12px rgba(0, 0, 0, 0.5));
+  }
+
+  .hand-deck-count {
+    position: absolute;
+    left: 50%;
+    bottom: 9%;
+    transform: translateX(-50%);
+    padding: 2px 8px;
+    border: 1px solid rgba(206, 166, 97, 0.32);
+    border-radius: 10px;
+    background: rgba(12, 9, 6, 0.82);
+    color: #c3a778;
+    font-family: var(--serif);
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    white-space: nowrap;
+  }
+
+  .dock-right {
+    flex: none;
+    padding: 7px 2px 0;
+    border-top: 1px solid rgba(211, 170, 102, 0.18);
+    justify-content: flex-start;
+    text-align: left;
+  }
+
+  #hint-text {
+    min-height: 0;
+    font-size: 11px;
+    line-height: 1.6;
+    color: #c9b28e;
+  }
+
+  /* 牌桌占满剩余空间 */
+  #scene-shell {
+    left: var(--hand-w);
+    right: 0;
+    bottom: 0;
+    z-index: 1;
+  }
+
+  #left-rail {
+    left: 16px;
+    top: 84px;
+  }
+
+  .toast {
+    bottom: 22px;
+  }
+}
+
+/* 矮屏：收掉手牌栏的提示行，把空间全留给牌 */
+@media (min-width: 1120px) and (max-height: 820px) {
+  .dock-right {
+    display: none;
+  }
+
+  .hand-card .hand-key {
+    display: none;
+  }
+}
+
+/* — 预演标签：落子前就把“会发生什么”写在棋盘上 — */
+.cell-tag {
+  position: absolute;
+  left: 50%;
+  bottom: 11%;
+  transform: translateX(-50%) scale(0.86);
+  padding: 2px 8px;
+  border-radius: 11px;
+  border: 1px solid rgba(244, 205, 139, 0.5);
+  background: rgba(12, 9, 6, 0.9);
+  color: #f7dca7;
+  font-family: var(--latin);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 1.3;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 5;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.cell-tag:empty {
+  display: none;
+}
+
+.cell-tag.is-up {
+  border-color: rgba(140, 219, 170, 0.6);
+  color: #c8f0d2;
+}
+
+.cell-tag.is-down {
+  border-color: rgba(247, 141, 105, 0.66);
+  color: #ffc7a8;
+}
+
+.cell-tag.is-mark {
+  border-color: rgba(133, 205, 220, 0.66);
+  color: #bfe9f2;
+}
+
+.cell-hit.has-tag .cell-tag {
+  opacity: 1;
+  transform: translateX(-50%) scale(1);
+}
+
+.cell-hit.preview-target {
+  border-color: rgba(255, 224, 164, 0.72) !important;
+  box-shadow:
+    inset 0 0 26px rgba(255, 205, 120, 0.18),
+    0 0 0 1px rgba(255, 226, 172, 0.24),
+    0 0 22px rgba(255, 190, 92, 0.22);
+}
+
+/* — 压力表演算：预演时把“差值”直接贴在读数旁 — */
+.g-delta {
+  margin-left: 5px;
+  padding: 0 4px;
+  border-radius: 3px;
+  font-family: var(--latin);
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  color: #b9ecd2;
+  background: rgba(40, 92, 68, 0.42);
+}
+
+.g-delta.is-danger {
+  color: #ffc09a;
+  background: rgba(120, 40, 24, 0.5);
+}
+
+/* — 落子异能的浮字更大、更亮 — */
+.float-text {
+  font-size: 24px;
+  letter-spacing: 0.05em;
+  text-shadow:
+    0 2px 9px rgba(0, 0, 0, 0.95),
+    0 0 22px rgba(251, 188, 97, 0.5);
+}
+
+.float-text.danger {
+  font-size: 30px;
+}
+
+.float-text.teal {
+  font-size: 26px;
+}
+
+/* ==========================================================================
+   v1.3 · 规则书精简版：一屏读完
+   ========================================================================== */
+
+.rules-hero--compact {
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 0.7fr);
+  gap: 16px;
+  margin-bottom: 13px;
+}
+
+.rules-hero--compact .rules-quote {
+  padding: 15px 19px 14px;
+}
+
+.rules-hero--compact .rules-quote h3 {
+  font-size: clamp(20px, 1.8vw, 26px);
+  margin-bottom: 6px;
+}
+
+.rules-hero--compact .rules-quote p {
+  font-size: 12px;
+  line-height: 1.76;
+}
+
+.rules-hero--compact .rules-quote p b {
+  color: #efcd94;
+}
+
+.rules-hero--compact .rules-facts {
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
+
+.rules-hero--compact .rules-fact {
+  padding: 8px 10px;
+}
+
+.rules-hero--compact .rules-fact b {
+  font-size: 21px;
+}
+
+.rules-hero--compact .rules-fact span {
+  font-size: 9.5px;
+}
+
+.rules-panel .rule-steps {
+  margin-bottom: 13px;
+}
+
+.rules-panel .rule-step {
+  min-height: 0;
+  padding: 11px 12px 12px;
+}
+
+.rules-panel .rule-step h4 {
+  font-size: 14.5px;
+  margin-bottom: 3px;
+}
+
+.rules-panel .rule-step p {
+  font-size: 11px;
+  line-height: 1.66;
+}
+
+.rule-actions-title {
+  margin: 0 0 7px;
+  font-family: var(--display);
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: #c9a76c;
+}
+
+.rule-actions {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 13px;
+}
+
+.rule-action {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 6px 9px;
+  border: 1px solid color-mix(in srgb, var(--act, #c9a069) 34%, transparent);
+  border-top: 2px solid color-mix(in srgb, var(--act, #c9a069) 70%, transparent);
+  border-radius: 3px;
+  background:
+    radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--act, #c9a069) 12%, transparent), transparent 68%),
+    rgba(13, 11, 8, 0.6);
+  text-align: center;
+}
+
+.ra-glyph {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--act, #c9a069) 72%, transparent);
+  background: color-mix(in srgb, var(--act, #c9a069) 12%, rgba(10, 8, 6, 0.7));
+  color: var(--act, #e8c587);
+  font-family: var(--latin);
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.rule-action strong {
+  font-family: var(--display);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: #eed3a0;
+}
+
+.rule-action small {
+  font-size: 9.5px;
+  line-height: 1.4;
+  letter-spacing: 0.02em;
+  color: #a89476;
+  white-space: nowrap;
+}
+
+.rule-notes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 11px;
+}
+
+.rule-notes span {
+  padding: 8px 10px;
+  border-left: 2px solid rgba(205, 163, 92, 0.5);
+  background: rgba(15, 12, 9, 0.52);
+  color: #b7a488;
+  font-size: 10.5px;
+  line-height: 1.6;
+}
+
+.rule-notes b {
+  color: #ecc78d;
+  font-weight: 700;
+}
+
+.rules-panel .rule-footnote {
+  margin: 8px 0 2px;
+  padding-top: 8px;
+  font-size: 10px;
+  line-height: 1.65;
+}
+
+@media (max-width: 900px) {
+  .rule-actions {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .rule-notes {
+    grid-template-columns: 1fr;
+  }
+
+  .rule-action small {
+    white-space: normal;
+  }
+}
+
+/* 精简后的规则页：面板贴合内容，不再留一大截空白 */
+.rules-panel {
+  height: auto;
+  max-height: min(90vh, 880px);
+}
+
+.rules-panel .rules-scroll {
+  padding-bottom: 4px;
+}
+
+@media (min-width: 1120px) {
+  .rules-panel {
+    width: min(1120px, 94vw);
+  }
+}

@@ -62,6 +62,16 @@ try {
   assert.equal(await page.locator('.hand-card').count(), 5);
   assert.equal(await page.locator('.cell-hit.empty').count(), 9);
 
+  // v1.3：宽屏下右手牌栏在左、牌桌在右，牌桌吃掉剩余空间
+  const layout = await page.evaluate(() => {
+    const dock = document.querySelector('#hand-dock').getBoundingClientRect();
+    const scene = document.querySelector('#scene-shell').getBoundingClientRect();
+    return { dockRight: dock.right, dockHeight: dock.height, sceneLeft: scene.left, sceneWidth: scene.width, vw: innerWidth };
+  });
+  assert.ok(layout.dockRight <= layout.sceneLeft + 1, `手牌栏应在牌桌左侧：${JSON.stringify(layout)}`);
+  assert.ok(layout.sceneWidth > layout.vw * 0.65, '牌桌应占据大部分宽度');
+  assert.ok(Math.abs(layout.dockHeight - 900) < 2, '手牌栏应铺满整屏高度');
+
   // 选中第一张手牌，在中心空槽落子
   await page.locator('.hand-card').first().click();
   await page.waitForFunction(() => Boolean(window.__sichen.getFlags().selectedCardId));
@@ -90,7 +100,10 @@ try {
   await page.click('#btn-rules');
   await page.waitForSelector('#screen-rules:not([hidden])');
   assert.equal(await page.locator('#rules-pane .rule-step').count(), 3);
-  assert.match(await page.locator('#rules-pane').innerText(), /核心规则书 v1\.2/);
+  assert.match(await page.locator('#rules-pane').innerText(), /核心规则书 v1\.3/);
+  assert.equal(await page.locator('#rules-pane .rule-step').count(), 3);
+  assert.equal(await page.locator('#rules-pane .rule-action').count(), 5);
+  assert.equal(await page.locator('#rules-pane .rule-notes').count(), 1);
   await page.click('.rule-tab[data-tab="codex"]');
   await page.waitForSelector('#codex-pane:not([hidden])');
   assert.equal(await page.locator('.codex-card').count(), 15);

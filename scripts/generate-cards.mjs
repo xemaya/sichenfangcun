@@ -982,13 +982,14 @@ function boilerIcon(type, color = '#f1d49a', size = 32) {
 }
 
 const PORT_POS = {
-  up: [240, 42, 0],
-  right: [438, 340, 90],
-  down: [240, 638, 180],
-  left: [42, 340, 270],
+  up: [240, 43, 0],
+  right: [437, 340, 90],
+  down: [240, 637, 180],
+  left: [43, 340, 270],
 };
 
-/** 四边铜嘴：只在 card.ports 声明的方向铸字；未激活的边保持平滑。 */
+/** 四边铜嘴：只在 card.ports 声明的方向铸嘴；未激活的边保持平滑。
+ *  v1.3：嘴更大，并用动作色画出实心箭头，远看也能认出朝向与类型。 */
 function portIndicators(card) {
   const action = BOILER_ACTIONS[card.action] || BOILER_ACTIONS.boost;
   let out = '';
@@ -996,10 +997,12 @@ function portIndicators(card) {
     if (!card.ports.includes(dir)) continue;
     const [x, y, rot] = PORT_POS[dir];
     out += `<g transform="translate(${x} ${y}) rotate(${rot})" filter="url(#dropShadow)">
-      <path d="M0 -29 L24 -6 L13 -6 L13 20 L-13 20 L-13 -6 L-24 -6Z" fill="url(#gold)" stroke="#2a1b13" stroke-width="2.4"/>
-      <path d="M0 -20 L11 -7 L-11 -7Z" fill="#1a120d" opacity=".74"/>
-      <path d="M-7 7 H7" stroke="${action.color}" stroke-width="3.2" stroke-linecap="round"/>
-      <path d="M-7 13 H7" stroke="${action.color}" stroke-width="1.4" opacity=".55" stroke-linecap="round"/>
+      <path d="M0 -40 L32 -8 L17 -8 L17 27 L-17 27 L-17 -8 L-32 -8Z" fill="url(#gold)" stroke="#1c1109" stroke-width="3.2" stroke-linejoin="round"/>
+      <path d="M0 -27 L13 -9 L-13 -9Z" fill="${action.color}" opacity=".92"/>
+      <path d="M0 -33 L8 -21 L-8 -21Z" fill="${action.color}" opacity=".55"/>
+      <path d="M-10 11 H10" stroke="${action.color}" stroke-width="4.2" stroke-linecap="round"/>
+      <path d="M-10 19 H10" stroke="${action.color}" stroke-width="2" stroke-linecap="round" opacity=".6"/>
+      <path d="M0 -40 L32 -8 L17 -8 L17 27 L-17 27 L-17 -8 L-32 -8Z" fill="none" stroke="${action.color}" stroke-width="1.2" opacity=".5"/>
     </g>`;
   }
   return out;
@@ -1011,7 +1014,7 @@ function cardSvg(card) {
   const art = ART_FUNCTIONS[card.id](pal);
   const action = BOILER_ACTIONS[card.action] || BOILER_ACTIONS.boost;
   const value = card.faceValue || '';
-  const valueSize = value.length >= 4 ? 18 : value.length >= 3 ? 21 : value.length >= 2 ? 26 : 30;
+  const valueSize = value.length >= 4 ? 19 : value.length >= 3 ? 23 : value.length >= 2 ? 30 : 34;
   const valueFont = /[0-9°+−\-]/.test(value) && !/[\u3400-\u9fff]/.test(value)
     ? 'Baskerville, Cochin, Georgia, serif'
     : 'Songti SC, STSong, Noto Serif CJK SC, serif';
@@ -1044,21 +1047,25 @@ function cardSvg(card) {
       <rect x="16" y="16" width="448" height="648" rx="14" fill="none" stroke="#d8b477" stroke-width="1" opacity=".35"/>
     </g>
 
+    <!-- 动作色内框：不读字也能一眼分辨五类 -->
+    <rect x="12.5" y="12.5" width="455" height="655" rx="18" fill="none" stroke="#140d08" stroke-width="7" opacity=".55"/>
+    <rect x="12.5" y="12.5" width="455" height="655" rx="18" fill="none" stroke="${action.color}" stroke-width="3.2" opacity=".72"/>
+
     <!-- 左上：大号压印气压值 -->
     <g filter="url(#dropShadow)">
-      <circle cx="65" cy="68" r="46" fill="#211610" stroke="#2a1b13" stroke-width="8"/>
-      <circle cx="65" cy="68" r="46" fill="none" stroke="url(#gold)" stroke-width="5"/>
-      <circle cx="65" cy="68" r="37" fill="none" stroke="#e5c17e" stroke-width="1.2" opacity=".62"/>
+      <circle cx="72" cy="74" r="54" fill="#211610" stroke="#2a1b13" stroke-width="9"/>
+      <circle cx="72" cy="74" r="54" fill="none" stroke="url(#gold)" stroke-width="6"/>
+      <circle cx="72" cy="74" r="43" fill="none" stroke="#e5c17e" stroke-width="1.6" opacity=".68"/>
     </g>
-    <text x="65" y="91" text-anchor="middle" font-family="Baskerville, Cochin, Georgia, serif" font-weight="700" font-size="55" fill="#fae6b7">${card.base}</text>
+    <text x="72" y="101" text-anchor="middle" font-family="Baskerville, Cochin, Georgia, serif" font-weight="700" font-size="66" fill="#fae6b7">${card.base}</text>
 
     <!-- 右上：锅炉动作徽记（类型 + 数值，零文字） -->
     <g filter="url(#dropShadow)">
-      <circle cx="414" cy="67" r="45" fill="#18120e" stroke="#2a1b13" stroke-width="7"/>
-      <circle cx="414" cy="67" r="45" fill="${action.bg}" stroke="${action.color}" stroke-width="3"/>
-      <circle cx="414" cy="67" r="35" fill="none" stroke="#e9c887" stroke-width="1" opacity=".46"/>
-      <g transform="translate(399 37)">${boilerIcon(card.action, action.color, 30)}</g>
-      <text x="414" y="99" text-anchor="middle" font-family="${valueFont}" font-weight="700" font-size="${valueSize}" fill="${action.color}" letter-spacing=".2">${xmlEsc(value)}</text>
+      <circle cx="406" cy="74" r="52" fill="#18120e" stroke="#2a1b13" stroke-width="8"/>
+      <circle cx="406" cy="74" r="52" fill="${action.bg}" stroke="${action.color}" stroke-width="4"/>
+      <circle cx="406" cy="74" r="41" fill="none" stroke="#e9c887" stroke-width="1.2" opacity=".5"/>
+      <g transform="translate(384 26)">${boilerIcon(card.action, action.color, 44)}</g>
+      <text x="406" y="122" text-anchor="middle" font-family="${valueFont}" font-weight="700" font-size="${valueSize}" fill="${action.color}" letter-spacing=".2">${xmlEsc(value)}</text>
     </g>
 
     <!-- 四边：1~4 个黄铜铜嘴，朝向就是效果方向；旋转后整体跟着转 -->

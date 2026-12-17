@@ -6,8 +6,17 @@
  */
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { CARDS, CARD_BY_ID } from '../game/cards.js';
-import { LINE_IDS, LINE_META, computeAllLines, cellRow, cellCol, rotateDirection, directionFromTo } from '../game/engine.js';
+import { CARDS, CARD_BY_ID, BOILER_ACTIONS } from '../game/cards.js';
+import {
+  LINE_IDS,
+  LINE_META,
+  computeAllLines,
+  cellRow,
+  cellCol,
+  rotateDirection,
+  directionFromTo,
+  portNeighbor,
+} from '../game/engine.js';
 
 const TAU = Math.PI * 2;
 const DEG = Math.PI / 180;
@@ -35,7 +44,8 @@ const CAMERA = {
   coverage: 9.2,
   // v1.1 把手牌坞加高后，把整张桌子往上抬一点，给压力表与表下标签留出呼吸位。
   target: new THREE.Vector3(0, 0.16, 0.45),
-  fitAspect: 1.5,
+  // 左手牌栏让牌桌变窄之后，不再因为宽高比而过度拉远镜头。
+  fitAspect: 1.26,
 };
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -1566,8 +1576,16 @@ export class TableScene {
     const p = this.gaugeScreenPoint(lid);
     const u = this._unit;
     // 标签让开表盘：横排放表盘右侧，纵列放表盘正下方，露出指针、玻璃与蒸汽。
-    if (meta.type === 'row') return { x: p.x + 0.44 * u + 62, y: p.y - 0.04 * u };
-    return { x: p.x, y: p.y + 0.43 * u + 16 };
+    const raw = meta.type === 'row'
+      ? { x: p.x + 0.44 * u + 62, y: p.y - 0.04 * u }
+      : { x: p.x, y: p.y + 0.43 * u + 16 };
+    // 窄牌桌时把标签夹回可视区，避免被场景边缘裁掉。
+    const halfW = 58;
+    const halfH = 28;
+    return {
+      x: clamp(raw.x, halfW + 6, this._width - halfW - 6),
+      y: clamp(raw.y, halfH + 6, this._height - halfH - 6),
+    };
   }
 
   cardChipPoint(cell, rotation) {
@@ -1926,6 +1944,102 @@ export class TableScene {
       this.ghost = null;
     }
     if (this.hoverFrame) this.hoverFrame.visible = false;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* 落子预演：从四边铜嘴拉出发光管路，指向将受影响的格 / 压力表          */
+  /* ------------------------------------------------------------------ */
+
+  showPortPreview(cell, cardId, rotation = 0) {
+    this.clearPortPreview();
+    const card = CARD_BY_ID[cardId];
+    if (!card || !card.ports?.length) return;
+    const action = BOILER_ACTIONS[card.action] || BOILER_ACTIONS.boost;
+    const color = new THREE.Color(action.color).getHex();
+    const group = new THREE.Group();
+    group.name = 'port-preview';
+    const { x, z } = this.cellCenter(cell);
+    const ports = card.ports.map((d) => rotateDirection(d, rotation));
+
+    for (const dir of ports) {
+      const target = portNeighbor(cell, dir);
+      const ux = dir === 'right' ? 1 : dir === 'left' ? -1 : 0;
+      const uz = dir === 'down' ? 1 : dir === 'up' ? -1 : 0;
+      const sx = x + ux * (ux ? TABLE_GEO.cardW / 2 + 0.02 : 0);
+      const sz = z + uz * (uz ? TABLE_GEO.cardH / 2 + 0.02 : 0);
+      const tx = target >= 0 ? this.cellCenter(target).x : x + ux * (TABLE_GEO.cellX * 0.98);
+      const tz = target >= 0 ? this.cellCenter(target).z : z + uz * (TABLE_GEO.cellZ * 0.98);
+      const from = new THREE.Vector3(sx, 0.315, sz);
+      const to = new THREE.Vector3(tx, 0.315, tz);
+
+      const lineGeo = new THREE.BufferGeometry().setFromPoints([from, to]);
+      const lineMat = new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.9, depthWrite: false });
+      const line = new THREE.Line(lineGeo, lineMat);
+      line.renderOrder = 6;
+      group.add(line);
+
+      // 铜嘴口的一小段亮管
+      const stub = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.035, 0.035, 0.16, 8),
+        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85, depthWrite: false }),
+      );
+      stub.position.copy(from);
+      if (ux) stub.rotation.z = Math.PI / 2;
+      else stub.rotation.x = Math.PI / 2;
+      group.add(stub);
+
+      if (target < 0) continue;
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(0.2, 0.245, 32),
+        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.75, depthWrite: false, side: THREE.DoubleSide }),
+      );
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.set(tx, 0.258, tz);
+      ring.renderOrder = 7;
+      group.add(ring);
+
+      const arrow = new THREE.Mesh(
+        new THREE.ConeGeometry(0.075, 0.19, 8),
+        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, depthWrite: false }),
+      );
+      arrow.position.set(from.x + (to.x - from.x) * 0.55, 0.34, from.z + (to.z - from.z) * 0.55);
+      if (ux > 0) arrow.rotation.z = -Math.PI / 2;
+      else if (ux < 0) arrow.rotation.z = Math.PI / 2;
+      else if (uz > 0) arrow.rotation.x = Math.PI / 2;
+      else arrow.rotation.x = -Math.PI / 2;
+      group.add(arrow);
+    }
+
+    // 改表型动作：从落子格再拉一根线到对应的压力表
+    for (const lid of LINE_IDS) {
+      const meta = LINE_META[lid];
+      const onAxis = meta.type === 'row' ? ports.some((d) => d === 'left' || d === 'right') : ports.some((d) => d === 'up' || d === 'down');
+      if (!onAxis) continue;
+      const g = this.gauges[lid];
+      const lineGeo = new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(x, 0.32, z),
+        new THREE.Vector3(g.basePos.x, 0.36, g.basePos.z),
+      ]);
+      const line = new THREE.Line(
+        lineGeo,
+        new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.42, depthWrite: false }),
+      );
+      line.renderOrder = 6;
+      group.add(line);
+    }
+
+    this.previewGroup = group;
+    this.scene.add(group);
+  }
+
+  clearPortPreview() {
+    if (!this.previewGroup) return;
+    this.scene.remove(this.previewGroup);
+    this.previewGroup.traverse((o) => {
+      o.geometry?.dispose?.();
+      o.material?.dispose?.();
+    });
+    this.previewGroup = null;
   }
 
   /* ------------------------------------------------------------------ */
@@ -2399,6 +2513,7 @@ export class TableScene {
     this.trembles.clear();
     for (let i = this.effects.length - 1; i >= 0; i--) this._removeEffect(i);
     this.clearGhost();
+    this.clearPortPreview();
     const pending = this.tweens.splice(0);
     for (const tw of pending) tw.resolve?.();
     this.shake = 0;
