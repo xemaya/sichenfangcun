@@ -12,7 +12,7 @@ import {
 } from '../src/game/engine.js';
 import { aiNextAction, applyAIAction, evaluateState } from '../src/game/ai.js';
 
-test('AI 开局决策：返回合法落子并在两步内完成（含落子后窗口）', () => {
+test('AI 开局决策：返回合法落子，前三次落子后自动换手', () => {
   const s = createGame(RECOMMENDED_DECK, AI_RECOMMENDED_DECK, { rng: makeRng(11) });
   const redAction = legalPlayActions(s)[0];
   const afterRed = playCard(s, redAction).state;
@@ -26,14 +26,23 @@ test('AI 开局决策：返回合法落子并在两步内完成（含落子后�
   assert.ok(legal.some((a) => a.cardId === action.cardId && a.cell === action.cell && a.target === action.target));
   const afterBlue = applyAIAction(afterRed, action);
   assert.notDeepEqual(afterBlue, afterRed);
-  assert.equal(afterBlue.phase, 'postPlay');
-  // 下一拍必须处理微调夹窗口（用夹或结束回合），不能凭空无动作
-  const next = aiNextAction(afterBlue, 'blue');
-  assert.ok(next);
-  assert.ok(next.type === 'clamp' || next.type === 'pass');
-  const afterNext = applyAIAction(afterBlue, next);
-  assert.notDeepEqual(afterNext, afterBlue);
+  // v1.1：蓝方前三次落子不再停 postPlay，夹还在也直接换手
+  assert.equal(afterBlue.phase, 'playing');
+  assert.equal(afterBlue.turn, 'red');
+  assert.equal(afterBlue.clamp.available, true);
+  assert.equal(afterBlue.turnNo, afterRed.turnNo + 1);
   assert.ok(Date.now() - t0 < 5000);
+});
+
+test('AI 不读对手真实手牌：同一公开局面、不同红方手牌，走出同一步', () => {
+  const s = createGame(RECOMMENDED_DECK, AI_RECOMMENDED_DECK, { rng: makeRng(11) });
+  const afterRed = playCard(s, legalPlayActions(s)[0]).state;
+  const a = structuredClone(afterRed);
+  const b = structuredClone(afterRed);
+  a.hands.red = ['01', '04', '10', '14'];
+  b.hands.red = ['02', '05', '08', '15'];
+  // 手牌张数相同、公开盘面相同，只有真实手牌内容不同
+  assert.deepEqual(aiNextAction(a, 'blue'), aiNextAction(b, 'blue'));
 });
 
 test('AI 会使用 +2 微调夹当场裁掉 7 点敌牌', () => {

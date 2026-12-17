@@ -2,7 +2,13 @@
  * 《司辰方寸》· 4:44
  * 入口：牌组构筑 → 开局 → 3D 牌桌 → 落子/异能/爆表/终局 → 六线裁定。
  */
-import { CARDS, CARD_BY_ID, RECOMMENDED_DECK, AI_RECOMMENDED_DECK, getCard, validateDeck } from './game/cards.js';
+import { CARDS, CARD_BY_ID, RECOMMENDED_DECK, getCard, validateDeck } from './game/cards.js';
+import {
+  PERSONAS,
+  DEFAULT_PERSONA_ID,
+  getPersona,
+  isPersonaId,
+} from './game/personas.js';
 import {
   LINE_IDS,
   LINE_META,
@@ -63,6 +69,10 @@ const dom = {
   tallyBlue: $('#tally-blue'),
   foeBacks: $('#foe-backs'),
   foeHandLabel: $('#foe-hand-label'),
+  personaBubble: $('#persona-bubble'),
+  personaBubbleSeal: $('#persona-bubble-seal'),
+  personaBubbleName: $('#persona-bubble-name'),
+  personaBubbleText: $('#persona-bubble-text'),
   clampWidget: $('#clamp-widget'),
   clampIndicator: $('#clamp-indicator'),
   clampOwnerLine: $('#clamp-owner-line'),
@@ -110,6 +120,8 @@ const dom = {
   btnClearDeck: $('#btn-clear-deck'),
   btnBeginMatch: $('#btn-begin-match'),
   sideRadios: $$('input[name="player-side"]'),
+  opponentList: $('#opponent-list'),
+  opponentBlurb: $('#opponent-blurb'),
   btnRulesClose: $('#btn-rules-close'),
   ruleTabs: $$('.rule-tab'),
   rulesScroll: $('#rules-scroll'),
@@ -152,6 +164,8 @@ let hoverCell = null;
 
 let deck = [...RECOMMENDED_DECK];
 let chosenSide = 'red';
+let chosenOpponent = DEFAULT_PERSONA_ID;
+let activePersona = getPersona(DEFAULT_PERSONA_ID);
 let setupOrigin = null; // 'title' | 'result'
 let soundOn = true;
 
@@ -164,8 +178,8 @@ let lastFocusedBeforeOverlay = null;
 let hoveredHandId = null;
 let lastPointer = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
 let gaugePrevTotals = {};
+let personaLineTimer = null;
 
-const AI_NAME = '雾港守夜人';
 const MAX_HAND = 5;
 
 const overlay = {
@@ -173,8 +187,6 @@ const overlay = {
   weights: [],
   gauges: {},
 };
-
-const AI_DECK = [...AI_RECOMMENDED_DECK];
 
 /* ------------------------------------------------------------------ */
 /* 初始化：浮层 DOM、牌组网格、规则、图鉴                               */
@@ -230,6 +242,19 @@ function buildDeckGrid() {
   ).join('');
 }
 
+function buildOpponentOptions() {
+  if (!dom.opponentList) return;
+  dom.opponentList.innerHTML = PERSONAS.map(
+    (p) =>
+      `<label class="opponent-option" data-persona="${p.id}" style="--opp-accent:${p.accent}" title="${esc(p.blurb)}">` +
+      `<input type="radio" name="opponent" value="${p.id}" />` +
+      `<span class="opp-seal" aria-hidden="true">${esc(p.seal)}</span>` +
+      `<span class="opp-copy"><strong>${esc(p.name)}</strong><small>${esc(p.title)}</small></span>` +
+      `<em class="opp-level">${esc(p.level)}</em>` +
+      `</label>`,
+  ).join('');
+}
+
 function rulesMarkup() {
   const facts = [
     ['3 × 3', '九宫空槽'],
@@ -244,7 +269,7 @@ function rulesMarkup() {
   return `
     <div class="rules-hero">
       <div class="rules-quote">
-        <span class="rq-small">《四四戏》官方雅称 · 核心规则书 v1.0</span>
+        <span class="rq-small">《四四戏》官方雅称 · 核心规则书 v1.1</span>
         <h3>九格方寸，六线锅炉。</h3>
         <p>红蓝双方轮流把风物牌拍进 3×3 黄铜九宫。每一子落下，先执行卡面的【落子】异能，再重算横三行、竖三列共六条战线的蒸汽压力；任何一条线的总压力越过红线，立刻当场执行【4:44 过载裁剪】。九格落满，六线定局者胜。</p>
       </div>
@@ -273,7 +298,7 @@ function rulesMarkup() {
           <li>每条线默认红线 <b>14</b>；<b>&gt;</b> 红线才爆，<b>=</b> 红线安全。</li>
           <li>压力 = 红蓝双方该线存活点数之和 + 【火星压力】 + 【铜夹修正】。箭头牌只有指向当前战线时才计入箭头加成。</li>
           <li>被裁的牌变成<b>空白废纸（0 点）</b>，失去一切异能，但<strong>仍占据该格</strong>，不能在此格再落新牌。</li>
-          <li>若最高牌带【露水护盾】，则先破碎护盾、保留原点数；若该线仍超压，会立刻继续裁剪。</li>
+          <li>若最高牌带【露水护盾】，则先破碎护盾、保留原点数；若本次爆表没有裁掉任何牌，该线本轮挂起，同一股超压不会二次追斩。要等下一次落子或用夹后，才重新检定。</li>
           <li>一次裁剪让红线扩容失效、连携消失或【留白】成长后，会重新检定所有战线，直到没有可执行的过载。</li>
         </ul>
       </div>
@@ -288,7 +313,7 @@ function rulesMarkup() {
     <div class="rule-split">
       <div class="rule-card">
         <h4>铜齿箭头 · 拧转与锁线</h4>
-        <p><b>07 老调律匠</b>落子时，把上下左右相邻的一张牌顺时针旋转 90°；若该牌带铜齿箭头，其箭头加成再永久 <b>+1</b>。没有箭头也能转，但只有牌面朝向会变。</p>
+        <p><b>07 老调律匠</b>落子时，把上下左右相邻的一张牌顺时针旋转 90°；若该牌带铜齿箭头，其箭头加成再永久 <b>+1</b>。没有箭头也能转，但只有牌面朝向会变。若有多个相邻目标，可在选目标时点【跳过拨齿】纯落子，不旋转任何牌。</p>
         <p><b>14 零号肥鸟</b>落子时，把所有相邻（上下左右）的带箭头卡牌同时顺时针旋转 90°。一次合页转动，可能让一条原本安全的竖列当场越过红线。</p>
         <p><b>10 四四街钟</b>落子后、爆表检定前，若它所在的横行或竖列<strong>恰好只有两张当前点数为 4 的牌</strong>（含它自己），该线压力表永久【焊死】：本局不再触发过载爆表。三张 4 点牌不算“恰好两张”。</p>
       </div>
@@ -296,7 +321,7 @@ function rulesMarkup() {
         <h4>黄铜微调夹 · 后手的翻盘筹码</h4>
         <p>后手（蓝方）整局自带一次实体铜夹：可在自己的<b>任意一个回合</b>，把夹子夹在六块压力表中的任意一块，并拨向 <b>+2 增压</b> 或 <b>−2 泄压</b>。</p>
         <p>这个修正<strong>直接改变该线的总压力读数</strong>，不计入任何一方得分，并且永久留在表上。若拨动后当场越过红线，立即触发过载裁剪。</p>
-        <p>先手落子后若尚未用夹，仍有一个<b>落子后的用夹窗口</b>：先用夹，或选择结束回合，之后才轮到对手。整局仅一次。</p>
+        <p>整局仅一次。前三次落子后自动换手，不再停下来确认；只有在第 8 手（盘面只剩最后一格）且夹尚未使用时，才会出现<b>终局前最后一次拨夹机会</b>：<b>+2 / −2 / 直接结算</b>。</p>
       </div>
     </div>
 
@@ -315,7 +340,8 @@ function rulesMarkup() {
         <ul>
           <li><b>01 空白晒纸</b>免疫过载裁剪；每当它所在的行或列发生一次过载裁剪，它永久 +4 点（可能越炸越厚）。</li>
           <li><b>11 晒背小守宫</b>在最顶行 R1 时点数变为 7；在正中心格时点数变为 3，且永远不会被裁剪。</li>
-          <li><b>04 两叶嫩芽</b>落子时，为上下左右相邻的一张己方牌套上【露水护盾】：抵消一次裁剪、保留原点数；护盾只挡一次。</li>
+          <li><b>04 两叶嫩芽</b>落子时，为上下左右相邻的一张己方牌套上【露水护盾】：抵消一次裁剪、保留原点数；护盾只挡一次，挡下后该线本轮挂起，下一次动作才重新检定。</li>
+          <li><b>06 偷秒谷鸟</b>只吸正上/正下方的一张敌方牌；没有敌方邻牌就不发动，不会吸自己人。</li>
           <li><b>09 黄铜备忘匣</b>只数它<b>落子前</b>已经存在的空白废纸（不分敌我），每张 +3 点；当次爆表才产生的废纸不算。</li>
         </ul>
       </div>
@@ -402,6 +428,11 @@ function updateSetupUI() {
   }
   dom.btnBeginMatch.disabled = !validateDeck(deck).ok;
   for (const radio of dom.sideRadios) radio.checked = radio.value === chosenSide;
+  for (const radio of $$('input[name="opponent"]', dom.opponentList)) {
+    radio.checked = radio.value === chosenOpponent;
+  }
+  const opp = getPersona(chosenOpponent);
+  dom.opponentBlurb.textContent = `${opp.level} · ${opp.title} — ${opp.blurb}`;
   dom.btnRandomDeck.disabled = deck.length >= 8;
   dom.btnRecommendedDeck.disabled = false;
   dom.btnClearDeck.disabled = deck.length === 0;
@@ -497,16 +528,21 @@ function loadPreferences() {
     const p = JSON.parse(raw);
     if (p && validateDeck(p.deck).ok) deck = [...p.deck];
     if (p && (p.side === 'red' || p.side === 'blue')) chosenSide = p.side;
+    if (p && isPersonaId(p.opponent)) chosenOpponent = p.opponent;
     if (p && typeof p.sound === 'boolean') soundOn = p.sound;
   } catch {
     /* 忽略损坏的本地偏好 */
   }
+  activePersona = getPersona(chosenOpponent);
   sfx.setEnabled(soundOn);
 }
 
 function savePreferences() {
   try {
-    localStorage.setItem('sichen-fangcun-prefs-v1', JSON.stringify({ deck, side: chosenSide, sound: soundOn }));
+    localStorage.setItem(
+      'sichen-fangcun-prefs-v1',
+      JSON.stringify({ deck, side: chosenSide, opponent: chosenOpponent, sound: soundOn }),
+    );
   } catch {
     /* 隐私模式下不可用也无妨 */
   }
@@ -529,6 +565,29 @@ function showBanner(kicker, title, tone = '') {
   dom.eventBanner.className = `event-banner show ${tone}`;
   clearTimeout(bannerTimer);
   bannerTimer = setTimeout(() => dom.eventBanner.classList.remove('show'), 1280);
+}
+
+function hidePersonaLine() {
+  clearTimeout(personaLineTimer);
+  dom.personaBubble.classList.remove('is-visible');
+  dom.personaBubble.hidden = true;
+}
+
+function showPersonaLine(text, duration = 3000) {
+  if (!text) return;
+  dom.personaBubble.style.setProperty('--persona-accent', activePersona.accent);
+  dom.personaBubbleSeal.textContent = activePersona.seal;
+  dom.personaBubbleName.textContent = `${activePersona.name} · ${activePersona.level}`;
+  dom.personaBubbleText.textContent = `「${text}」`;
+  dom.personaBubble.hidden = false;
+  dom.personaBubble.classList.remove('is-visible');
+  void dom.personaBubble.offsetWidth;
+  dom.personaBubble.classList.add('is-visible');
+  clearTimeout(personaLineTimer);
+  personaLineTimer = setTimeout(() => {
+    dom.personaBubble.classList.remove('is-visible');
+    dom.personaBubble.hidden = true;
+  }, duration);
 }
 
 function triggerFlash(tone = 'warm') {
@@ -618,21 +677,21 @@ function refreshTopPlaque() {
   } else if (busy) {
     if (aiTurn) {
       small = `第 ${total} 手`;
-      big = `${AI_NAME}推演中…`;
+      big = `${activePersona.name}推演中…`;
       thinking = true;
     } else {
       small = `第 ${total} 手`;
-      big = state.phase === 'postPlay' ? '落子已定' : '结算中…';
+      big = state.phase === 'postPlay' ? '最后拨夹机会' : '结算中…';
     }
   } else if (state.phase === 'postPlay' && humanTurn) {
-    small = `第 ${total} 手`;
-    big = '落子已定';
+    small = `第 ${total} 手 · 终局前`;
+    big = '最后拨夹机会';
   } else if (humanTurn) {
     small = `第 ${total} 手 · ${colorName(state.turn)}`;
     big = '你的回合';
   } else {
     small = `第 ${total} 手 · ${colorName(state.turn)}`;
-    big = `${AI_NAME}推演中…`;
+    big = `${activePersona.name}推演中…`;
     thinking = true;
   }
 
@@ -649,7 +708,7 @@ function refreshFoeHand() {
     html += i < n ? '<img src="cards/back.svg" alt="" draggable="false" />' : '<span class="foe-empty" aria-hidden="true"></span>';
   }
   dom.foeBacks.innerHTML = html;
-  dom.foeHandLabel.textContent = `${AI_NAME} · ${n} 张暗牌`;
+  dom.foeHandLabel.textContent = `${activePersona.name} · ${n} 张`;
 }
 
 function refreshHandState() {
@@ -684,7 +743,9 @@ function refreshClampWidget() {
     dom.clampIndicator.textContent = own && myTurn && !busy ? '可用' : own ? '你的' : '对手';
     dom.clampOwnerLine.textContent = own
       ? myTurn
-        ? '选一个方向拨动'
+        ? state.phase === 'postPlay'
+          ? '终局前最后拨夹机会'
+          : '选一个方向拨动'
         : '留着，等你的回合'
       : `${colorName(c.owner)} · 尚未使用`;
   } else {
@@ -757,7 +818,7 @@ function refreshGuidance() {
   if (!playing) {
     hint = '终局已定';
   } else if (!humanTurn) {
-    hint = '守夜人思考中…';
+    hint = `${activePersona.name}思考中…`;
   } else if (busy) {
     hint = state.phase === 'postPlay' ? '决定是否用夹' : '结算中…';
   } else if (clampMode) {
@@ -771,18 +832,22 @@ function refreshGuidance() {
     hint = '选择一个高亮目标';
     sig = `target:${targetMode.cardId}:${targetMode.cell}:${targetMode.options.join(',')}`;
     text = `【${esc(card.keyword)}】→ 选目标`;
-    actions = '<button type="button" class="prompt-btn" data-prompt-action="cancel-target">取消</button>';
+    actions =
+      (card.id === '07'
+        ? '<button type="button" class="prompt-btn" data-prompt-action="skip-target">跳过拨齿</button>'
+        : '') +
+      '<button type="button" class="prompt-btn" data-prompt-action="cancel-target">取消</button>';
   } else if (state.phase === 'postPlay') {
-    hint = '用夹，或结束回合';
+    hint = '终局前最后机会：用夹，或直接结算';
     sig = `post:${state.clamp.available}:${state.turnNo}`;
     text = state.clamp.available
-      ? '落子已定 · 用夹？'
-      : '落子已定 · 结束回合';
+      ? '终局前最后一次拨夹机会：+2 / −2 / 直接结算'
+      : '落子已定 · 直接结算';
     actions = state.clamp.available
-      ? '<button type="button" class="prompt-btn plus" data-prompt-action="clamp-select" data-sign="2">＋2</button>' +
+      ? '<button type="button" class="prompt-btn plus" data-prompt-action="clamp-select" data-sign="2">+2</button>' +
         '<button type="button" class="prompt-btn minus" data-prompt-action="clamp-select" data-sign="-2">−2</button>' +
-        '<button type="button" class="prompt-btn primary" data-prompt-action="end-turn">结束回合</button>'
-      : '<button type="button" class="prompt-btn primary" data-prompt-action="end-turn">结束回合</button>';
+        '<button type="button" class="prompt-btn primary" data-prompt-action="end-turn">直接结算</button>'
+      : '<button type="button" class="prompt-btn primary" data-prompt-action="end-turn">直接结算</button>';
   } else if (selectedCardId) {
     const card = getCard(selectedCardId);
     const needsTarget = ['04', '06', '07'].includes(card.id);
@@ -835,7 +900,7 @@ function refreshWeights(snapshot = viewState) {
     }
     if (inst.shield > 0) html += '<em class="chip-status shield" title="露水护盾">盾</em>';
     if (isProtected(snapshot, cell, inst)) html += '<em class="chip-status immune" title="免疫过载裁剪">免</em>';
-    chip.className = `weight-chip${inst.bonus || inst.drain ? ' is-buffed' : ''}`;
+    chip.className = `weight-chip is-${inst.owner}${inst.bonus || inst.drain ? ' is-buffed' : ''}`;
     chip.innerHTML = html;
   }
 }
@@ -850,12 +915,6 @@ function refreshGaugeTickets(stats, { preview = false } = {}) {
     const btn = overlay.gauges[lid];
     const d = stats[lid];
     const card = btn.firstElementChild;
-    const tags = [];
-    if (d.weld) tags.push('<span class="gtag weld">焊</span>');
-    if (d.clamp) tags.push(`<span class="gtag ${d.clamp > 0 ? 'clamp-plus' : 'clamp-minus'}">夹${signed(d.clamp)}</span>`);
-    if (d.beavers > 0) tags.push(`<span class="gtag beaver">狸+${d.beavers * 4}</span>`);
-    if (d.spark) tags.push(`<span class="gtag spark">火+${d.spark}</span>`);
-    if (d.overloaded) tags.push(`<span class="gtag danger">超${d.overage > 0 ? `+${d.overage}` : ''}</span>`);
     const prev = gaugePrevTotals[lid];
     const delta = typeof prev === 'number' ? d.total - prev : 0;
     const bump = delta > 0 ? ' is-up' : delta < 0 ? ' is-down' : '';
@@ -865,12 +924,13 @@ function refreshGaugeTickets(stats, { preview = false } = {}) {
       : '<i class="gz"></i>';
     card.innerHTML =
       `<span class="g-row"><b class="g-name">${d.short}</b><b class="g-total${bump}">${d.total}</b><small class="g-th${d.threshold > 14 ? ' is-high' : d.threshold < 14 ? ' is-low' : ''}">${d.weld ? '焊' : `/ ${d.threshold}`}</small></span>` +
-      `<span class="g-bar">${bar}</span>` +
-      `<span class="g-tags">${tags.join('')}</span>`;
+      `<span class="g-bar">${bar}</span>`;
     gaugePrevTotals[lid] = d.total;
     btn.classList.toggle('danger', Boolean(d.overloaded));
     btn.classList.toggle('is-weld', Boolean(d.weld));
     btn.classList.toggle('is-preview', Boolean(preview));
+    btn.classList.toggle('lead-red', d.red > d.blue);
+    btn.classList.toggle('lead-blue', d.blue > d.red);
   }
   refreshGaugeModes();
 }
@@ -1156,6 +1216,8 @@ function setClampPreview(lid) {
 function onCellEnter(cell) {
   hoverCell = cell;
   if (!state || busy) return;
+  // 终局前的最后拨夹窗口：别再让悬停特写盖住提示条。
+  if (state.phase === 'postPlay') return;
   const inst = viewState?.board[cell];
   if (targetMode) {
     if (targetMode.options.includes(cell)) {
@@ -1192,6 +1254,7 @@ function onCellLeave(cell) {
 
 function onCellFocus(cell) {
   if (!state) return;
+  if (state.phase === 'postPlay') return;
   const inst = viewState?.board[cell];
   if (inst) {
     showTooltip(cardZoomHtml(inst.cardId, { cell, inst, snapshot: viewState }), null, true);
@@ -1277,11 +1340,11 @@ function onCellClick(cell) {
     return;
   }
   if (state.turn !== humanColor) {
-    toast(`${AI_NAME}正在推演，请稍候。`);
+    toast(`${activePersona.name}正在推演，请稍候。`);
     return;
   }
   if (state.phase !== 'playing') {
-    toast('落子已定：现在是用夹或结束回合的窗口。');
+    toast('终局前最后拨夹机会：用夹，或点“直接结算”。');
     return;
   }
   if (!selectedCardId) {
@@ -1344,6 +1407,15 @@ function deselectCard() {
   renderHand(state);
   updateChrome();
   refreshCellClasses();
+}
+
+function skipTargetSelection() {
+  if (!targetMode || targetMode.cardId !== '07') return;
+  const { cardId, cell } = targetMode;
+  targetMode = null;
+  clearPreviews();
+  sfx.select();
+  humanPlay({ cardId, cell, skipTarget: true });
 }
 
 function bindHandEvents() {
@@ -1605,6 +1677,7 @@ async function commitState(newState, ep) {
   selectedCardId = null;
   targetMode = null;
   clampMode = null;
+  hideTooltip();
   previewPlay = null;
   previewClamp = null;
   previewCutSet = new Set();
@@ -1709,7 +1782,7 @@ async function runAITurnLoop(ep) {
 
     if (action.type === 'pass') {
       sfx.turn();
-      addLog('gold', `${AI_NAME}收好手牌，结束了回合。`, state.turnNo);
+      addLog('gold', `${activePersona.name}收好手牌，结束了回合。`, state.turnNo);
       const ns = passTurn(state);
       if (!(await commitState(ns, ep))) return;
       continue;
@@ -1721,16 +1794,19 @@ async function runAITurnLoop(ep) {
       if (action.type === 'play') {
         const c = getCard(action.cardId);
         res = playCard(state, action);
-        addLog(aiTone(), `${AI_NAME} 落子 ${cellLabel(action.cell)} ·【${c.name}】`, state.turnNo);
+        addLog(aiTone(), `${activePersona.name} 落子 ${cellLabel(action.cell)} ·【${c.name}】`, state.turnNo);
         sfx.place();
+        const lines = activePersona.playLines;
+        showPersonaLine(lines[(state.turnNo + action.cell) % lines.length], 2500);
       } else if (action.type === 'clamp') {
         res = applyClamp(state, action.line, action.sign);
+        showPersonaLine(activePersona.clampLine, 2600);
       } else {
         throw new Error(`未知 AI 动作：${action.type}`);
       }
     } catch (err) {
       console.error('AI 动作执行失败', err);
-      toast('守夜人这一手失算了，回合交还给你。');
+      toast(`${activePersona.name}这一手失算了，回合交还给你。`);
       let ns;
       try {
         ns = state.phase === 'postPlay' ? passTurn(state) : state;
@@ -1850,7 +1926,7 @@ async function humanUseClamp(lid, sign) {
 
   if (wasPostPlay && state.status === 'playing' && state.phase === 'postPlay') {
     sfx.turn();
-    addLog('gold', '铜夹拨定，你收好手牌，结束了回合。', state.turnNo);
+    addLog('gold', '铜夹拨定，终局前的最后一手交还对手。', state.turnNo);
     const ns = passTurn(state);
     if (!(await commitState(ns, ep))) return;
   }
@@ -1871,7 +1947,11 @@ async function humanEndTurn() {
   if (ep !== actionEpoch) return;
   const ns = passTurn(state);
   sfx.turn();
-  addLog('gold', state.clamp.available && state.clamp.owner === humanColor ? '你没有拨动铜夹，收手结束了回合。' : '你收手结束了回合。', state.turnNo);
+  addLog(
+    'gold',
+    state.clamp.available && state.clamp.owner === humanColor ? '你没有拨动铜夹，直接结算。' : '你直接结算。',
+    state.turnNo,
+  );
   if (!(await commitState(ns, ep))) return;
   await advanceAfterAction(ep);
 }
@@ -1891,7 +1971,7 @@ function renderResultPane() {
     sub = '战线数与盘面存活身价总和都完全相同，此局作和。';
   } else {
     const humanWon = r.winner === humanColor;
-    title = humanWon ? '这一桌，归你了。' : `${AI_NAME}收走了这一局。`;
+    title = humanWon ? '这一桌，归你了。' : `${activePersona.name}收走了这一局。`;
     titleCls = humanWon ? 'is-red' : 'is-blue';
     if (humanWon) titleCls = humanColor === 'red' ? 'is-red' : 'is-blue';
     else titleCls = aiColor === 'red' ? 'is-red' : 'is-blue';
@@ -1920,6 +2000,12 @@ function renderResultPane() {
         ? '六线打平 · 盘面身价总和定胜负'
         : '六线持平 · 身价亦持平，作和';
   const tbWinner = r.decidedBy === 'total' ? ` · ${colorName(r.winner)}胜` : '';
+  const personaQuote =
+    r.winner === 'draw'
+      ? activePersona.drawLine
+      : r.winner === aiColor
+        ? activePersona.winLine
+        : activePersona.loseLine;
 
   dom.resultPane.innerHTML =
     `<div class="result-hero">` +
@@ -1935,6 +2021,7 @@ function renderResultPane() {
     `</div>` +
     `<div class="result-lines">${linesHtml}</div>` +
     `<div class="result-tiebreak"><span>盘面存活卡牌身价总和（每张牌取横/竖较高身价计一次）</span><b>红方 ${r.redTotal} · 蓝方 ${r.blueTotal}${tbWinner}</b></div>` +
+    `<blockquote class="result-quote"><p>「${esc(personaQuote)}」</p><cite>— ${esc(activePersona.name)} · ${esc(activePersona.title)}</cite></blockquote>` +
     `<div class="result-actions">` +
     `<button type="button" class="btn btn-primary" data-result-action="again"><span class="btn-main">再来一局</span></button>` +
     `<button type="button" class="btn btn-ghost" data-result-action="adjust">调整牌组</button>` +
@@ -1959,6 +2046,7 @@ function showTitle() {
   dom.app.classList.add('mode-title');
   setupOrigin = null;
   hoveredHandId = null;
+  hidePersonaLine();
   if (table) table.clearGhost();
   // 中断可能在途的结算动画；界面的下一次开局会重新 reset。
   dom.sceneShell.classList.remove('is-thinking');
@@ -1968,7 +2056,7 @@ function showTitle() {
 /* 开始新局                                                              */
 /* ------------------------------------------------------------------ */
 
-async function startMatch({ side = chosenSide, cards = null, rng = null } = {}) {
+async function startMatch({ side = chosenSide, cards = null, rng = null, opponent = chosenOpponent } = {}) {
   const useDeck = [...(cards || deck)];
   if (!validateDeck(useDeck).ok) {
     toast('需要恰好八张不重复的风物，才能落座开牌。');
@@ -1976,9 +2064,12 @@ async function startMatch({ side = chosenSide, cards = null, rng = null } = {}) 
   }
   const ep = ++actionEpoch;
   sfx.ensure();
+  const persona = getPersona(opponent);
   humanColor = side === 'blue' ? 'blue' : 'red';
   aiColor = otherColor(humanColor);
   chosenSide = humanColor;
+  chosenOpponent = persona.id;
+  activePersona = persona;
   deck = [...useDeck];
   savePreferences();
 
@@ -1991,6 +2082,7 @@ async function startMatch({ side = chosenSide, cards = null, rng = null } = {}) 
   previewCutSet = new Set();
   hoveredHandId = null;
   hideTooltip();
+  hidePersonaLine();
   setPrompt(null);
   promptSignature = '__unset__';
   setLogOpen(false);
@@ -2008,7 +2100,7 @@ async function startMatch({ side = chosenSide, cards = null, rng = null } = {}) 
   const actualRng = rng || Math.random;
   let newState;
   try {
-    newState = createGame(useDeck, [...AI_DECK], { rng: actualRng });
+    newState = createGame(useDeck, [...persona.deck], { rng: actualRng });
   } catch (err) {
     console.error(err);
     busy = false;
@@ -2029,7 +2121,11 @@ async function startMatch({ side = chosenSide, cards = null, rng = null } = {}) 
   renderHand(state);
   updateChrome();
   refreshGuidance();
-  addLog('gold', `牌局开始 · ${state.clamp.available ? '红方先手；蓝方持有黄铜微调夹。' : '红方先手。'}`);
+  addLog(
+    'gold',
+    `牌局开始 · 对手【${persona.name} · ${persona.title}】${state.clamp.available ? '；蓝方持有黄铜微调夹。' : '。'}`,
+  );
+  showPersonaLine(persona.startLine, 3800);
   sfx.turn();
   await sleep(520);
   if (ep !== actionEpoch) return;
@@ -2118,6 +2214,7 @@ function bindGlobalEvents() {
     if (action === 'cancel-select') deselectCard();
     else if (action === 'cancel-clamp') cancelClampMode();
     else if (action === 'cancel-target') cancelTargetMode();
+    else if (action === 'skip-target') skipTargetSelection();
     else if (action === 'end-turn') humanEndTurn();
     else if (action === 'clamp-select') beginClampMode(Number(btn.dataset.sign), state?.phase === 'postPlay' ? 'postPlay' : 'playing');
   });
@@ -2179,6 +2276,16 @@ function bindGlobalEvents() {
       }
     });
   }
+  dom.opponentList.addEventListener('change', (e) => {
+    const radio = e.target.closest('input[name="opponent"]');
+    if (!radio || !radio.checked) return;
+    chosenOpponent = radio.value;
+    activePersona = getPersona(chosenOpponent);
+    sfx.ensure();
+    sfx.select();
+    updateSetupUI();
+    savePreferences();
+  });
   dom.btnBeginMatch.addEventListener('click', () => {
     if (dom.btnBeginMatch.disabled) {
       toast('还差几件风物，正好凑满八件再开牌。');
@@ -2189,7 +2296,7 @@ function bindGlobalEvents() {
     const cards = [...deck];
     dom.screenSetup.hidden = true;
     setupOrigin = null;
-    startMatch({ side, cards });
+    startMatch({ side, cards, opponent: chosenOpponent });
   });
   dom.btnSetupClose.addEventListener('click', () => closeSetup());
   dom.setupVeil.addEventListener('click', () => closeSetup());
@@ -2335,6 +2442,7 @@ async function boot() {
   loadPreferences();
   buildOverlays();
   buildDeckGrid();
+  buildOpponentOptions();
   buildRulesAndCodex();
   updateSetupUI();
   refreshSoundLabel();
@@ -2396,7 +2504,7 @@ function layoutOverlays() {
 /* 调试与自动化（仅用于本地 QA，不显示在界面里）                            */
 /* ------------------------------------------------------------------ */
 
-async function debugLoadState(newState, { human = 'red', logs = [] } = {}) {
+async function debugLoadState(newState, { human = 'red', logs = [], opponent = null } = {}) {
   const ep = ++actionEpoch;
   busy = false;
   selectedCardId = null;
@@ -2404,8 +2512,13 @@ async function debugLoadState(newState, { human = 'red', logs = [] } = {}) {
   clampMode = null;
   clearPreviews();
   hideTooltip();
+  hidePersonaLine();
   humanColor = human === 'blue' ? 'blue' : 'red';
   aiColor = otherColor(humanColor);
+  if (opponent && isPersonaId(opponent)) {
+    chosenOpponent = opponent;
+    activePersona = getPersona(opponent);
+  }
   state = structuredClone(newState);
   viewState = state;
   currentStats = computeAllLines(state);

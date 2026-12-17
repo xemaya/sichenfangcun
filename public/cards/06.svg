@@ -196,7 +196,7 @@
       <rect x="50" y="439" width="380" height="50" rx="7" fill="#35211b" stroke="rgba(233,131,99,.72)" stroke-width="1.4"/>
       <rect x="50" y="439" width="4" height="50" rx="2" fill="#e98c67" opacity=".75"/>
       <g transform="translate(64 448)"><g transform="scale(1.000)" fill="none" stroke="#e98c67" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5 V23 M5 19 L9 23 L13 19 M23 27 V9 M19 13 L23 9 L27 13"/><path d="M14 15 H18" opacity=".65"/></g></g>
-      <text x="106" y="471" font-family="Songti SC, STSong, Noto Serif CJK SC, serif" font-weight="600" font-size="17.5" fill="#ffc19d" letter-spacing=".5">正上 / 正下方 偷取</text>
+      <text x="106" y="471" font-family="Songti SC, STSong, Noto Serif CJK SC, serif" font-weight="600" font-size="17.5" fill="#ffc19d" letter-spacing=".5">正上 / 正下方 敌方</text>
       <text x="420" y="474" text-anchor="end" font-family="Baskerville, Cochin, Georgia, serif" font-weight="700" font-size="35" fill="#ffc19d" letter-spacing=".4">−2</text>
     </g><g>
       <rect x="50" y="495" width="380" height="50" rx="7" fill="#32291c" stroke="rgba(235,201,139,.72)" stroke-width="1.4"/>
@@ -205,7 +205,7 @@
       <text x="106" y="527" font-family="Songti SC, STSong, Noto Serif CJK SC, serif" font-weight="600" font-size="17.5" fill="#f4d89f" letter-spacing=".5">自身</text>
       <text x="420" y="530" text-anchor="end" font-family="Baskerville, Cochin, Georgia, serif" font-weight="700" font-size="35" fill="#f4d89f" letter-spacing=".4">+2</text>
     </g>
-      <text x="240" y="581" text-anchor="middle" font-family="Songti SC, STSong, serif" font-weight="600" font-size="15.5" fill="#d6c4a5" letter-spacing=".8">优先敌方 · 目标重量转移给谷鸟</text>
+      <text x="240" y="581" text-anchor="middle" font-family="Songti SC, STSong, serif" font-weight="600" font-size="15.5" fill="#d6c4a5" letter-spacing=".8">只偷敌方 · 无敌方则不发动</text>
     </g>
 
     <g transform="translate(240 608)">

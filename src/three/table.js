@@ -33,7 +33,8 @@ const CAMERA = {
   fov: 35,
   elevation: 62 * DEG,
   coverage: 9.2,
-  target: new THREE.Vector3(0, 0.16, 0.2),
+  // v1.1 把手牌坞加高后，把整张桌子往上抬一点，给压力表与表下标签留出呼吸位。
+  target: new THREE.Vector3(0, 0.16, 0.45),
   fitAspect: 1.5,
 };
 
@@ -842,9 +843,14 @@ export class TableScene {
       }),
       leather: new THREE.MeshStandardMaterial({ map: this.tex.slot[0], color: 0x45382a, roughness: 0.78, metalness: 0.25 }),
       paperBody: new THREE.MeshStandardMaterial({ color: 0xd2bd96, roughness: 0.8, metalness: 0 }),
-      rimRed: new THREE.MeshStandardMaterial({ color: 0xa4372a, metalness: 0.42, roughness: 0.36, emissive: 0x2d0805, emissiveIntensity: 0.45 }),
-      rimBlue: new THREE.MeshStandardMaterial({ color: 0x285f7e, metalness: 0.42, roughness: 0.36, emissive: 0x041723, emissiveIntensity: 0.5 }),
+      rimRed: new THREE.MeshStandardMaterial({ color: 0xb63c2b, metalness: 0.46, roughness: 0.32, emissive: 0x5e0d07, emissiveIntensity: 0.7 }),
+      rimBlue: new THREE.MeshStandardMaterial({ color: 0x26698f, metalness: 0.46, roughness: 0.32, emissive: 0x062b43, emissiveIntensity: 0.7 }),
       rimAsh: new THREE.MeshStandardMaterial({ color: 0x665b4e, metalness: 0.08, roughness: 0.92, emissive: 0x000000, emissiveIntensity: 0 }),
+      cornerRed: new THREE.MeshStandardMaterial({ color: 0xe6a277, metalness: 0.9, roughness: 0.3, emissive: 0x38170b, emissiveIntensity: 0.3 }),
+      cornerBlue: new THREE.MeshStandardMaterial({ color: 0x9ac8df, metalness: 0.9, roughness: 0.27, emissive: 0x071e2d, emissiveIntensity: 0.3 }),
+      ledRed: new THREE.MeshStandardMaterial({ color: 0x8f2418, metalness: 0.25, roughness: 0.22, emissive: 0xff4e2e, emissiveIntensity: 1.45 }),
+      ledBlue: new THREE.MeshStandardMaterial({ color: 0x164762, metalness: 0.25, roughness: 0.22, emissive: 0x51b5ff, emissiveIntensity: 1.45 }),
+      ledOff: new THREE.MeshStandardMaterial({ color: 0x4a3b2b, metalness: 0.45, roughness: 0.38, emissive: 0x000000, emissiveIntensity: 0 }),
       needle: new THREE.MeshStandardMaterial({ color: 0x2b1c13, metalness: 0.6, roughness: 0.36, envMapIntensity: 0.9 }),
       ceramic: new THREE.MeshStandardMaterial({ color: 0xdcd0b9, roughness: 0.32, metalness: 0.02, envMapIntensity: 0.75 }),
       tea: new THREE.MeshPhysicalMaterial({ color: 0x4d2214, roughness: 0.11, metalness: 0.05, clearcoat: 0.8, clearcoatRoughness: 0.08 }),
@@ -856,9 +862,10 @@ export class TableScene {
       rivet: new THREE.SphereGeometry(0.032, 12, 8),
       gearCorner: flatGearGeometry(0.255, 14, 0.22, 0.035, 0.26),
       hubSmall: new THREE.CylinderGeometry(0.072, 0.072, 0.06, 20),
-      cardRim: frameGeometry(TABLE_GEO.cardW + 0.05, TABLE_GEO.cardH + 0.05, 0.075, TABLE_GEO.cardW - 0.035, TABLE_GEO.cardH - 0.035, 0.05),
+      cardRim: frameGeometry(TABLE_GEO.cardW + 0.085, TABLE_GEO.cardH + 0.085, 0.085, TABLE_GEO.cardW - 0.025, TABLE_GEO.cardH - 0.025, 0.045),
       cardBody: new RoundedBoxGeometry(TABLE_GEO.cardW + 0.03, 0.048, TABLE_GEO.cardH + 0.03, 3, 0.04),
       cardTop: new THREE.PlaneGeometry(TABLE_GEO.cardW, TABLE_GEO.cardH),
+      cardCorner: new RoundedBoxGeometry(0.105, 0.018, 0.105, 2, 0.028),
       arrowGear: flatGearGeometry(0.115, 14, 0.24, 0.03, 0.3),
       arrowHead: (() => {
         const s = new THREE.Shape();
@@ -877,6 +884,8 @@ export class TableScene {
       gaugeBase: new THREE.CylinderGeometry(0.5, 0.53, 0.06, 48),
       dial: new THREE.CircleGeometry(0.392, 64),
       glowRing: new THREE.RingGeometry(0.33, 0.4, 48),
+      led: new THREE.SphereGeometry(0.058, 16, 10),
+      ledBezel: new THREE.TorusGeometry(0.072, 0.014, 8, 22),
     };
   }
 
@@ -1145,6 +1154,31 @@ export class TableScene {
       rim.castShadow = true;
       group.add(rim);
 
+      // 领地指示灯：当前这条线谁领先，表圈上的小灯就亮谁的阵营色。
+      const ledPos = new THREE.Vector3(0.286, 0.097, -0.258);
+      const ledBezel = new THREE.Mesh(this.geos.ledBezel, this.mat.brassDark);
+      ledBezel.rotation.x = Math.PI / 2;
+      ledBezel.position.copy(ledPos);
+      group.add(ledBezel);
+      const territoryLed = new THREE.Mesh(this.geos.led, this.mat.ledOff);
+      territoryLed.position.copy(ledPos);
+      territoryLed.position.y += 0.004;
+      territoryLed.scale.y = 0.62;
+      group.add(territoryLed);
+      const territoryGlow = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: this.tex.glowWarm,
+          color: 0xff6a45,
+          transparent: true,
+          opacity: 0,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        }),
+      );
+      territoryGlow.position.set(ledPos.x, 0.17, ledPos.z);
+      territoryGlow.scale.set(0.4, 0.4, 1);
+      group.add(territoryGlow);
+
       // glass cover
       const glass = new THREE.Mesh(this.geos.dial, this.mat.glass);
       glass.rotation.x = -Math.PI / 2;
@@ -1193,6 +1227,9 @@ export class TableScene {
         needle,
         glow,
         glowMat: glow.material,
+        territoryLed,
+        territoryGlow,
+        leader: undefined,
         currentAngle: 135 * DEG,
         targetAngle: 135 * DEG,
         danger: false,
@@ -1526,8 +1563,9 @@ export class TableScene {
     if (!g) return { x: 0, y: 0 };
     const p = this.gaugeScreenPoint(lid);
     const u = this._unit;
-    if (meta.type === 'row') return { x: p.x + 18, y: p.y + 0.56 * u };
-    return { x: p.x, y: p.y - 0.56 * u };
+    // 标签让开表盘：横排放表盘右侧，纵列放表盘正下方，露出指针、玻璃与蒸汽。
+    if (meta.type === 'row') return { x: p.x + 0.44 * u + 62, y: p.y - 0.04 * u };
+    return { x: p.x, y: p.y + 0.43 * u + 16 };
   }
 
   cardChipPoint(cell, rotation) {
@@ -1548,7 +1586,9 @@ export class TableScene {
     const card = CARD_BY_ID[inst.cardId];
     const root = new THREE.Group();
     root.name = `card-${inst.uid}`;
-    const body = new THREE.Mesh(this.geos.cardBody, this.mat.paperBody);
+    const ownerRimMat = inst.owner === 'red' ? this.mat.rimRed : this.mat.rimBlue;
+    const ownerCornerMat = inst.owner === 'red' ? this.mat.cornerRed : this.mat.cornerBlue;
+    const body = new THREE.Mesh(this.geos.cardBody, inst.blank ? this.mat.rimAsh : ownerRimMat);
     body.castShadow = true;
     body.receiveShadow = true;
     root.add(body);
@@ -1569,6 +1609,21 @@ export class TableScene {
     rim.position.y = 0.030;
     rim.castShadow = true;
     root.add(rim);
+
+    // 红方：绯红漆边 + 红铜角标；蓝方：青金石蓝边 + 蓝钢角标。
+    // 角标是四块压在纸边的金属包角，空白废纸会收起它们、褪成灰白。
+    const corners = new THREE.Group();
+    corners.name = 'owner-corners';
+    for (const sx of [-1, 1]) {
+      for (const sz of [-1, 1]) {
+        const cap = new THREE.Mesh(this.geos.cardCorner, ownerCornerMat);
+        cap.position.set(sx * (G.cardW / 2 - 0.072), 0.039, sz * (G.cardH / 2 - 0.072));
+        cap.castShadow = true;
+        corners.add(cap);
+      }
+    }
+    corners.visible = !inst.blank;
+    root.add(corners);
 
     let arrow = null;
     if (card.arrow) {
@@ -1596,6 +1651,7 @@ export class TableScene {
       rim,
       arrow,
       body,
+      corners,
       cell: null,
       trembleUntil: 0,
       baseX: 0,
@@ -1651,6 +1707,8 @@ export class TableScene {
           ud.topMat.map = this.textures.blank;
           ud.topMat.needsUpdate = true;
           ud.rim.material = this.mat.rimAsh;
+          ud.body.material = this.mat.rimAsh;
+          ud.corners.visible = false;
           if (ud.arrow) ud.arrow.visible = false;
           ud.rotation = 0;
           group.rotation.y = 0;
@@ -1659,6 +1717,8 @@ export class TableScene {
           ud.topMat.map = this.textures[inst.cardId];
           ud.topMat.needsUpdate = true;
           ud.rim.material = inst.owner === 'red' ? this.mat.rimRed : this.mat.rimBlue;
+          ud.body.material = inst.owner === 'red' ? this.mat.rimRed : this.mat.rimBlue;
+          ud.corners.visible = true;
           if (ud.arrow) ud.arrow.visible = true;
         }
         const targetRotation = inst.blank ? 0 : inst.rotation;
@@ -1774,6 +1834,12 @@ export class TableScene {
       g.pressure = d.total;
       g.danger = Boolean(d.overloaded);
       g.targetAngle = this._angleForValue(d.total);
+      const leader = d.red > d.blue ? 'red' : d.blue > d.red ? 'blue' : null;
+      if (g.leader !== leader) {
+        g.leader = leader;
+        g.territoryLed.material = leader === 'red' ? this.mat.ledRed : leader === 'blue' ? this.mat.ledBlue : this.mat.ledOff;
+        g.territoryGlow.material.color.setHex(leader === 'red' ? 0xff6242 : 0x56b4ff);
+      }
     }
   }
 
@@ -2213,6 +2279,12 @@ export class TableScene {
       g.needle.rotation.y = -g.currentAngle;
       const targetGlow = g.danger ? (0.62 + Math.sin(this.time * 8.5 + g.phase) * 0.2) : 0;
       g.glowMat.opacity = lerp(g.glowMat.opacity, targetGlow, 1 - Math.exp(-dt * 7));
+      const territoryTarget = g.leader ? 0.55 + Math.sin(this.time * 3.8 + g.phase) * 0.16 : 0;
+      g.territoryGlow.material.opacity = lerp(
+        g.territoryGlow.material.opacity,
+        territoryTarget,
+        1 - Math.exp(-dt * 5),
+      );
       const e = g.danger ? 0.26 + Math.sin(this.time * 9 + g.phase) * 0.08 : 0;
       g.dialMat.emissive.setRGB(e * 0.6, e * 0.11, e * 0.05);
       g.dialMat.emissiveIntensity = g.danger ? 1 : 0;

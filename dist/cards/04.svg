@@ -191,7 +191,7 @@
       <text x="106" y="499" font-family="Songti SC, STSong, Noto Serif CJK SC, serif" font-weight="600" font-size="17.5" fill="#c9f0e6" letter-spacing=".5">相邻己方牌</text>
       <text x="420" y="502" text-anchor="end" font-family="Songti SC, STSong, serif" font-weight="700" font-size="28" fill="#c9f0e6" letter-spacing=".4">护盾</text>
     </g>
-      <text x="240" y="581" text-anchor="middle" font-family="Songti SC, STSong, serif" font-weight="600" font-size="15.5" fill="#d6c4a5" letter-spacing=".8">抵消一次裁剪 · 保留原点数</text>
+      <text x="240" y="581" text-anchor="middle" font-family="Songti SC, STSong, serif" font-weight="600" font-size="15.5" fill="#d6c4a5" letter-spacing=".8">抵消一次裁剪 · 本轮不再追斩</text>
     </g>
 
     <g transform="translate(240 608)">

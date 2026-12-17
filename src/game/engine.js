@@ -208,9 +208,8 @@ export function targetOptions(state, cardId, cell, actor = state.turn) {
     case '04':
       return orthCells(cell).filter((c) => isActive(state.board[c]) && state.board[c].owner === actor);
     case '06': {
-      const vertical = verticalCells(cell).filter((c) => isActive(state.board[c]));
-      const enemies = vertical.filter((c) => state.board[c].owner !== actor);
-      return enemies.length > 0 ? enemies : vertical;
+      // 只偷敌方；没有敌方邻牌时宁可不发动，也不吸自己人。
+      return verticalCells(cell).filter((c) => isActive(state.board[c]) && state.board[c].owner !== actor);
     }
     case '07':
       return orthCells(cell).filter((c) => isActive(state.board[c]));
@@ -419,6 +418,10 @@ function settleBursts(state, focus, steps, trace) {
       }
     }
 
+    // 露水护盾挡下裁剪后，同一股超压不能在本轮结算中立刻再斩它一次。
+    // 该线本轮挂起；下一次落子 / 用夹会开启新的结算轮，再重新检定。
+    if (shieldCells.length > 0 && cutCells.length === 0) stalled.add(lid);
+
     // 01 留白：所在行或列每一次实际发生的过载裁剪，各自永久 +4。
     const buffed = [];
     for (const cell of lineCells(lid)) {
@@ -450,7 +453,7 @@ function settleBursts(state, focus, steps, trace) {
 /* On-Play 异能                                                          */
 /* ------------------------------------------------------------------ */
 
-function resolveOnPlay(state, cell, actor, requestedTarget, events) {
+function resolveOnPlay(state, cell, actor, requestedTarget, events, skipTarget = false) {
   const inst = state.board[cell];
   const cardId = inst.cardId;
   const row = cellRow(cell);
@@ -479,6 +482,7 @@ function resolveOnPlay(state, cell, actor, requestedTarget, events) {
       break;
     }
     case '07': {
+      if (skipTarget) break;
       const options = targetOptions(state, '07', cell, actor);
       if (options.length > 0) {
         const target = options.includes(requestedTarget) ? requestedTarget : options[0];
@@ -648,7 +652,7 @@ export function playCard(state, action, options = {}) {
   if (trace) steps.push({ kind: 'place', cell, uid: inst.uid, cardId, state: clone(s), events: [] });
 
   const onPlayEvents = [];
-  resolveOnPlay(s, cell, actor, target, onPlayEvents);
+  resolveOnPlay(s, cell, actor, target, onPlayEvents, Boolean(action.skipTarget));
   if (trace) steps.push({ kind: 'onPlay', cell, uid: inst.uid, state: clone(s), events: onPlayEvents });
 
   const weldEvents = [];
@@ -659,8 +663,13 @@ export function playCard(state, action, options = {}) {
 
   if (shouldFinish(s)) {
     finishInPlace(s);
-  } else if (s.clamp.available && s.clamp.owner === actor) {
-    // 后手补偿：可以在落子后使用微调夹，再结束回合。
+  } else if (
+    s.clamp.available &&
+    s.clamp.owner === actor &&
+    s.board.filter(Boolean).length === 8
+  ) {
+    // 只保留第 8 手（盘面剩最后一格）的终局前追夹窗口。
+    // 其余回合直接用夹或落子前用夹，落子后立即换手，不再停下来点“结束回合”。
     s.phase = 'postPlay';
   } else {
     switchTurnInPlace(s);
@@ -722,7 +731,11 @@ export function legalPlayActions(state) {
     for (const cell of empties) {
       const targets = targetOptions(state, cardId, cell, actor);
       if (targets.length === 0) actions.push({ type: 'play', cardId, cell });
-      else for (const target of targets) actions.push({ type: 'play', cardId, cell, target });
+      else {
+        for (const target of targets) actions.push({ type: 'play', cardId, cell, target });
+        // 07 拨齿可选：不拧任何邻牌，纯落子。
+        if (cardId === '07') actions.push({ type: 'play', cardId, cell, skipTarget: true });
+      }
     }
   }
   return actions;

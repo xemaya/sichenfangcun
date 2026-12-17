@@ -4680,7 +4680,7 @@ kbd {
 }
 
 #hand-area {
-  padding-bottom: 4px;
+  padding-bottom: 12px;
 }
 
 .hand-card {
@@ -5167,4 +5167,541 @@ kbd {
 
 .g-th.is-low {
   color: #ff9d76;
+}
+
+/* ==========================================================================
+   v1.1 · 阵营领地感 / 放大手牌 / 压力表去遮挡 / 街坊牌手
+   ========================================================================== */
+
+:root {
+  --dock-h: clamp(210px, 26.7vh, 275px);
+}
+
+/* 手牌整体放大到约 1.35×：眼下的卡面大数字与图标不用悬停也能读 */
+#hand-area {
+  padding-bottom: 12px;
+}
+
+.hand-card {
+  height: calc(var(--dock-h) - 20px);
+  max-height: none;
+  margin: 0 -7px;
+}
+
+.hand-card .hand-key {
+  width: 21px;
+  height: 21px;
+  font-size: 11px;
+}
+
+/* 阵营领地角标：实时身价数字也换上所属阵营的漆色 */
+.weight-chip.is-red {
+  border-color: rgba(244, 126, 100, 0.88);
+  background: linear-gradient(180deg, rgba(79, 27, 21, 0.94), rgba(26, 10, 8, 0.95));
+  color: #ffe3cc;
+  box-shadow: 0 2px 9px rgba(0, 0, 0, 0.5), 0 0 13px rgba(255, 88, 55, 0.2), inset 0 0 0 1px rgba(255, 178, 143, 0.14);
+}
+
+.weight-chip.is-blue {
+  border-color: rgba(112, 190, 228, 0.9);
+  background: linear-gradient(180deg, rgba(17, 55, 79, 0.94), rgba(8, 20, 30, 0.95));
+  color: #d7effa;
+  box-shadow: 0 2px 9px rgba(0, 0, 0, 0.5), 0 0 13px rgba(65, 167, 225, 0.22), inset 0 0 0 1px rgba(161, 221, 244, 0.14);
+}
+
+.weight-chip.is-red::before,
+.weight-chip.is-blue::before {
+  content: "";
+  flex: none;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+}
+
+.weight-chip.is-red::before {
+  background: #ff785a;
+  box-shadow: 0 0 6px rgba(255, 104, 71, 0.95);
+}
+
+.weight-chip.is-blue::before {
+  background: #7fc9ea;
+  box-shadow: 0 0 6px rgba(108, 198, 242, 0.95);
+}
+
+/* 压力表标签：更小、半透明，移出表盘，指针与蒸汽留给 3D 自己说话 */
+.gauge-ticket {
+  width: 104px;
+}
+
+.gauge-ticket.row {
+  width: 112px;
+}
+
+.gauge-card {
+  padding: 3px 7px 4px;
+  gap: 2px;
+  border-color: rgba(221, 183, 117, 0.26);
+  background: linear-gradient(180deg, rgba(20, 16, 11, 0.73), rgba(9, 7, 5, 0.8));
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.34);
+  backdrop-filter: blur(3px);
+}
+
+.gauge-ticket:hover .gauge-card {
+  background: linear-gradient(180deg, rgba(29, 23, 16, 0.9), rgba(10, 8, 6, 0.92));
+}
+
+.gauge-ticket.lead-red .gauge-card {
+  box-shadow: inset 3px 0 0 rgba(219, 84, 60, 0.86), 0 3px 10px rgba(0, 0, 0, 0.34);
+}
+
+.gauge-ticket.lead-blue .gauge-card {
+  box-shadow: inset 3px 0 0 rgba(78, 160, 199, 0.9), 0 3px 10px rgba(0, 0, 0, 0.34);
+}
+
+.gauge-ticket.danger .gauge-card {
+  border-color: rgba(255, 116, 82, 0.8);
+  background: linear-gradient(180deg, rgba(53, 20, 14, 0.86), rgba(17, 9, 7, 0.86));
+  box-shadow: 0 5px 15px rgba(0, 0, 0, 0.4), 0 0 16px rgba(255, 86, 52, 0.24), inset 0 0 16px rgba(255, 83, 48, 0.08);
+}
+
+.gauge-ticket.is-weld .gauge-card {
+  border-color: rgba(142, 206, 203, 0.48);
+  background: linear-gradient(180deg, rgba(17, 39, 40, 0.86), rgba(8, 16, 16, 0.86));
+}
+
+.g-total {
+  font-size: 18px;
+}
+
+.g-name {
+  font-size: 11.5px;
+}
+
+.g-th {
+  font-size: 9.5px;
+}
+
+.g-bar {
+  height: 2px;
+}
+
+.g-tags {
+  display: none;
+}
+
+/* 顶栏里让对手的名字重新可见：三位街坊，得知道这一桌坐的是谁 */
+.foe-hand {
+  gap: 5px;
+  min-height: 23px;
+}
+
+#foe-hand-label {
+  display: block;
+  max-width: 126px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--serif);
+  font-size: 9.5px;
+  line-height: 1.3;
+  letter-spacing: 0.03em;
+  color: #bca686;
+}
+
+/* 牌手台词气泡：只在对局里偶尔冒一句，不占常驻面板 */
+.persona-bubble {
+  position: absolute;
+  top: 78px;
+  right: 24px;
+  z-index: 28;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: max-content;
+  max-width: min(310px, calc(100vw - 32px));
+  padding: 8px 11px 8px 8px;
+  border: 1px solid rgba(217, 177, 106, 0.36);
+  border-left: 2px solid var(--persona-accent, #d6ab68);
+  border-radius: 3px;
+  background: linear-gradient(145deg, rgba(22, 18, 13, 0.96), rgba(8, 7, 5, 0.95));
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.46);
+  opacity: 0;
+  transform: translateY(-5px);
+  pointer-events: none;
+  transition: opacity 0.22s ease, transform 0.22s ease;
+}
+
+.persona-bubble[hidden] {
+  display: none;
+}
+
+.persona-bubble.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.persona-bubble-seal {
+  width: 27px;
+  height: 27px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--persona-accent, #d6ab68);
+  border-radius: 50%;
+  color: var(--persona-accent, #d6ab68);
+  font-family: var(--serif);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.persona-bubble-copy strong {
+  display: block;
+  font-family: var(--serif);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  color: #c6aa7d;
+}
+
+.persona-bubble-copy p {
+  margin: 2px 0 0;
+  font-family: var(--serif);
+  font-size: 13px;
+  line-height: 1.6;
+  color: #f0e0c0;
+  letter-spacing: 0.02em;
+}
+
+/* 三位街坊对手：三枚小流派印章并排，说明只留当前一位的一行 */
+.opponent-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.opponent-option {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  min-width: 0;
+  padding: 7px 6px 6px;
+  border: 1px solid rgba(206, 171, 106, 0.22);
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.022);
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
+}
+
+.opponent-option input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.opp-seal {
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--opp-accent, #c9a069);
+  border-radius: 50%;
+  color: var(--opp-accent, #c9a069);
+  font-family: var(--serif);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  transition: background 0.2s, color 0.2s;
+}
+
+.opp-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.opp-copy strong {
+  display: block;
+  font-size: 11.5px;
+  line-height: 1.3;
+  color: #ebd2a4;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.opp-copy small {
+  display: block;
+  font-size: 8.5px;
+  line-height: 1.35;
+  color: #9b876b;
+  letter-spacing: 0.01em;
+}
+
+.opp-level {
+  position: absolute;
+  top: 6px;
+  right: 5px;
+  padding: 0 3px;
+  border: 1px solid rgba(203, 166, 99, 0.26);
+  border-radius: 2px;
+  font-family: var(--serif);
+  font-size: 8px;
+  font-style: normal;
+  font-weight: 500;
+  line-height: 1.45;
+  color: #a88d64;
+}
+
+.opponent-option:hover {
+  border-color: rgba(226, 188, 119, 0.5);
+  background: rgba(217, 168, 93, 0.05);
+}
+
+.opponent-option:has(input:checked) {
+  border-color: var(--opp-accent, #e4b973);
+  background: linear-gradient(180deg, rgba(217, 168, 93, 0.1), rgba(20, 16, 11, 0.2));
+  box-shadow: inset 0 -2px 0 var(--opp-accent, #d4a359), 0 0 14px rgba(0, 0, 0, 0.2);
+}
+
+.opponent-option:has(input:checked) .opp-seal {
+  background: var(--opp-accent, #c9a069);
+  color: #1b140e;
+}
+
+.opponent-option:has(input:focus-visible) {
+  outline: 2px solid var(--gold-bright);
+  outline-offset: 2px;
+}
+
+.opponent-blurb {
+  margin: 7px 0 0;
+  min-height: 2.9em;
+  font-family: var(--serif);
+  font-size: 10px;
+  line-height: 1.45;
+  color: #a38f74;
+  letter-spacing: 0.01em;
+}
+
+/* 终局夜话：牌手输赢各留一句台词 */
+.result-quote {
+  margin: 15px auto 0;
+  padding: 0 16px;
+  max-width: 720px;
+  text-align: center;
+}
+
+.result-quote p {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 14px;
+  line-height: 1.6;
+  color: #e1cba4;
+  letter-spacing: 0.02em;
+}
+
+.result-quote cite {
+  display: block;
+  margin-top: 4px;
+  font-family: var(--serif);
+  font-size: 9.5px;
+  font-style: normal;
+  letter-spacing: 0.1em;
+  color: #9d8768;
+}
+
+/* 响应式：宽屏三列让位给放大的手牌；窄屏先藏副文案 */
+@media (max-width: 1180px) {
+  #hand-dock {
+    gap: 10px;
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  .dock-left {
+    flex-basis: 128px;
+  }
+
+  .dock-right {
+    flex-basis: 136px;
+  }
+
+  .hand-card {
+    margin: 0 -10px;
+  }
+
+  #foe-hand-label {
+    max-width: 104px;
+  }
+}
+
+@media (max-width: 940px) {
+  #hand-dock {
+    gap: 8px;
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+
+  .dock-left {
+    flex-basis: 116px;
+  }
+
+  .hand-card {
+    margin: 0 -12px;
+  }
+
+  .persona-bubble {
+    top: 70px;
+    right: 12px;
+    max-width: 270px;
+  }
+}
+
+@media (max-width: 700px) {
+  .persona-bubble {
+    top: 62px;
+    right: 8px;
+    max-width: 250px;
+  }
+
+  .persona-bubble p {
+    font-size: 12px;
+  }
+
+  .opp-copy small {
+    display: none;
+  }
+
+  .opponent-option {
+    flex-direction: row;
+    align-items: center;
+    gap: 4px;
+    padding: 5px 4px;
+  }
+}
+
+@media (max-height: 760px) and (min-width: 701px) {
+  .dock-right {
+    padding-top: 2px;
+  }
+
+  .persona-bubble {
+    top: 68px;
+  }
+}
+
+/* 大尺寸手牌不再大幅上浮：选中/悬停只轻抬，避免盖住终局提示条与压力表标签 */
+#hand-cards .hand-card.is-selected {
+  transform: translateY(-4px) scale(1.035);
+}
+
+#hand-cards .hand-card:hover:not(:disabled) {
+  transform: translateY(-5px) scale(1.02);
+}
+
+#hand-cards .hand-card.is-leaving {
+  transform: translateY(-12px) scale(0.92);
+}
+
+/* 提示条移到底部左侧：中间的纵列压力表标签与指针不再被它盖住 */
+.prompt-bar {
+  left: 20px;
+  bottom: 12px;
+  max-width: min(312px, calc(100% - 40px));
+  flex-wrap: wrap;
+  row-gap: 5px;
+  transform: none;
+  animation: promptInLeft 0.24s var(--ease-out);
+}
+
+@keyframes promptInLeft {
+  from {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 1180px) {
+  .prompt-bar {
+    left: 12px;
+    bottom: 10px;
+    max-width: min(270px, calc(100% - 24px));
+    padding-left: 12px;
+    font-size: 11px;
+    gap: 8px;
+  }
+}
+
+@media (max-width: 940px) {
+  .prompt-bar {
+    left: 8px;
+    bottom: 8px;
+    max-width: min(238px, calc(100% - 16px));
+    padding: 6px 8px;
+    font-size: 10.5px;
+    gap: 6px;
+  }
+}
+
+/* 短一些的桌面：把牌手台词气泡压成一行，别挡住 R1 压力标签 */
+@media (max-height: 800px) and (min-width: 701px) {
+  .persona-bubble {
+    top: 76px;
+    gap: 6px;
+    padding: 6px 9px 6px 7px;
+  }
+
+  .persona-bubble-seal {
+    width: 22px;
+    height: 22px;
+    font-size: 11px;
+  }
+
+  .persona-bubble-copy strong {
+    display: none;
+  }
+
+  .persona-bubble-copy p {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.45;
+  }
+}
+
+/* 终局夜话收紧一点间距，给原本的账本和按钮留足空间 */
+.result-tiebreak {
+  margin-bottom: 8px;
+}
+
+.result-quote {
+  margin: 8px auto;
+  padding: 0 8px;
+}
+
+.result-quote p {
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.result-quote cite {
+  margin-top: 2px;
+  font-size: 9px;
+}
+
+.result-actions {
+  padding-top: 0;
+}
+
+@media (min-width: 701px) and (max-width: 1180px) {
+  .dock-player-copy strong {
+    font-size: 15px;
+    white-space: nowrap;
+  }
 }

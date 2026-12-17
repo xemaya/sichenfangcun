@@ -204,16 +204,17 @@ test('06 偷秒谷鸟：优先吸取上下敌方卡牌 2 点，自身 +2', () =>
   assert.equal(s.board[7].blank, true);
 });
 
-test('06 偷秒谷鸟：上下没有敌方时才会吸己方', () => {
+test('06 偷秒谷鸟：没有敌方邻牌时不吸自己人，静默发动', () => {
   let s = fresh(['06'], []);
   put(s, 1, '02', 'red');
-  assert.deepEqual(targetOptions(s, '06', 4, 'red'), [1]);
+  assert.deepEqual(targetOptions(s, '06', 4, 'red'), []);
   const res = playCard(s, { cardId: '06', cell: 4 });
-  assert.equal(res.state.board[1].drain, 2);
-  assert.equal(res.state.board[4].bonus, 2);
+  assert.equal(res.state.board[1].drain, 0);
+  assert.equal(res.state.board[4].bonus, 0);
+  assert.equal(res.state.board[4].blank, false);
 });
 
-test('04 露水护盾：抵消一次裁剪并破碎；若压力仍超线会继续二次裁剪', () => {
+test('04 露水护盾：挡下裁剪后本轮挂起，下一次动作再重新检定', () => {
   let s = fresh(['04'], []);
   put(s, 0, '11', 'red'); // 顶行 7
   put(s, 2, '05', 'blue'); // 6（摆牌不触发闹钟）
@@ -221,14 +222,22 @@ test('04 露水护盾：抵消一次裁剪并破碎；若压力仍超线会继�
   const res = playCard(s, { cardId: '04', cell: 1, target: 0 });
   s = res.state;
   const bursts = res.steps.filter((st) => st.kind === 'burst').map((st) => st.events[0]);
-  assert.equal(bursts.length, 2);
+  assert.equal(bursts.length, 1);
   assert.deepEqual(bursts[0].shieldCells, [0]);
   assert.deepEqual(bursts[0].cutCells, []);
   assert.equal(bursts[0].shieldedUids[0], 'red-11');
-  assert.deepEqual(bursts[1].cutCells, [0]);
-  assert.equal(s.board[0].blank, true); // 护盾只挡一次，随后仍被裁
   assert.equal(s.board[0].shield, 0);
+  assert.equal(s.board[0].blank, false); // 同一股超压不会追斩
   assert.equal(s.board[1].blank, false); // 04 自己 1 点不是最大
+  assert.equal(computeLineData(s, 'r0').overloaded, true);
+  assert.equal(s.turn, 'blue');
+
+  // 新动作开启新的一轮结算：护盾已经碎了，这次 11 被裁
+  const next = playCard(s, { cardId: '03', cell: 8 });
+  const nextBursts = next.steps.filter((st) => st.kind === 'burst').map((st) => st.events[0]);
+  assert.equal(nextBursts.length, 1);
+  assert.equal(nextBursts[0].cutCells.includes(0), true);
+  assert.equal(next.state.board[0].blank, true);
 });
 
 test('01 空白晒纸：免疫裁剪；行/列每次爆表各永久 +4', () => {
@@ -427,28 +436,69 @@ test('微调夹：+2 可以即时引爆；-2 可以即时保命；整局仅一�
   assert.equal(res.steps.filter((st) => st.kind === 'burst').length, 0);
 });
 
-test('落子后窗口：蓝方落子后仍可用夹，然后 passTurn 才换人', () => {
-  let s = fresh([], ['04']); // red 无牌也先让蓝方回合
+test('蓝方前三次落子后自动换手，不再停 postPlay', () => {
+  let s = fresh([], ['04']);
   s.turn = 'blue';
   s.clamp.available = true;
   s.clamp.owner = 'blue';
   put(s, 0, '05', 'blue');
   put(s, 1, '11', 'blue'); // 13，待爆
   const res = playCard(s, { cardId: '04', cell: 8 });
+  assert.equal(res.state.phase, 'playing');
+  assert.equal(res.state.turn, 'red');
+  assert.equal(res.state.clamp.available, true); // 夹还在，但落子后直接换手
+  assert.equal(res.state.turnNo, 2);
+});
+
+test('终局前最后拨夹窗口：第 8 手且夹未用时才停 postPlay', () => {
+  let s = fresh([], ['04']); // red 无牌也先让蓝方回合
+  s.turn = 'blue';
+  s.clamp.available = true;
+  s.clamp.owner = 'blue';
+  for (let cell = 0; cell < 7; cell++) makeBlank(s, cell, '04', 'red');
+  const res = playCard(s, { cardId: '04', cell: 7 });
   assert.equal(res.state.phase, 'postPlay');
   assert.equal(res.state.turn, 'blue');
   assert.equal(res.state.turnNo, 1);
-  assert.equal(res.state.board[8].cardId, '04');
+  assert.equal(res.state.board[7].cardId, '04');
+  assert.equal(res.state.board.filter(Boolean).length, 8);
   // 仍在 postPlay 时禁止继续落子
-  assert.throws(() => playCard(res.state, { cardId: '04', cell: 7 }), /落子后窗口/);
+  assert.throws(() => playCard(res.state, { cardId: '03', cell: 8 }), /落子后窗口/);
 
   const res2 = applyClamp(res.state, 'r0', 2);
   assert.equal(res2.state.phase, 'postPlay');
-  assert.equal(res2.state.board[1].blank, true); // 13+2=15，11 被裁
+  assert.equal(res2.state.clamp.available, false);
   const after = passTurn(res2.state);
   assert.equal(after.turn, 'red');
   assert.equal(after.phase, 'playing');
   assert.equal(after.turnNo, 2);
+});
+
+test('第 8 手时微调夹已用：不进入 postPlay，直接换手', () => {
+  let s = fresh([], ['04']);
+  s.turn = 'blue';
+  s.clamp.available = false;
+  for (let cell = 0; cell < 7; cell++) makeBlank(s, cell, '04', 'red');
+  const res = playCard(s, { cardId: '04', cell: 7 });
+  assert.equal(res.state.phase, 'playing');
+  assert.equal(res.state.turn, 'red');
+});
+
+test('07 拨齿：选目标阶段可跳过，纯落子不转动任何邻牌', () => {
+  let s = fresh(['07'], []);
+  put(s, 1, '08', 'red');
+  const beforeRotation = s.board[1].rotation;
+  const beforeBonuses = s.board[1].arrowBonus;
+  assert.deepEqual(targetOptions(s, '07', 4, 'red'), [1]);
+  assert.equal(
+    legalPlayActions(s).some((a) => a.cardId === '07' && a.cell === 4 && a.skipTarget === true),
+    true,
+  );
+  const res = playCard(s, { cardId: '07', cell: 4, skipTarget: true });
+  assert.equal(res.state.board[1].rotation, beforeRotation);
+  assert.equal(res.state.board[1].arrowBonus, beforeBonuses);
+  assert.equal(res.state.board[4].cardId, '07');
+  assert.equal(res.steps.some((st) => st.events.some((ev) => ev.type === 'rotate')), false);
 });
 
 test('终局：战线先比、战线打平比存活卡牌身价总和，再平则平局', () => {

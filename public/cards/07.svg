@@ -211,7 +211,7 @@
       <text x="106" y="527" font-family="Songti SC, STSong, Noto Serif CJK SC, serif" font-weight="600" font-size="17.5" fill="#f4d89f" letter-spacing=".5">若带铜齿箭头</text>
       <text x="420" y="530" text-anchor="end" font-family="Baskerville, Cochin, Georgia, serif" font-weight="700" font-size="35" fill="#f4d89f" letter-spacing=".4">+1</text>
     </g>
-      <text x="240" y="581" text-anchor="middle" font-family="Songti SC, STSong, serif" font-weight="600" font-size="15.5" fill="#d6c4a5" letter-spacing=".8">箭头加成永久 +1</text>
+      <text x="240" y="581" text-anchor="middle" font-family="Songti SC, STSong, serif" font-weight="600" font-size="15.5" fill="#d6c4a5" letter-spacing=".8">箭头加成永久 +1 · 可选跳过拨齿</text>
     </g>
 
     <g transform="translate(240 608)">

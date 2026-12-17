@@ -10,9 +10,9 @@
     />
     <title>司辰方寸 · 4:44</title>
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
-    <script type="module" crossorigin src="./assets/index-BCF4JAuK.js"></script>
-    <link rel="modulepreload" crossorigin href="./assets/three-B7FTAy3n.js">
-    <link rel="stylesheet" crossorigin href="./assets/index-BuoVP2sD.css">
+    <script type="module" crossorigin src="./assets/index-Dm75MzwK.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/three-CaYsMs0D.js">
+    <link rel="stylesheet" crossorigin href="./assets/index-DZ2pbRFf.css">
   </head>
   <body>
     <div id="app" class="is-booting">
@@ -64,7 +64,7 @@
             </div>
             <div class="foe-hand" id="foe-hand" aria-label="对方暗牌">
               <div class="foe-backs" id="foe-backs"></div>
-              <span id="foe-hand-label" class="sr-only">守夜人 · 5 张暗牌</span>
+              <span id="foe-hand-label">雾港守夜人 · 5 张</span>
             </div>
             <div class="tool-row" aria-label="快捷操作">
               <button class="icon-util" id="btn-rules" type="button" title="规则书" aria-label="打开规则书">?</button>
@@ -122,6 +122,14 @@
         <div id="event-banner" class="event-banner" aria-live="assertive">
           <span id="banner-kicker">OVERLOAD</span>
           <strong id="banner-title">4:44 过载裁剪</strong>
+        </div>
+
+        <div id="persona-bubble" class="persona-bubble" hidden aria-live="polite">
+          <span class="persona-bubble-seal" id="persona-bubble-seal" aria-hidden="true">律</span>
+          <div class="persona-bubble-copy">
+            <strong id="persona-bubble-name">雾港守夜人</strong>
+            <p id="persona-bubble-text"></p>
+          </div>
         </div>
 
         <div id="prompt-bar" class="prompt-bar" hidden>
@@ -223,7 +231,7 @@
 
           <div class="title-footer">
             <span>九宫格 · 十五张原型风物 · 单局约 45 秒</span>
-            <span>RULEBOOK v1.0 <i>/</i> PROTOTYPE TABLE</span>
+            <span>RULEBOOK v1.1 <i>/</i> PROTOTYPE TABLE</span>
           </div>
         </div>
       </section>
@@ -281,6 +289,12 @@
                 </div>
               </div>
 
+              <div class="setup-section opponent-section">
+                <span class="side-title">挑战哪位街坊？</span>
+                <div id="opponent-list" class="opponent-list" role="radiogroup" aria-label="选择对手"></div>
+                <p id="opponent-blurb" class="opponent-blurb"></p>
+              </div>
+
               <div class="setup-section deck-summary-section">
                 <div class="summary-heading"><span class="side-title">已选八件</span><span id="summary-points">32 基点</span></div>
                 <div id="deck-summary" class="deck-summary"></div>
@@ -291,7 +305,7 @@
                   <span class="btn-main">落座 · 开牌</span>
                   <span class="btn-sub">SHUFFLE &amp; BEGIN <i>→</i></span>
                 </button>
-                <p class="setup-note">对手：雾港守夜人 · 另一套八张风物</p>
+                <p class="setup-note">三位街坊 · 三套八张流派牌</p>
               </div>
             </aside>
           </div>

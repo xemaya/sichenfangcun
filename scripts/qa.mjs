@@ -42,6 +42,11 @@ try {
   assert.equal(await page.locator('.deck-choice.is-selected').count(), 8);
   assert.equal(await page.locator('.deck-choice.is-selected').count(), Number(await page.locator('#selected-count').innerText()));
   assert.equal(await page.locator('#btn-begin-match').isDisabled(), false);
+  assert.equal(await page.locator('.opponent-option').count(), 3);
+  assert.deepEqual(
+    await page.locator('.opponent-option').evaluateAll((els) => els.map((e) => e.dataset.persona)),
+    ['barton', 'qibo', 'watchman'],
+  );
 
   // 开局：红方第一手
   await page.click('#btn-begin-match');
@@ -85,6 +90,7 @@ try {
   await page.click('#btn-rules');
   await page.waitForSelector('#screen-rules:not([hidden])');
   assert.equal(await page.locator('#rules-pane .rule-step').count(), 3);
+  assert.match(await page.locator('#rules-pane').innerText(), /核心规则书 v1\.1/);
   await page.click('.rule-tab[data-tab="codex"]');
   await page.waitForSelector('#codex-pane:not([hidden])');
   assert.equal(await page.locator('.codex-card').count(), 15);
