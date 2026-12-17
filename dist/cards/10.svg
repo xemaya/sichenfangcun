@@ -1,0 +1,221 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="1020" viewBox="0 0 480 680">
+    <defs>
+    <linearGradient id="paper" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f1e4ca"/><stop offset=".45" stop-color="#e8d8b7"/><stop offset="1" stop-color="#d0b890"/>
+    </linearGradient>
+    <linearGradient id="paperCream" x1="0" y1="0" x2=".9" y2="1">
+      <stop offset="0" stop-color="#f8eed7"/><stop offset=".55" stop-color="#ead8b6"/><stop offset="1" stop-color="#ceb387"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f6dfab"/><stop offset=".42" stop-color="#ca9c5a"/><stop offset="1" stop-color="#7e572e"/>
+    </linearGradient>
+    <linearGradient id="brassGrad" x1="0" y1="0" x2=".8" y2="1">
+      <stop offset="0" stop-color="#f1d393"/><stop offset=".38" stop-color="#c7984f"/><stop offset="1" stop-color="#7d562d"/>
+    </linearGradient>
+    <linearGradient id="ribbon" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#213a36"/><stop offset=".55" stop-color="#172a27"/><stop offset="1" stop-color="#101a18"/>
+    </linearGradient>
+    <linearGradient id="artBg" x1="0" y1="0" x2=".86" y2="1">
+      <stop offset="0" stop-color="#834532"/><stop offset="1" stop-color="#2e1f1d"/>
+    </linearGradient>
+    <radialGradient id="halo" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#ffdc9b" stop-opacity=".72"/><stop offset=".55" stop-color="#ffdc9b" stop-opacity=".2"/><stop offset="1" stop-color="#ffdc9b" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="artVignette" cx=".5" cy=".45" r=".72">
+      <stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".55"/>
+    </radialGradient>
+    <filter id="dropShadow" x="-30%" y="-30%" width="160%" height="170%">
+      <feDropShadow dx="0" dy="5" stdDeviation="5" flood-color="#0d0906" flood-opacity=".38"/>
+    </filter>
+    <filter id="blur20" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="18"/></filter>
+    <pattern id="speckle" width="46" height="46" patternUnits="userSpaceOnUse">
+      <circle cx="5" cy="8" r="1" fill="#5e432c" opacity=".2"/><circle cx="27" cy="16" r=".7" fill="#5e432c" opacity=".16"/>
+      <circle cx="16" cy="35" r="1.1" fill="#fff7e7" opacity=".36"/><circle cx="39" cy="36" r=".8" fill="#5e432c" opacity=".16"/>
+      <path d="M2 24 Q12 21 20 26 M28 4 Q35 6 41 3" fill="none" stroke="#6c4d32" stroke-width=".5" opacity=".14"/>
+    </pattern>
+    <clipPath id="artClip"><rect x="34" y="92" width="412" height="288" rx="16"/></clipPath>
+    <!-- illustration-specific gradients -->
+    <linearGradient id="rollGrad" x1="0" y1="0" x2=".4" y2="1"><stop offset="0" stop-color="#f7d47c"/><stop offset=".45" stop-color="#dda044"/><stop offset="1" stop-color="#97551e"/></linearGradient>
+    <linearGradient id="butterGrad" x1="0" y1="0" x2=".6" y2="1"><stop offset="0" stop-color="#fff3a9"/><stop offset="1" stop-color="#e9b93e"/></linearGradient>
+    <linearGradient id="counterWood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7d552f"/><stop offset="1" stop-color="#4a2e1d"/></linearGradient>
+    <linearGradient id="leafGrad" x1="0" y1="0" x2=".7" y2="1"><stop offset="0" stop-color="#a9d473"/><stop offset=".5" stop-color="#6ca24d"/><stop offset="1" stop-color="#3e6e3e"/></linearGradient>
+    <linearGradient id="dewGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e8fff6"/><stop offset=".45" stop-color="#8dc9c0"/><stop offset="1" stop-color="#4c8f8b"/></linearGradient>
+    <linearGradient id="birdBody" x1="0" y1="0" x2=".7" y2="1"><stop offset="0" stop-color="#b6d8ca"/><stop offset=".5" stop-color="#719b98"/><stop offset="1" stop-color="#3d6367"/></linearGradient>
+    <linearGradient id="birdWing" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a5cac3"/><stop offset="1" stop-color="#41676b"/></linearGradient>
+    <linearGradient id="clockWood" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#72513a"/><stop offset="1" stop-color="#3a271c"/></linearGradient>
+    <linearGradient id="coatGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8a623d"/><stop offset=".55" stop-color="#5e422d"/><stop offset="1" stop-color="#38291f"/></linearGradient>
+    <linearGradient id="skinGrad" x1="0" y1="0" x2=".8" y2="1"><stop offset="0" stop-color="#f0ccaa"/><stop offset="1" stop-color="#c68961"/></linearGradient>
+    <linearGradient id="steelGrad" x1="0" y1="0" x2=".75" y2="1"><stop offset="0" stop-color="#e5ece8"/><stop offset=".38" stop-color="#9eb4bc"/><stop offset="1" stop-color="#455a67"/></linearGradient>
+    <linearGradient id="chestWood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#76522f"/><stop offset="1" stop-color="#3a2718"/></linearGradient>
+    <linearGradient id="chestLid" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a77d48"/><stop offset="1" stop-color="#4a3320"/></linearGradient>
+    <radialGradient id="chestGlow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffe9a8" stop-opacity=".9"/><stop offset=".5" stop-color="#f7c76a" stop-opacity=".35"/><stop offset="1" stop-color="#f7c76a" stop-opacity="0"/></radialGradient>
+    <radialGradient id="sunGrad" cx=".45" cy=".4" r=".65"><stop offset="0" stop-color="#ffe7a1"/><stop offset=".65" stop-color="#eab659"/><stop offset="1" stop-color="#b47735"/></radialGradient>
+    <linearGradient id="sundialGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e2bd7e"/><stop offset="1" stop-color="#9e7441"/></linearGradient>
+    <linearGradient id="geckoGrad" x1="0" y1="0" x2=".8" y2="1"><stop offset="0" stop-color="#f0bd66"/><stop offset=".55" stop-color="#d18f46"/><stop offset="1" stop-color="#9c5d2e"/></linearGradient>
+    <linearGradient id="beaverFur" x1="0" y1="0" x2=".8" y2="1"><stop offset="0" stop-color="#b7804d"/><stop offset=".6" stop-color="#85552f"/><stop offset="1" stop-color="#5d381f"/></linearGradient>
+    <linearGradient id="beaverTail" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7f5032"/><stop offset="1" stop-color="#4c2b1a"/></linearGradient>
+    <linearGradient id="teapotGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8fc1b5"/><stop offset=".55" stop-color="#447b78"/><stop offset="1" stop-color="#254b4d"/></linearGradient>
+    <linearGradient id="flameGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe68d"/><stop offset=".45" stop-color="#f6a446"/><stop offset="1" stop-color="#c4502c"/></linearGradient>
+    <linearGradient id="birdBody14" x1="0" y1="0" x2=".8" y2="1"><stop offset="0" stop-color="#8bd1ce"/><stop offset=".5" stop-color="#38808e"/><stop offset="1" stop-color="#204c68"/></linearGradient>
+    <linearGradient id="wingGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6dc0c0"/><stop offset=".6" stop-color="#2e7287"/><stop offset="1" stop-color="#173b58"/></linearGradient>
+    <linearGradient id="hullGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#705137"/><stop offset="1" stop-color="#322317"/></linearGradient>
+  </defs>
+    <!-- outer leather binding -->
+    <rect x="0" y="0" width="480" height="680" rx="24" fill="#1b120c"/>
+    <rect x="5" y="5" width="470" height="670" rx="21" fill="none" stroke="#9e7d4c" stroke-width="2.5"/>
+    <rect x="9" y="9" width="462" height="662" rx="18" fill="url(#paper)" filter="url(#dropShadow)"/>
+    <!-- stained-paper mottling -->
+    <g clip-path="url(#paperEdge)">
+      <ellipse cx="82" cy="544" rx="150" ry="87" fill="#8e6d45" opacity=".12" filter="url(#blur20)"/>
+      <ellipse cx="405" cy="174" rx="110" ry="130" fill="#fff4db" opacity=".26" filter="url(#blur20)"/>
+      <ellipse cx="396" cy="600" rx="118" ry="74" fill="#6b4c30" opacity=".13" filter="url(#blur20)"/>
+    </g>
+    <clipPath id="paperEdge"><rect x="12" y="12" width="456" height="656" rx="16"/></clipPath>
+    <rect x="12" y="12" width="456" height="656" rx="16" fill="url(#speckle)" opacity=".72"/>
+    <rect x="20" y="20" width="440" height="640" rx="13" fill="none" stroke="#7e5e3a" stroke-width="1.2" opacity=".62"/>
+    <rect x="24" y="24" width="432" height="632" rx="11" fill="none" stroke="#b18e59" stroke-width=".8" opacity=".62"/>
+    <g transform="translate(25 25) scale(1 1)" fill="none" stroke="#9c7a48" stroke-width="1.5">
+    <path d="M0 17 V4 Q0 0 4 0 H17"/><circle cx="13" cy="13" r="2.1" fill="#a78450" stroke="none"/>
+    <path d="M5 15 L15 5" opacity=".55"/>
+  </g><g transform="translate(455 25) scale(-1 1)" fill="none" stroke="#9c7a48" stroke-width="1.5">
+    <path d="M0 17 V4 Q0 0 4 0 H17"/><circle cx="13" cy="13" r="2.1" fill="#a78450" stroke="none"/>
+    <path d="M5 15 L15 5" opacity=".55"/>
+  </g><g transform="translate(25 655) scale(1 -1)" fill="none" stroke="#9c7a48" stroke-width="1.5">
+    <path d="M0 17 V4 Q0 0 4 0 H17"/><circle cx="13" cy="13" r="2.1" fill="#a78450" stroke="none"/>
+    <path d="M5 15 L15 5" opacity=".55"/>
+  </g><g transform="translate(455 655) scale(-1 -1)" fill="none" stroke="#9c7a48" stroke-width="1.5">
+    <path d="M0 17 V4 Q0 0 4 0 H17"/><circle cx="13" cy="13" r="2.1" fill="#a78450" stroke="none"/>
+    <path d="M5 15 L15 5" opacity=".55"/>
+  </g>
+
+    <!-- title ribbon -->
+    <g filter="url(#dropShadow)">
+      <path d="M27 35 Q240 15 453 35 L436 85 Q240 105 44 85Z" fill="url(#ribbon)" stroke="#b58f55" stroke-width="2.2"/>
+      <path d="M42 42 Q240 25 438 42" fill="none" stroke="#d7b77f" stroke-width=".9" opacity=".55"/>
+      <path d="M53 79 Q240 96 427 79" fill="none" stroke="#c6a369" stroke-width=".8" opacity=".55"/>
+    </g>
+    <text x="240" y="62" text-anchor="middle" font-family="Songti SC, STSong, Noto Serif CJK SC, serif" font-weight="900" font-size="33" fill="#f2dfb5" letter-spacing="2.2">西堤四四街钟</text>
+    <text x="240" y="82" text-anchor="middle" font-family="Songti SC, STSong, Noto Serif CJK SC, serif" font-weight="600" font-size="15" fill="#d8b274" letter-spacing="2.2">四点四十四 · 四四锁线</text>
+
+    <!-- illustration window -->
+    <g clip-path="url(#artClip)">
+      <g transform="translate(34 92)">
+    <rect width="412" height="288" fill="url(#artBg)"/>
+    <circle cx="202" cy="135" r="136" fill="#ffdc9b" opacity="0.099"/>
+    <circle cx="202" cy="135" r="108" fill="url(#halo)" opacity="0.47"/>
+    <circle cx="202" cy="135" r="98" fill="none" stroke="#ffdc9b" stroke-width="1.4" opacity=".38" stroke-dasharray="2 9"/>
+    <g opacity="0.34"><line x1="318.0" y1="135.0" x2="340.0" y2="135.0" stroke="#ffdc9b" stroke-width="2.2" stroke-linecap="round"/><line x1="314.0" y1="165.0" x2="335.3" y2="170.7" stroke="#ffdc9b" stroke-width="2.2" stroke-linecap="round"/><line x1="302.5" y1="193.0" x2="321.5" y2="204.0" stroke="#ffdc9b" stroke-width="2.2" stroke-linecap="round"/><line x1="284.0" y1="217.0" x2="299.6" y2="232.6" stroke="#ffdc9b" stroke-width="2.2" stroke-linecap="round"/><line x1="260.0" y1="235.5" x2="271.0" y2="254.5" stroke="#ffdc9b" stroke-width="2.2" stroke-linecap="round"/><line x1="232.0" y1="247.0" x2="237.7" y2="268.3" stroke="#ffdc9b" stroke-width="2.2" stroke-linecap="round"/><line x1="202.0" y1="251.0" x2="202.0" y2="273.0" stroke="#ffdc9b" stroke-width="2.2" stroke-linecap="round"/><line x1="172.0" y1="247.0" x2="166.3" y2="268.3" stroke="#ffdc9b" stroke-width="2.2" stroke-linecap="round"/><line x1="144.0" y1="235.5" x2="133.0" y2="254.5" stroke="#ffdc9b" stroke-width="2.2" stroke-linecap="round"/><line x1="120.0" y1="217.0" x2="104.4" y2="232.6" stroke="#ffdc9b" stroke-width="2.2" stroke-linecap="round"/><line x1="101.5" y1="193.0" x2="82.5" y2="204.0" stroke="#ffdc9b" stroke-width="2.2" stroke-linecap="round"/><line x1="90.0" y1="165.0" x2="68.7" y2="170.7" stroke="#ffdc9b" stroke-width="2.2" stroke-linecap="round"/><line x1="86.0" y1="135.0" x2="64.0" y2="135.0" stroke="#ffdc9b" stroke-width="2.2" stroke-linecap="round"/><line x1="90.0" y1="105.0" x2="68.7" y2="99.3" stroke="#ffdc9b" stroke-width="2.2" stroke-linecap="round"/><line x1="101.5" y1="77.0" x2="82.5" y2="66.0" stroke="#ffdc9b" stroke-width="2.2" stroke-linecap="round"/><line x1="120.0" y1="53.0" x2="104.4" y2="37.4" stroke="#ffdc9b" stroke-width="2.2" stroke-linecap="round"/><line x1="144.0" y1="34.5" x2="133.0" y2="15.5" stroke="#ffdc9b" stroke-width="2.2" stroke-linecap="round"/><line x1="172.0" y1="23.0" x2="166.3" y2="1.7" stroke="#ffdc9b" stroke-width="2.2" stroke-linecap="round"/><line x1="202.0" y1="19.0" x2="202.0" y2="-3.0" stroke="#ffdc9b" stroke-width="2.2" stroke-linecap="round"/><line x1="232.0" y1="23.0" x2="237.7" y2="1.7" stroke="#ffdc9b" stroke-width="2.2" stroke-linecap="round"/><line x1="260.0" y1="34.5" x2="271.0" y2="15.5" stroke="#ffdc9b" stroke-width="2.2" stroke-linecap="round"/><line x1="284.0" y1="53.0" x2="299.6" y2="37.4" stroke="#ffdc9b" stroke-width="2.2" stroke-linecap="round"/><line x1="302.5" y1="77.0" x2="321.5" y2="66.0" stroke="#ffdc9b" stroke-width="2.2" stroke-linecap="round"/><line x1="314.0" y1="105.0" x2="335.3" y2="99.3" stroke="#ffdc9b" stroke-width="2.2" stroke-linecap="round"/></g>
+    <g transform="translate(340 84) rotate(6)" opacity="0.22">
+    <path d="M88.4 -8.0 L88.7 4.5 L73.7 7.0 L72.8 13.3 L84.8 26.4 L80.2 38.1 L65.4 34.6 L62.2 40.1 L68.2 56.9 L59.5 65.9 L47.2 57.0 L42.1 60.9 L41.2 78.6 L29.8 83.7 L21.8 70.7 L15.6 72.3 L8.0 88.4 L-4.5 88.7 L-7.0 73.7 L-13.3 72.8 L-26.4 84.8 L-38.1 80.2 L-34.6 65.4 L-40.1 62.2 L-56.9 68.2 L-65.9 59.5 L-57.0 47.2 L-60.9 42.1 L-78.6 41.2 L-83.7 29.8 L-70.7 21.8 L-72.3 15.6 L-88.4 8.0 L-88.7 -4.5 L-73.7 -7.0 L-72.8 -13.3 L-84.8 -26.4 L-80.2 -38.1 L-65.4 -34.6 L-62.2 -40.1 L-68.2 -56.9 L-59.5 -65.9 L-47.2 -57.0 L-42.1 -60.9 L-41.2 -78.6 L-29.8 -83.7 L-21.8 -70.7 L-15.6 -72.3 L-8.0 -88.4 L4.5 -88.7 L7.0 -73.7 L13.3 -72.8 L26.4 -84.8 L38.1 -80.2 L34.6 -65.4 L40.1 -62.2 L56.9 -68.2 L65.9 -59.5 L57.0 -47.2 L60.9 -42.1 L78.6 -41.2 L83.7 -29.8 L70.7 -21.8 L72.3 -15.6 Z" fill="none" stroke="#ffdc9b" stroke-width="2" stroke-linejoin="round"/>
+    <circle r="41.4" fill="none" stroke="#ffdc9b" stroke-width="1.3"/>
+    <circle r="13.3" fill="#ffdc9b" stroke="#ffdc9b" stroke-width="1.2"/>
+  </g>
+    <g transform="translate(220 224) rotate(12)" opacity="0.14">
+    <path d="M59.4 -8.6 L59.8 4.9 L49.4 7.5 L47.9 14.3 L53.1 27.9 L45.5 39.1 L35.6 35.1 L30.4 39.7 L26.6 53.8 L13.8 58.4 L8.1 49.3 L1.3 50.0 L-10.1 59.1 L-23.1 55.4 L-22.4 44.7 L-28.4 41.2 L-43.0 41.9 L-51.3 31.2 L-44.4 23.0 L-47.1 16.6 L-59.4 8.6 L-59.8 -4.9 L-49.4 -7.5 L-47.9 -14.3 L-53.1 -27.9 L-45.5 -39.1 L-35.6 -35.1 L-30.4 -39.7 L-26.6 -53.8 L-13.8 -58.4 L-8.1 -49.3 L-1.3 -50.0 L10.1 -59.1 L23.1 -55.4 L22.4 -44.7 L28.4 -41.2 L43.0 -41.9 L51.3 -31.2 L44.4 -23.0 L47.1 -16.6 Z" fill="none" stroke="#ffdc9b" stroke-width="2" stroke-linejoin="round"/>
+    <circle r="28.0" fill="none" stroke="#ffdc9b" stroke-width="1.3"/>
+    <circle r="9.0" fill="#ffdc9b" stroke="#ffdc9b" stroke-width="1.2"/>
+  </g>
+    <path d="M0 257 C68 243 128 266 204 255 C278 244 350 262 412 249 L412 288 L0 288Z" fill="#331e18" opacity=".94"/>
+    <path d="M0 264 C95 252 176 272 254 262 C327 253 372 259 412 258" fill="none" stroke="#ffdc9b" stroke-width="0.9" opacity=".2"/>
+    <rect width="412" height="288" fill="url(#artVignette)"/>
+  
+    <g filter="url(#dropShadow)">
+      <path d="M174 222 L166 267 L190 267 L198 226 M232 226 L238 267 L261 267 L252 222" fill="url(#brassGrad)" stroke="#2a1b13" stroke-width="3.5" stroke-linejoin="round"/>
+      <path d="M193 263 H240 V274 H193Z" fill="#3b2a1d" stroke="#2a1b13" stroke-width="3"/>
+      <path d="M129 224 Q178 238 231 227 Q274 214 308 230" fill="none" stroke="#3c2a1c" stroke-width="7" stroke-linecap="round"/>
+      <circle cx="142" cy="224" r="17" fill="url(#brassGrad)" stroke="#2a1b13" stroke-width="3"/>
+      <circle cx="293" cy="226" r="17" fill="url(#brassGrad)" stroke="#2a1b13" stroke-width="3"/>
+      <g transform="translate(205 132) rotate(5)" opacity="1">
+    <path d="M112.6 -7.4 L112.7 4.2 L93.8 6.4 L93.2 12.3 L110.1 24.6 L107.0 35.8 L88.2 32.6 L85.9 38.1 L98.7 54.6 L92.6 64.5 L75.4 56.1 L71.7 60.7 L79.3 80.2 L70.7 87.9 L56.5 75.1 L51.7 78.5 L53.5 99.3 L43.0 104.3 L33.1 88.0 L27.5 89.9 L23.3 110.4 L11.9 112.2 L7.0 93.7 L1.1 94.0 L-8.7 112.5 L-20.2 111.0 L-19.7 91.9 L-25.5 90.5 L-40.0 105.5 L-50.6 100.8 L-44.8 82.6 L-49.9 79.7 L-68.1 89.9 L-77.0 82.4 L-66.3 66.7 L-70.3 62.4 L-90.7 67.1 L-97.1 57.4 L-82.4 45.3 L-85.1 40.0 L-105.9 38.8 L-109.3 27.7 L-91.8 20.2 L-92.9 14.4 L-112.6 7.4 L-112.7 -4.2 L-93.8 -6.4 L-93.2 -12.3 L-110.1 -24.6 L-107.0 -35.8 L-88.2 -32.6 L-85.9 -38.1 L-98.7 -54.6 L-92.6 -64.5 L-75.4 -56.1 L-71.7 -60.7 L-79.3 -80.2 L-70.7 -87.9 L-56.5 -75.1 L-51.7 -78.5 L-53.5 -99.3 L-43.0 -104.3 L-33.1 -88.0 L-27.5 -89.9 L-23.3 -110.4 L-11.9 -112.2 L-7.0 -93.7 L-1.1 -94.0 L8.7 -112.5 L20.2 -111.0 L19.7 -91.9 L25.5 -90.5 L40.0 -105.5 L50.6 -100.8 L44.8 -82.6 L49.9 -79.7 L68.1 -89.9 L77.0 -82.4 L66.3 -66.7 L70.3 -62.4 L90.7 -67.1 L97.1 -57.4 L82.4 -45.3 L85.1 -40.0 L105.9 -38.8 L109.3 -27.7 L91.8 -20.2 L92.9 -14.4 Z" fill="url(#brassGrad)" stroke="#2a1b13" stroke-width="4" stroke-linejoin="round"/>
+    <circle r="52.6" fill="none" stroke="#2a1b13" stroke-width="2.6"/>
+    <circle r="16.9" fill="url(#brassGrad)" stroke="#2a1b13" stroke-width="2.4"/>
+  </g>
+      <circle cx="205" cy="132" r="81" fill="#7b4630" stroke="#2a1b13" stroke-width="4"/>
+      <circle cx="205" cy="132" r="71" fill="#f3dcab" stroke="#2a1b13" stroke-width="3.5"/>
+    <circle cx="205" cy="132" r="66" fill="none" stroke="#b4915a" stroke-width="1.3" opacity=".8"/>
+    <g opacity="0.75"><line x1="205.0" y1="74.0" x2="205.0" y2="67.0" stroke="#2a1b13" stroke-width="3.4" stroke-linecap="round"/><line x1="234.0" y1="81.8" x2="237.5" y2="75.7" stroke="#2a1b13" stroke-width="2" stroke-linecap="round"/><line x1="255.2" y1="103.0" x2="261.3" y2="99.5" stroke="#2a1b13" stroke-width="2" stroke-linecap="round"/><line x1="263.0" y1="132.0" x2="270.0" y2="132.0" stroke="#2a1b13" stroke-width="3.4" stroke-linecap="round"/><line x1="255.2" y1="161.0" x2="261.3" y2="164.5" stroke="#2a1b13" stroke-width="2" stroke-linecap="round"/><line x1="234.0" y1="182.2" x2="237.5" y2="188.3" stroke="#2a1b13" stroke-width="2" stroke-linecap="round"/><line x1="205.0" y1="190.0" x2="205.0" y2="197.0" stroke="#2a1b13" stroke-width="3.4" stroke-linecap="round"/><line x1="176.0" y1="182.2" x2="172.5" y2="188.3" stroke="#2a1b13" stroke-width="2" stroke-linecap="round"/><line x1="154.8" y1="161.0" x2="148.7" y2="164.5" stroke="#2a1b13" stroke-width="2" stroke-linecap="round"/><line x1="147.0" y1="132.0" x2="140.0" y2="132.0" stroke="#2a1b13" stroke-width="3.4" stroke-linecap="round"/><line x1="154.8" y1="103.0" x2="148.7" y2="99.5" stroke="#2a1b13" stroke-width="2" stroke-linecap="round"/><line x1="176.0" y1="81.8" x2="172.5" y2="75.7" stroke="#2a1b13" stroke-width="2" stroke-linecap="round"/></g>
+    <line x1="205" y1="132" x2="227.3" y2="160.5" stroke="#2a1b13" stroke-width="5" stroke-linecap="round"/>
+    <line x1="205" y1="132" x2="154.2" y2="137.3" stroke="#2a1b13" stroke-width="3.2" stroke-linecap="round"/>
+    <circle cx="205" cy="132" r="5.325" fill="#2a1b13"/>
+    <circle cx="205" cy="132" r="2.13" fill="#f3dcab"/>
+      <text x="205" y="183" text-anchor="middle" font-family="Baskerville, Georgia, serif" font-weight="700" font-size="15" fill="#7a4530" letter-spacing="2">4:44</text>
+      <path d="M205 31 V17 L188 24 L205 31 L222 24Z" fill="url(#brassGrad)" stroke="#2a1b13" stroke-width="2.5"/>
+      <path d="M140 71 Q125 54 122 34 M190 39 Q177 30 166 31 M216 39 Q232 30 244 31 M270 72 Q293 57 301 36" fill="none" stroke="#e5c38a" stroke-width="3" stroke-linecap="round" opacity=".7"/>
+    </g>
+    <g transform="translate(273 126) rotate(27)">
+      <path d="M0 -43 Q19 -27 8 -5 L-2 11 L-6 1 Q-17 -20 0 -43Z" fill="#ffcf72" opacity=".8"/>
+      <path d="M0 -24 Q10 -14 5 0 L0 6 Q-8 -8 0 -24Z" fill="#fff0b1"/>
+    </g>
+    <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M264 60 L277 51 L286 63 L278 75 L263 70 Z" fill="#ffdf91" stroke="#2a1b13" stroke-width="2.2"/>
+      <path d="M266 68 L240 49 M270 73 L236 69 M278 82 L254 106 M290 113 L267 126 M302 151 L280 153 M307 177 L284 176" stroke="#ffe6a1" stroke-width="3.2"/>
+      <path d="M263 62 L244 56 M283 68 L301 49 M293 119 L310 105" stroke="#f39a4a" stroke-width="2"/>
+    </g>
+    <g fill="#ffe3a0">
+      <path d="M301 182 l3 7 7 3 -7 3 -3 7 -3 -7 -7 -3 7 -3Z"/>
+      <circle cx="254" cy="20" r="2.5"/><circle cx="316" cy="126" r="2.2"/><circle cx="127" cy="172" r="2"/><circle cx="99" cy="94" r="1.8"/>
+      <path d="M105 124 l2 5 5 2 -5 2 -2 5 -2 -5 -5 -2 5 -2Z"/>
+    </g>
+    <path d="M163 87 Q158 76 169 71 M250 57 Q262 62 255 74" fill="none" stroke="#ffe1a0" stroke-width="2.4" stroke-linecap="round" opacity=".5"/></g>
+      <rect x="34" y="92" width="412" height="288" fill="none" stroke="#000" stroke-width="14" opacity=".16"/>
+    </g>
+    <rect x="34" y="92" width="412" height="288" rx="16" fill="none" stroke="#9c7846" stroke-width="4"/>
+    <rect x="40" y="98" width="400" height="276" rx="12" fill="none" stroke="#f3d8a4" stroke-width="1" opacity=".44"/>
+    <g filter="url(#dropShadow)" transform="translate(383 334)">
+    <circle r="39" fill="#1b1611" stroke="url(#gold)" stroke-width="4.5"/>
+    <circle r="32" fill="rgba(10,8,6,.46)" stroke="rgba(135,205,195,.7)" stroke-width="1.4"/>
+    <g transform="translate(-12 -29)"><g transform="scale(0.750)" fill="none" stroke="#96d4c8" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="9.5" cy="17" r="6.5"/><circle cx="22.5" cy="17" r="6.5"/><path d="M9.5 12 V17 L13 19 M22.5 12 V18 L25.5 19.3"/></g></g>
+    <text x="0" y="25" text-anchor="middle" font-family="Songti SC, STSong, serif" font-weight="700" font-size="28" fill="#c9f0e6" letter-spacing=".5">焊</text>
+  </g>
+
+    <!-- point medallion -->
+    <g filter="url(#dropShadow)">
+      <circle cx="64" cy="122" r="39" fill="#231811" stroke="url(#gold)" stroke-width="5"/>
+      <circle cx="64" cy="122" r="32" fill="none" stroke="#e4c17d" stroke-width="1.2" opacity=".68"/>
+      <circle cx="64" cy="122" r="30" fill="none" stroke="#0c0805" stroke-width="1" opacity=".7"/>
+    </g>
+    <text x="64" y="140" text-anchor="middle" font-family="Baskerville, Cochin, Georgia, serif" font-weight="700" font-size="53" fill="#f8e4b7">4</text>
+    <text x="64" y="154" text-anchor="middle" font-family="Songti SC, STSong, serif" font-weight="600" font-size="9" fill="#cba86e" letter-spacing="2">基 点</text>
+
+    <!-- rarity seal / serial -->
+    <g>
+      <rect x="374" y="103" width="66" height="22" rx="11" fill="#1c1511" stroke="#74a9b5" stroke-width="1.5"/>
+      <circle cx="386" cy="114" r="3.4" fill="#74a9b5"/>
+      <text x="391" y="118.5" font-family="Songti SC, STSong, serif" font-weight="700" font-size="12.5" fill="#74a9b5" letter-spacing="1.4">稀有</text>
+      <text x="437" y="144" text-anchor="end" font-family="Baskerville, Cochin, Georgia, serif" font-weight="700" font-size="15" fill="#e6c58e" letter-spacing="1.2">No. 10</text>
+    </g>
+
+    <!-- effect panel：timing + icon tokens + big numbers -->
+    <g filter="url(#dropShadow)">
+      <rect x="39" y="392" width="402" height="200" rx="13" fill="#101c19" stroke="url(#gold)" stroke-width="2.6"/>
+      <rect x="46" y="399" width="388" height="186" rx="9" fill="none" stroke="rgba(236,204,147,.2)" stroke-width="1"/>
+      <rect x="52" y="407" width="66" height="25" rx="5" fill="#d2aa65"/>
+      <text x="85" y="425" text-anchor="middle" font-family="Songti SC, STSong, serif" font-weight="800" font-size="15.5" fill="#21150a" letter-spacing="2">落子</text>
+      <text x="128" y="425" font-family="Baskerville, Cochin, Georgia, serif" font-weight="600" font-size="11" fill="#b59a6d" letter-spacing="2.2">FIELD EFFECT</text>
+      <g>
+      <rect x="50" y="467" width="380" height="50" rx="7" fill="#1c302c" stroke="rgba(135,205,195,.7)" stroke-width="1.4"/>
+      <rect x="50" y="467" width="4" height="50" rx="2" fill="#96d4c8" opacity=".75"/>
+      <g transform="translate(64 476)"><g transform="scale(1.000)" fill="none" stroke="#96d4c8" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="9.5" cy="17" r="6.5"/><circle cx="22.5" cy="17" r="6.5"/><path d="M9.5 12 V17 L13 19 M22.5 12 V18 L25.5 19.3"/></g></g>
+      <text x="106" y="499" font-family="Songti SC, STSong, Noto Serif CJK SC, serif" font-weight="600" font-size="17.5" fill="#c9f0e6" letter-spacing=".5">所在行 / 列 恰好两张 4</text>
+      <text x="420" y="502" text-anchor="end" font-family="Songti SC, STSong, serif" font-weight="700" font-size="28" fill="#c9f0e6" letter-spacing=".4">焊死</text>
+    </g>
+      <text x="240" y="581" text-anchor="middle" font-family="Songti SC, STSong, serif" font-weight="600" font-size="15.5" fill="#d6c4a5" letter-spacing=".8">本局不再触发过载爆表</text>
+    </g>
+
+    <g transform="translate(240 608)">
+    <path d="M36 0 H150 M294 0 H408" fill="none" stroke="#967344" stroke-width="1.2" opacity=".65"/>
+    <circle cx="166" cy="0" r="2.2" fill="#997649"/><circle cx="314" cy="0" r="2.2" fill="#997649"/>
+    <g transform="translate(0 0) rotate(4)" opacity="0.85">
+    <path d="M8.3 -1.5 L8.4 0.9 L6.9 1.3 L6.5 2.5 L6.9 4.8 L5.3 6.5 L3.9 5.8 L2.9 6.4 L1.5 8.3 L-0.9 8.4 L-1.3 6.9 L-2.5 6.5 L-4.8 6.9 L-6.5 5.3 L-5.8 3.9 L-6.4 2.9 L-8.3 1.5 L-8.4 -0.9 L-6.9 -1.3 L-6.5 -2.5 L-6.9 -4.8 L-5.3 -6.5 L-3.9 -5.8 L-2.9 -6.4 L-1.5 -8.3 L0.9 -8.4 L1.3 -6.9 L2.5 -6.5 L4.8 -6.9 L6.5 -5.3 L5.8 -3.9 L6.4 -2.9 Z" fill="none" stroke="#957141" stroke-width="1.2" stroke-linejoin="round"/>
+    <circle r="3.9" fill="none" stroke="#957141" stroke-width="1"/>
+    <circle r="1.3" fill="#957141" stroke="#957141" stroke-width="1"/>
+  </g>
+  </g>
+    <text x="240" y="631" text-anchor="middle" font-family="Songti SC, STSong, serif" font-weight="700" font-size="14.5" fill="#6d4d2c" letter-spacing="2">四四流核心</text>
+    <text x="240" y="651" text-anchor="middle" font-family="Songti SC, STSong, serif" font-weight="600" font-size="9.5" fill="#87643e" letter-spacing="2.6">本初港 · 风物志 · 西堤街</text>
+    <g transform="translate(240 661)" opacity=".55"><g transform="translate(0 0) rotate(4)" opacity="1">
+    <path d="M5.9 -1.1 L6.0 0.6 L4.9 0.9 L4.7 1.8 L4.9 3.4 L3.8 4.7 L2.8 4.1 L2.1 4.6 L1.1 5.9 L-0.6 6.0 L-0.9 4.9 L-1.8 4.7 L-3.4 4.9 L-4.7 3.8 L-4.1 2.8 L-4.6 2.1 L-5.9 1.1 L-6.0 -0.6 L-4.9 -0.9 L-4.7 -1.8 L-4.9 -3.4 L-3.8 -4.7 L-2.8 -4.1 L-2.1 -4.6 L-1.1 -5.9 L0.6 -6.0 L0.9 -4.9 L1.8 -4.7 L3.4 -4.9 L4.7 -3.8 L4.1 -2.8 L4.6 -2.1 Z" fill="none" stroke="#80613d" stroke-width="1" stroke-linejoin="round"/>
+    <circle r="2.8" fill="none" stroke="#80613d" stroke-width="1"/>
+    <circle r="0.9" fill="#80613d" stroke="#80613d" stroke-width="1"/>
+  </g></g>
+  </svg>

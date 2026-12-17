@@ -1,0 +1,22 @@
+{
+  "name": "sichenfangcun",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "司辰方寸 · 4:44 — 黄铜齿轮与晒纸风物的九宫对战牌桌",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 4173 --strictPort",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 4174 --strictPort",
+    "cards": "node scripts/generate-cards.mjs",
+    "test": "node --test tests/engine.test.mjs tests/ai.test.mjs",
+    "qa": "node scripts/qa.mjs"
+  },
+  "dependencies": {
+    "three": "0.186.1"
+  },
+  "devDependencies": {
+    "playwright": "1.62.0",
+    "vite": "^7.1.5"
+  }
+}

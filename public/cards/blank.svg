@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="1020" viewBox="0 0 480 680">
+    <defs>
+      <linearGradient id="ashPaper" x1="0" y1="0" x2=".8" y2="1">
+        <stop offset="0" stop-color="#d7cbb5"/><stop offset=".5" stop-color="#b8aa93"/><stop offset="1" stop-color="#8e806d"/>
+      </linearGradient>
+      <radialGradient id="ashStain" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#493e33" stop-opacity=".35"/><stop offset="1" stop-color="#493e33" stop-opacity="0"/></radialGradient>
+      <filter id="ashShadow" x="-30%" y="-30%" width="160%" height="170%"><feDropShadow dx="0" dy="6" stdDeviation="7" flood-color="#050403" flood-opacity=".5"/></filter>
+      <pattern id="ashSpeck" width="38" height="38" patternUnits="userSpaceOnUse"><circle cx="7" cy="11" r="1.2" fill="#4e4234" opacity=".22"/><circle cx="26" cy="29" r=".8" fill="#4e4234" opacity=".18"/><circle cx="17" cy="5" r="1.4" fill="#f2eadb" opacity=".25"/></pattern>
+      <clipPath id="ashClip"><path d="M47 28 Q113 22 171 29 Q240 19 301 30 Q373 24 433 32 Q440 96 432 153 Q442 231 433 300 Q441 402 434 473 Q442 563 433 646 Q361 653 288 646 Q206 656 132 646 Q87 651 45 643 Q52 559 44 488 Q50 400 42 328 Q51 242 43 172 Q51 91 47 28Z"/></clipPath>
+    </defs>
+    <rect width="480" height="680" rx="24" fill="#17120e"/>
+    <g filter="url(#ashShadow)">
+      <path d="M47 28 Q113 22 171 29 Q240 19 301 30 Q373 24 433 32 Q440 96 432 153 Q442 231 433 300 Q441 402 434 473 Q442 563 433 646 Q361 653 288 646 Q206 656 132 646 Q87 651 45 643 Q52 559 44 488 Q50 400 42 328 Q51 242 43 172 Q51 91 47 28Z" fill="url(#ashPaper)" stroke="#4d4237" stroke-width="3"/>
+    </g>
+    <g clip-path="url(#ashClip)">
+      <rect width="480" height="680" fill="url(#ashSpeck)"/>
+      <ellipse cx="110" cy="515" rx="170" ry="140" fill="url(#ashStain)"/>
+      <ellipse cx="385" cy="140" rx="130" ry="100" fill="url(#ashStain)" opacity=".7"/>
+      <path d="M50 70 Q210 44 443 85 M38 510 Q199 477 438 535 M58 592 Q223 625 431 580" fill="none" stroke="#5e5142" stroke-width="1.8" opacity=".32"/>
+      <path d="M318 22 L276 238 L326 214 L365 252 L343 20Z" fill="#f0e6d3" opacity=".28"/>
+      <path d="M62 306 Q94 135 231 110 Q390 86 438 280 Q330 186 237 224 Q143 260 62 306Z" fill="#5e5142" opacity=".13"/>
+      <g opacity=".18" stroke="#3c3228" fill="none">
+        <circle cx="240" cy="338" r="132" stroke-width="2"/>
+        <circle cx="240" cy="338" r="118" stroke-width="9" stroke-dasharray="4 15"/>
+        <circle cx="240" cy="338" r="96" stroke-width="1.2" stroke-dasharray="2 10"/>
+        <path d="M240 204 V472 M106 338 H374" stroke-width="1.2"/>
+      </g>
+      <path d="M155 344 Q240 333 325 344" stroke="#2e251d" stroke-width="15" stroke-linecap="round" opacity=".68"/>
+      <path d="M162 341 Q240 331 318 341" stroke="#d8ccb7" stroke-width="2.2" stroke-linecap="round" opacity=".5"/>
+      <path d="M405 53 Q429 92 415 116 Q446 112 438 57Z" fill="#e3d8c4" opacity=".22"/>
+      <g fill="#3e3327" opacity=".38">
+        <circle cx="78" cy="82" r="9"/><circle cx="92" cy="97" r="5"/><circle cx="72" cy="109" r="3"/>
+        <circle cx="403" cy="570" r="11"/><circle cx="386" cy="557" r="5"/><circle cx="414" cy="549" r="4"/>
+      </g>
+    </g>
+    <text x="240" y="444" text-anchor="middle" font-family="Songti SC, STSong, serif" font-weight="700" font-size="22" fill="#3d3328" letter-spacing="8" opacity=".72">空白废纸</text>
+    <text x="240" y="478" text-anchor="middle" font-family="Baskerville, Cochin, Georgia, serif" font-size="17" fill="#4c4034" letter-spacing="4" opacity=".6">0 · ASH PAPER</text>
+    <g stroke="#4c4034" fill="none" stroke-width="1.4" opacity=".4">
+      <path d="M32 32 H64 M32 32 V60 M448 32 H416 M448 32 V60 M32 648 H64 M32 648 V620 M448 648 H416 M448 648 V620"/>
+    </g>
+  </svg>

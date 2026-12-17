@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#100b08" />
+    <meta
+      name="description"
+      content="《司辰方寸》4:44 —— 黄铜齿轮与晒纸风物的九宫对战牌戏。九格方寸，六线锅炉，在四点四十四分把对手的大牌裁成空白废纸。"
+    />
+    <title>司辰方寸 · 4:44</title>
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div id="app" class="is-booting">
+      <!-- ============================== 对局场景 ============================== -->
+      <div id="scene-shell" aria-label="司辰方寸牌桌">
+        <canvas id="scene" aria-label="实时 3D 牌桌：3×3 黄铜九宫与六块压力表"></canvas>
+        <div class="scene-vignette" aria-hidden="true"></div>
+        <div class="scene-beam" aria-hidden="true"></div>
+        <div id="grain-overlay" aria-hidden="true"></div>
+
+        <div id="board-overlay">
+          <div id="cell-layer"></div>
+          <div id="weight-layer" aria-hidden="true"></div>
+          <div id="gauge-layer"></div>
+          <div id="float-layer" aria-hidden="true"></div>
+        </div>
+
+        <div id="flash-layer" aria-hidden="true"></div>
+
+        <header id="topbar">
+          <div class="hud-brand">
+            <div class="brand-line">
+              <span class="brand-seal" aria-hidden="true">司</span>
+              <h2>司辰方寸</h2>
+            </div>
+          </div>
+
+          <div class="round-plaque" aria-live="polite">
+            <span class="plaque-fan left" aria-hidden="true"></span>
+            <span class="plaque-fan right" aria-hidden="true"></span>
+            <div class="round-inner">
+              <span class="round-small" id="round-label">第 1 手 · 红方落子</span>
+              <strong class="round-big" id="turn-label">你的回合</strong>
+              <span class="round-mini" id="phase-label" hidden></span>
+            </div>
+          </div>
+
+          <div class="tally-wrap">
+            <div class="tally-plate" id="tally" aria-label="实时战线比分">
+              <div class="tally-side red">
+                <span class="tally-role">红</span>
+                <strong id="tally-red">0</strong>
+              </div>
+              <span class="tally-colon" aria-hidden="true">:</span>
+              <div class="tally-side blue">
+                <strong id="tally-blue">0</strong>
+                <span class="tally-role">蓝</span>
+              </div>
+            </div>
+            <div class="foe-hand" id="foe-hand" aria-label="对方暗牌">
+              <div class="foe-backs" id="foe-backs"></div>
+              <span id="foe-hand-label" class="sr-only">守夜人 · 5 张暗牌</span>
+            </div>
+            <div class="tool-row" aria-label="快捷操作">
+              <button class="icon-util" id="btn-rules" type="button" title="规则书" aria-label="打开规则书">?</button>
+              <button class="icon-util" id="btn-log" type="button" title="街坊絮语" aria-label="显示或隐藏对局记录" aria-expanded="false">≡</button>
+              <button class="icon-util" id="btn-sound" type="button" title="音效开关" aria-label="切换音效">
+                <span aria-hidden="true" id="sound-glyph">♪</span>
+                <span id="sound-label" class="sr-only">音效 · 开</span>
+              </button>
+              <div class="menu-wrap">
+                <button class="icon-util" id="btn-menu" type="button" title="更多" aria-label="更多选项" aria-expanded="false" aria-controls="tool-menu">⋯</button>
+                <div id="tool-menu" class="tool-menu" hidden>
+                  <button id="btn-restart" type="button">重新开局</button>
+                  <button id="btn-to-title" type="button">回到封面</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </header>
+
+        <aside id="left-rail" aria-label="后手道具与对局记录">
+          <section id="clamp-widget" class="rail-panel clamp-panel" aria-live="polite">
+            <div class="clamp-main">
+              <div class="clamp-icon" aria-hidden="true">
+                <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M15 10v30a8 8 0 0 0 8 8h18a8 8 0 0 0 8-8V25" />
+                  <path d="M15 19h10M39 19h10M17 42h10M39 42h10" />
+                  <path d="M32 9v34M26 15h12M27 49h10" />
+                  <circle cx="32" cy="9" r="3" fill="currentColor" />
+                  <circle cx="32" cy="41" r="3" fill="currentColor" />
+                  <path d="M49 33l7-4v11l-7-4" />
+                </svg>
+              </div>
+              <div class="clamp-copy">
+                <strong>黄铜微调夹</strong>
+                <p id="clamp-owner-line">蓝方持有 · 尚未使用</p>
+              </div>
+              <span class="clamp-indicator" id="clamp-indicator" aria-hidden="true">未用</span>
+            </div>
+            <div class="clamp-actions" id="clamp-actions" hidden>
+              <button class="clamp-btn plus" type="button" data-clamp-sign="2"><b>+2</b><span>增压</span></button>
+              <button class="clamp-btn minus" type="button" data-clamp-sign="-2"><b>−2</b><span>泄压</span></button>
+            </div>
+          </section>
+
+          <section class="rail-panel log-panel">
+            <div class="rail-heading">
+              <span class="rail-kicker">街坊絮语 · TABLE TALK</span>
+              <span class="log-dot" aria-hidden="true"></span>
+            </div>
+            <ol id="log-list" class="log-list" aria-live="polite"></ol>
+            <p class="log-empty" id="log-empty">牌还没落，茶已经沏好了。</p>
+          </section>
+        </aside>
+
+        <div id="event-banner" class="event-banner" aria-live="assertive">
+          <span id="banner-kicker">OVERLOAD</span>
+          <strong id="banner-title">4:44 过载裁剪</strong>
+        </div>
+
+        <div id="prompt-bar" class="prompt-bar" hidden>
+          <span id="prompt-text"></span>
+          <div id="prompt-actions" class="prompt-actions"></div>
+        </div>
+      </div>
+
+      <!-- ============================== 手牌坞 ============================== -->
+      <footer id="hand-dock" aria-label="你的手牌">
+        <div class="dock-crease" aria-hidden="true"></div>
+        <div class="dock-left">
+          <div class="dock-player">
+            <span class="side-gem red" id="human-side-dot" aria-hidden="true"></span>
+            <div class="dock-player-copy">
+              <span class="dock-overline sr-only" id="human-role-en">YOUR HAND · RED</span>
+              <strong id="human-role-label">红方 · 先手</strong>
+            </div>
+          </div>
+          <div class="hand-meta">
+            <span id="hand-count">手牌 5 / 5</span>
+            <span id="deck-count" class="sr-only">牌库 3 张</span>
+          </div>
+        </div>
+
+        <div id="hand-area">
+          <div id="hand-cards" role="group" aria-label="手牌列表"></div>
+        </div>
+
+        <div class="dock-right">
+          <p id="hint-text">点选一张手牌，再点击棋盘空槽落子。</p>
+        </div>
+      </footer>
+
+      <!-- ============================== 标题画面 ============================== -->
+      <section id="screen-title" aria-label="司辰方寸 · 封面">
+        <div class="title-backdrop" aria-hidden="true"></div>
+        <div class="title-scrim" aria-hidden="true"></div>
+        <div class="title-grain" aria-hidden="true"></div>
+        <div class="title-frame">
+          <div class="title-topline">
+            <span class="orn-rule"></span>
+            <span>本初港 · 西堤街 · 风物牌戏</span>
+            <span class="orn-rule"></span>
+          </div>
+
+          <div class="title-main">
+            <div class="title-kicker">
+              <span class="red-seal">四四</span>
+              <span>THE HOUR OF BRASS · 4:44</span>
+            </div>
+            <h1 class="title-logo" aria-label="司辰方寸">
+              <span>司</span><span>辰</span><span>方</span><span>寸</span>
+            </h1>
+            <div class="title-sub">
+              <span class="num">4</span><i>:</i><span class="num">4</span><span class="num">4</span>
+              <span class="sub-rule" aria-hidden="true"></span>
+              <span class="sub-cn">过载裁剪之刻</span>
+            </div>
+            <p class="title-lede">
+              九格方寸，六线锅炉。<br />
+              在黄铜与晒纸之间，把对手的大牌焊进四点四十四分。
+            </p>
+            <div class="title-actions">
+              <button id="btn-start" class="btn btn-primary btn-large" type="button">
+                <span class="btn-main">落座开局</span>
+                <span class="btn-sub">ENTER THE TABLE <i>→</i></span>
+              </button>
+              <button id="btn-codex-title" class="btn btn-ghost" type="button">翻阅十五风物</button>
+              <button id="btn-rules-title" class="btn btn-text" type="button">先读规则书 <span>→</span></button>
+            </div>
+            <div class="title-meta">
+              <span><b>3×3</b> 九宫格</span>
+              <i></i>
+              <span><b>15</b> 张原型风物</span>
+              <i></i>
+              <span><b>≈ 45s</b> 一局</span>
+            </div>
+          </div>
+
+          <aside class="title-aside" aria-hidden="true">
+            <div class="aside-vertical">
+              <span>西堤街坊俗称</span>
+              <strong>打四四</strong>
+              <em>·</em>
+              <strong>夹晒纸</strong>
+            </div>
+            <div class="title-compass">
+              <div class="compass-ring ring-a"></div>
+              <div class="compass-ring ring-b"></div>
+              <div class="compass-ring ring-c"></div>
+              <div class="compass-core"><span>辰</span><small>六线</small></div>
+            </div>
+            <blockquote>
+              “九格为方，六线为辰。<br />先手落五子，后手得铜夹。”
+              <cite>— 本初港口述 · 卷三</cite>
+            </blockquote>
+          </aside>
+
+          <div class="title-footer">
+            <span>九宫格 · 十五张原型风物 · 单局约 45 秒</span>
+            <span>RULEBOOK v1.0 <i>/</i> PROTOTYPE TABLE</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================== 牌组构筑 ============================== -->
+      <section id="screen-setup" class="over-modal" aria-label="牌组构筑" hidden>
+        <div class="modal-veil setup-veil" aria-hidden="true"></div>
+        <div class="over-panel setup-panel">
+          <header class="over-header">
+            <div>
+              <span class="over-kicker">DECK FORGE · 牌组构筑</span>
+              <h2>挑八件风物，落一桌好局。</h2>
+              <p>八张卡组 · 随机抽五 · 同名限带一张</p>
+            </div>
+            <button class="icon-btn" id="btn-setup-close" type="button" aria-label="关闭牌组构筑">✕</button>
+          </header>
+
+          <div class="setup-body">
+            <div class="setup-left">
+              <div class="setup-toolbar">
+                <div class="deck-count-display">
+                  <span>我的卡组</span>
+                  <strong><b id="selected-count">8</b> / 8</strong>
+                  <small id="setup-hint">再从下方增减风物</small>
+                </div>
+                <div class="toolbar-actions">
+                  <button class="chip-btn" id="btn-random-deck" type="button">随机补满</button>
+                  <button class="chip-btn" id="btn-recommended-deck" type="button">推荐构筑</button>
+                  <button class="chip-btn" id="btn-clear-deck" type="button">清空</button>
+                </div>
+              </div>
+              <div class="deck-grid" id="deck-grid" role="group" aria-label="十五张风物卡"></div>
+            </div>
+
+            <aside class="setup-right">
+              <div class="setup-section">
+                <span class="side-title">你坐哪一边？</span>
+                <div class="side-select" role="radiogroup" aria-label="选择阵营与先后手">
+                  <label class="side-option red">
+                    <input type="radio" name="player-side" value="red" checked />
+                    <span class="side-radio"></span>
+                    <span class="side-option-copy">
+                      <strong>执红 · 先手</strong>
+                      <small>先落五子；对方自带微调夹。</small>
+                    </span>
+                  </label>
+                  <label class="side-option blue">
+                    <input type="radio" name="player-side" value="blue" />
+                    <span class="side-radio"></span>
+                    <span class="side-option-copy">
+                      <strong>执蓝 · 后手</strong>
+                      <small>少落一子；自带一次 <b>±2</b> 铜夹。</small>
+                    </span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="setup-section deck-summary-section">
+                <div class="summary-heading"><span class="side-title">已选八件</span><span id="summary-points">32 基点</span></div>
+                <div id="deck-summary" class="deck-summary"></div>
+              </div>
+
+              <div class="setup-footer">
+                <button class="btn btn-primary btn-wide" id="btn-begin-match" type="button">
+                  <span class="btn-main">落座 · 开牌</span>
+                  <span class="btn-sub">SHUFFLE &amp; BEGIN <i>→</i></span>
+                </button>
+                <p class="setup-note">对手：雾港守夜人 · 另一套八张风物</p>
+              </div>
+            </aside>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================== 规则与图鉴 ============================== -->
+      <section id="screen-rules" class="over-modal" aria-label="规则书与风物图鉴" hidden>
+        <div class="modal-veil rules-veil" aria-hidden="true"></div>
+        <div class="over-panel rules-panel">
+          <header class="over-header">
+            <div>
+              <span class="over-kicker">THE BRASS LEDGER · 司辰方寸</span>
+              <h2>四时四十四分，六条战线一同报时。</h2>
+            </div>
+            <button class="icon-btn" id="btn-rules-close" type="button" aria-label="关闭规则书">✕</button>
+          </header>
+          <div class="rule-tabs" role="tablist" aria-label="规则书分栏">
+            <button class="rule-tab is-active" data-tab="rules" type="button" role="tab" aria-selected="true">核心规则</button>
+            <button class="rule-tab" data-tab="codex" type="button" role="tab" aria-selected="false">十五风物图鉴</button>
+          </div>
+          <div class="rules-scroll" id="rules-scroll">
+            <div id="rules-pane" class="tab-pane" role="tabpanel"></div>
+            <div id="codex-pane" class="tab-pane" role="tabpanel" hidden></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================== 终局裁定 ============================== -->
+      <section id="screen-result" class="over-modal" aria-label="终局裁定" hidden>
+        <div class="modal-veil result-veil" aria-hidden="true"></div>
+        <div class="over-panel result-panel">
+          <div id="result-pane" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <!-- ============================== 共享浮层 ============================== -->
+      <div id="tooltip" class="tooltip" role="tooltip" hidden></div>
+      <div id="toast" class="toast" role="status" aria-live="polite"></div>
+      <div id="sr-live" class="sr-only" aria-live="polite"></div>
+
+      <div id="boot-cover" class="boot-cover">
+        <div class="boot-mark">
+          <span class="boot-ring"></span>
+          <span class="boot-glyph">辰</span>
+        </div>
+        <div class="boot-copy">
+          <strong>司辰方寸</strong>
+          <span>正在给黄铜压力表上弦…</span>
+        </div>
+      </div>
+
+      <div id="fatal-error" class="fatal-error" hidden>
+        <h2>牌桌没能摆开。</h2>
+        <p id="fatal-error-text">请刷新页面重试；如果仍然不行，请换一个支持 WebGL 的浏览器。</p>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
