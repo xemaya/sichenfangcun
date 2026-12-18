@@ -161,14 +161,14 @@ test('调阀：横嘴改行、竖嘴改列、四向改两线', () => {
   board(s, []);
   r = playCard(s, { cardId: '11', cell: 4 });
   assert.equal(r.state.thresholds.r1, 14);
-  assert.equal(r.state.thresholds.c1, 17);
+  assert.equal(r.state.thresholds.c1, 16);
 
   s = fresh();
   hand(s, 'red', ['12']);
   board(s, []);
   r = playCard(s, { cardId: '12', cell: 4 });
-  assert.equal(r.state.thresholds.r1, 18);
-  assert.equal(r.state.thresholds.c1, 18);
+  assert.equal(r.state.thresholds.r1, 16);
+  assert.equal(r.state.thresholds.c1, 16);
 });
 
 test('调阀降阈后立即结算裁剪', () => {

@@ -209,7 +209,7 @@
     <circle r="61" fill="#1b130d" stroke="url(#verbBrass)" stroke-width="3.4"/>
     <circle r="49" fill="none" stroke="#d8b16f" stroke-width="1.1" opacity=".58"/>
     <text x="0" y="10" text-anchor="middle" font-family="Baskerville, Cochin, Georgia, serif" font-size="50" fill="#f4d9a7">±</text>
-      <text x="0" y="42" text-anchor="middle" font-family="Baskerville, Cochin, Georgia, serif" font-weight="700" font-size="27" fill="#d8b16f">+3</text>
+      <text x="0" y="42" text-anchor="middle" font-family="Baskerville, Cochin, Georgia, serif" font-weight="700" font-size="27" fill="#d8b16f">+2</text>
   </g>
 
   <g transform="translate(422 340) rotate(90) scale(1.1)" filter="url(#verbShadow)">

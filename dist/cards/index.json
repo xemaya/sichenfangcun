@@ -6,7 +6,7 @@
       "row": 2,
       "col": 7,
       "verb": "valve",
-      "n": 3,
+      "n": 2,
       "dirs": [
         "up",
         "right",
@@ -97,7 +97,7 @@
       "row": 8,
       "col": 4,
       "verb": "value",
-      "n": 3,
+      "n": 2,
       "dirs": [
         "right"
       ],
@@ -124,7 +124,7 @@
       "row": 4,
       "col": 6,
       "verb": "valve",
-      "n": 4,
+      "n": 2,
       "dirs": [
         "left",
         "right"
@@ -137,7 +137,7 @@
       "row": 5,
       "col": 7,
       "verb": "valve",
-      "n": 3,
+      "n": 2,
       "dirs": [
         "up"
       ],
@@ -149,7 +149,7 @@
       "row": 4,
       "col": 8,
       "verb": "valve",
-      "n": 4,
+      "n": 2,
       "dirs": [
         "up",
         "right",
@@ -164,7 +164,7 @@
       "row": 5,
       "col": 7,
       "verb": "valve",
-      "n": -3,
+      "n": -2,
       "dirs": [
         "up",
         "down"

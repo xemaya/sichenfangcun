@@ -297,8 +297,8 @@ function buildMatchRuleOptions() {
 
 const ACTION_HINT = {
   rotate: '相邻牌两数互换',
-  value: '相邻牌两数 ±N',
-  valve: '行/列红线 ±N',
+  value: '相邻牌两数 ±2',
+  valve: '行/列红线 ±2',
 };
 
 function rulesMarkup() {
@@ -324,7 +324,7 @@ function rulesMarkup() {
   return `
     <div class="rules-hero rules-hero--compact">
       <div class="rules-quote">
-        <span class="rq-small">《四四戏》核心规则书 v2.2 · 一屏读完</span>
+        <span class="rq-small">《四四戏》核心规则书 v2.3 · 一屏读完</span>
         <h3>九格落满，点数定局。</h3>
         <p>每张牌只看两处：<b>右上数字加横行</b>、<b>左下数字加纵列</b>。落子时按中央动词与铜嘴方向触发一次；标准局裁成 0 点空白废纸，<b>死灰局</b>才烧成 3/3 死灰并向四邻溅射。</p>
       </div>
