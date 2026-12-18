@@ -34,6 +34,7 @@ import {
   describeEvents,
   isProtected,
   legalPlayActions,
+  livePoints,
   liveTally,
   makeRng,
   otherColor,
@@ -167,6 +168,7 @@ let busy = false;
 let actionEpoch = 0;
 
 let selectedCardId = null;
+let selectedRotation = 0;
 let clampMode = null; // {sign, origin}
 let previewPlay = null;
 let previewClamp = null;
@@ -301,9 +303,9 @@ function rulesMarkup() {
   return `
     <div class="rules-hero rules-hero--compact">
       <div class="rules-quote">
-        <span class="rq-small">《四四戏》核心规则书 v1.4 · 一屏读完</span>
-        <h3>九格落满，六线定局。</h3>
-        <p>一张牌只看三处：<b>左上气压</b>、<b>右上动作</b>、<b>四边铜嘴</b>。铜嘴朝哪边，落子就影响哪边——不用再选目标。九格落满，赢下更多战线的一方胜出。</p>
+        <span class="rq-small">《四四戏》核心规则书 v1.5 · 一屏读完</span>
+        <h3>九格落满，点数定局。</h3>
+        <p>一张牌只看三处：<b>左上气压</b>、<b>右上动作</b>、<b>四边铜嘴</b>。铜嘴朝哪边，落子就影响哪边——不用再选目标。九格落满后，只比双方存活牌的点数和。</p>
       </div>
       <div class="rules-facts">${factsHtml}</div>
     </div>
@@ -319,7 +321,7 @@ function rulesMarkup() {
       </div>
       <div class="rule-step">
         <span class="step-no">3</span>
-        <div><h4>终局</h4><p>九格填满，逐条比较红蓝点数，<b>赢线多者胜</b>。赢线打平，再比盘面存活牌横/竖较高的身价总和。</p></div>
+        <div><h4>终局</h4><p>九格填满，比较双方<b>存活牌点数和</b>：每张牌取它横/竖较高的一面；白牌取当前朝向的数字。点数多者胜，相同则作和。</p></div>
       </div>
     </div>
 
@@ -329,10 +331,10 @@ function rulesMarkup() {
     <div class="rule-notes">
       <span><b>14</b> 默认红线；超过才爆，等于安全。</span>
       <span>被裁的牌变 0 点废纸，<b>仍占格</b>，不能再落子。</span>
-      <span>蓝方有一次 <b>±2 铜夹</b>；落子前随时可拨。</span>
+      <span>胜负只看<b>存活牌点数和</b>；战线只影响压力表。</span>
     </div>
 
-    <p class="rule-footnote">更细的结算口径：先结算落子或用夹所在线（先横后纵），再按 R1→R3、C1→C3 逐条处理，每裁一次重算全部六线。防爆栓在爆表时消耗；若本轮无人被裁，该线挂起，不追斩同一张牌。</p>
+    <p class="rule-footnote">更细的结算口径：先结算落子或用夹所在线（先横后纵），再按 R1→R3、C1→C3 逐条处理，每裁一次重算全部六线。防爆栓在爆表时消耗；若本轮无人被裁，该线挂起，不追斩同一张牌。终局只比存活牌点数和，战线胜负仅供读表。</p>
   `;
 }
 
@@ -400,10 +402,10 @@ function updateSetupUI() {
   const picked = CARDS.filter((c) => deck.includes(c.id));
   dom.summaryPoints.textContent = whiteMode ? '1–8' : `${picked.reduce((s, c) => s + c.base, 0)} 基点`;
   if (whiteMode) {
-    dom.deckSummary.innerHTML = WHITE_DECK.map(
-      (id) =>
-        `<div class="summary-row is-white-row"><span class="idx">${id.slice(1)}</span><span class="name">白牌 ${id.slice(1)}</span><span class="pts">${id.slice(1)}<small>点</small></span></div>`,
-    ).join('');
+    dom.deckSummary.innerHTML = WHITE_DECK.map((id) => {
+      const c = getCard(id);
+      return `<div class="summary-row is-white-row"><span class="idx">${id.slice(1)}</span><span class="name">白牌 ${c.base} / ${c.alt}</span><span class="pts">${c.base}<small>横</small></span></div>`;
+    }).join('');
   } else if (picked.length === 0) {
     dom.deckSummary.innerHTML = '<p class="setup-empty">还没挑风物。可以从上方十五件里任选八件，或点“推荐构筑”。</p>';
   } else {
@@ -662,7 +664,7 @@ function refreshTopPlaque() {
 
   if (finished) {
     small = '终局';
-    big = '六线已定';
+    big = '点数已定';
   } else if (busy) {
     if (aiTurn) {
       small = `第 ${total} 手`;
@@ -829,15 +831,21 @@ function refreshGuidance() {
       : '<button type="button" class="prompt-btn primary" data-prompt-action="end-turn">直接结算</button>';
   } else if (selectedCardId) {
     const card = getCard(selectedCardId);
-    sig = `selected:${selectedCardId}:${state.turnNo}`;
+    sig = `selected:${selectedCardId}:${state.turnNo}:${selectedRotation}`;
     if (card.plain) {
-      hint = '选一个空槽落下数字牌';
-      text = `【白牌 ${card.base}】→ 空槽落子`;
+      const value = selectedRotation ? card.alt : card.base;
+      const other = selectedRotation ? card.base : card.alt;
+      const mode = selectedRotation ? '纵放' : '横放';
+      hint = `当前 ${mode} ${value} 点；R 或“旋转”切换 ${other} 点`;
+      text = `【白牌 ${value} 点 · ${mode}】→ 空槽落子`;
+      actions =
+        `<button type="button" class="prompt-btn rotate" data-prompt-action="rotate-card">⟳ 转到 ${other} 点</button>` +
+        '<button type="button" class="prompt-btn" data-prompt-action="cancel-select">收回</button>';
     } else {
       hint = '选一个空槽，落子即按铜嘴方向结算';
       text = `【${esc(card.keyword)} ${esc(card.faceValue)} · 铜嘴 ${portSymbols(card.ports)}】→ 空槽落子`;
+      actions = '<button type="button" class="prompt-btn" data-prompt-action="cancel-select">收回</button>';
     }
-    actions = '<button type="button" class="prompt-btn" data-prompt-action="cancel-select">收回</button>';
   } else {
     hint = '先选一张手牌';
   }
@@ -852,9 +860,9 @@ function refreshGuidance() {
 
 function refreshTally(snapshot = viewState) {
   if (!snapshot) return;
-  const live = liveTally(snapshot);
-  dom.tallyRed.textContent = String(live.redLines);
-  dom.tallyBlue.textContent = String(live.blueLines);
+  const live = livePoints(snapshot);
+  dom.tallyRed.textContent = String(live.red);
+  dom.tallyBlue.textContent = String(live.blue);
 }
 
 function refreshWeights(snapshot = viewState) {
@@ -909,19 +917,13 @@ function refreshGaugeTickets(stats, { preview = false } = {}) {
     const deltaChip = previewDelta
       ? `<span class="g-delta${d.overloaded ? ' is-danger' : ''}">${previewDelta > 0 ? '+' : '−'}${Math.abs(previewDelta)}</span>`
       : '';
-    const hasCards = d.red + d.blue > 0;
-    const bar = hasCards
-      ? `<i class="gr" style="--n:${d.red}"></i><i class="gb" style="--n:${d.blue}"></i>`
-      : '<i class="gz"></i>';
     card.innerHTML =
-      `<span class="g-row"><b class="g-name">${d.short}</b><b class="g-total${bump}">${d.total}</b>${deltaChip}<small class="g-th${d.threshold > 14 ? ' is-high' : d.threshold < 14 ? ' is-low' : ''}">${d.weld ? '焊' : `/ ${d.threshold}`}</small></span>` +
-      `<span class="g-bar">${bar}</span>`;
+      `<span class="g-row"><b class="g-name">${d.short}</b><b class="g-total${bump}">${d.total}</b>${deltaChip}<small class="g-th${d.threshold > 14 ? ' is-high' : d.threshold < 14 ? ' is-low' : ''}">${d.weld ? '焊' : `/ ${d.threshold}`}</small></span>`;
     gaugePrevTotals[lid] = d.total;
     btn.classList.toggle('danger', Boolean(d.overloaded));
     btn.classList.toggle('is-weld', Boolean(d.weld));
     btn.classList.toggle('is-preview', Boolean(preview));
-    btn.classList.toggle('lead-red', d.red > d.blue);
-    btn.classList.toggle('lead-blue', d.blue > d.red);
+    btn.classList.toggle('is-near', !d.weld && !d.overloaded && d.total >= d.threshold - 3);
   }
   refreshGaugeModes();
 }
@@ -1011,10 +1013,12 @@ function renderHand(snapshot = state) {
   const cards = ids
     .map((id, i) => {
       const c = getCard(id);
+      const face = c.plain && selectedCardId === id && selectedRotation ? '_b' : '';
+      const value = c.plain ? (face ? c.alt : c.base) : c.base;
       return (
-        `<button type="button" class="hand-card" data-card-id="${id}" aria-pressed="false" ` +
-        `aria-label="手牌 ${i + 1}：${esc(c.name)}，${c.base} 点，${esc(c.keyword)}。按数字键 ${i + 1} 选中">` +
-        `<img src="cards/${id}.svg" alt="${esc(c.name)} 卡面" draggable="false" /><span class="hand-key">${i + 1}</span></button>`
+        `<button type="button" class="hand-card${c.plain ? ' is-white-card' : ''}" data-card-id="${id}" data-rotation="${face ? 1 : 0}" aria-pressed="false" ` +
+        `aria-label="手牌 ${i + 1}：${esc(c.name)}，当前 ${value} 点。按数字键 ${i + 1} 选中${c.plain ? '，R 键旋转' : ''}">` +
+        `<img src="cards/${id}${face}.svg" alt="${esc(c.name)} 卡面" draggable="false" /><span class="hand-key">${i + 1}</span></button>`
       );
     })
     .join('');
@@ -1076,10 +1080,11 @@ function portSymbols(ports) {
 function cardTooltipHtml(cardId, { cell = null, inst = null, snapshot = null } = {}) {
   const c = getCard(cardId);
   if (c.plain) {
+    const cur = inst ? ((inst.rotation || 0) % 2 ? c.alt : c.base) : c.base;
     return (
       `<div class="tt-head"><h4 class="tt-name">${esc(c.name)}</h4><span class="tt-rarity">白牌试验</span></div>` +
-      `<div class="tt-stats"><span>点数 <b>${c.base}</b></span><span>没有异能</span></div>` +
-      `<p class="tt-effect">白牌只有数字：落子后会计入所在横行与纵列的压力。</p>`
+      `<div class="tt-stats"><span>当前 <b>${cur}</b> 点</span><span>横放 <b>${c.base}</b> · 纵放 <b>${c.alt}</b></span></div>` +
+      `<p class="tt-effect">白牌只有数字。落子前可以旋转，选择横放或纵放的一面；两面都计入所在横行与纵列。</p>`
     );
   }
   const action = BOILER_ACTIONS[c.action];
@@ -1113,8 +1118,13 @@ function cardTooltipHtml(cardId, { cell = null, inst = null, snapshot = null } =
 }
 
 function cardZoomHtml(cardId, ctx = {}) {
+  const c = getCard(cardId);
+  const rot = c.plain
+    ? (ctx.inst ? (ctx.inst.rotation || 0) : selectedCardId === cardId ? selectedRotation : 0)
+    : 0;
+  const face = c.plain && rot % 2 === 1 ? '_b' : '';
   return (
-    `<div class="zoom-wrap"><div class="zoom-art"><img src="cards/${cardId}.svg" alt="" draggable="false"></div>` +
+    `<div class="zoom-wrap"><div class="zoom-art"><img src="cards/${cardId}${face}.svg" alt="" draggable="false"></div>` +
     `<div class="zoom-text">${cardTooltipHtml(cardId, ctx)}</div></div>`
   );
 }
@@ -1242,6 +1252,7 @@ function clearPreviews() {
 
 function clearAllModes() {
   selectedCardId = null;
+  selectedRotation = 0;
   clampMode = null;
   hoverCell = null;
   clearPreviews();
@@ -1250,11 +1261,13 @@ function clearAllModes() {
 
 function setPlayPreview(cardId, cell) {
   if (busy || !state || state.status !== 'playing' || state.turn !== humanColor) return;
+  const card = getCard(cardId);
+  const rotation = card.plain && cardId === selectedCardId ? selectedRotation : 0;
   let res;
   let traced;
   try {
-    res = playCard(state, { cardId, cell }, { trace: false });
-    traced = playCard(state, { cardId, cell }, { trace: true });
+    res = playCard(state, { cardId, cell, rotation }, { trace: false });
+    traced = playCard(state, { cardId, cell, rotation }, { trace: true });
   } catch (err) {
     /* 非法预演位置（比如格子已满）直接清理 */
     return;
@@ -1269,11 +1282,11 @@ function setPlayPreview(cardId, cell) {
       }
     : null;
   const sameGhost = previewPlay && previewPlay.cardId === cardId && previewPlay.cell === cell && table && table.ghost;
-  if (!sameGhost) {
-    table.showGhost(cardId, cell);
+  if (!sameGhost || previewPlay.rotation !== rotation) {
+    table.showGhost(cardId, cell, rotation);
     table.showPortPreview(cell, cardId, 0);
   }
-  previewPlay = { cardId, cell, state: res.state, cutCells, events, values };
+  previewPlay = { cardId, cell, rotation, state: res.state, cutCells, events, values };
   previewClamp = null;
   applyPreviewVisuals();
 }
@@ -1420,7 +1433,10 @@ function onCellClick(cell) {
     return;
   }
   // 零二次点选：端口已经焊在牌的四边，落子即按端口方向结算。
-  humanPlay({ cardId: selectedCardId, cell });
+  const action = { cardId: selectedCardId, cell };
+  const selCard = getCard(selectedCardId);
+  if (selCard.plain) action.rotation = selectedRotation;
+  humanPlay(action);
 }
 
 /* ------------------------------------------------------------------ */
@@ -1431,6 +1447,7 @@ function selectHandCard(cardId) {
   if (busy || !state || state.status !== 'playing' || state.turn !== humanColor || state.phase !== 'playing' || clampMode) return;
   if (selectedCardId === cardId) {
     selectedCardId = null;
+    selectedRotation = 0;
     clearPreviews();
     sfx.turn();
     renderHand(state);
@@ -1438,6 +1455,7 @@ function selectHandCard(cardId) {
     return;
   }
   selectedCardId = cardId;
+  selectedRotation = 0;
   clearPreviews();
   hideTooltip();
   sfx.select();
@@ -1446,9 +1464,36 @@ function selectHandCard(cardId) {
   refreshCellClasses();
 }
 
+function rotateSelectedCard() {
+  if (busy || !selectedCardId || !state || state.phase !== 'playing') return;
+  const card = getCard(selectedCardId);
+  if (!card.plain) return;
+  selectedRotation = selectedRotation ? 0 : 1;
+  sfx.ensure();
+  sfx.select();
+  const btn = dom.handCards.querySelector(`.hand-card[data-card-id="${selectedCardId}"]`);
+  if (btn) {
+    btn.classList.add('is-turning');
+    const img = btn.querySelector('img');
+    setTimeout(() => {
+      if (img) img.src = `cards/${selectedCardId}${selectedRotation ? '_b' : ''}.svg`;
+      btn.dataset.rotation = String(selectedRotation);
+    }, 130);
+    setTimeout(() => btn.classList.remove('is-turning'), 430);
+    const value = selectedRotation ? card.alt : card.base;
+    btn.setAttribute('aria-label', `白牌 ${card.base}/${card.alt}，当前 ${value} 点。按 R 旋转`);
+  }
+  updateChrome();
+  refreshGuidance();
+  if (hoverCell != null) setPlayPreview(selectedCardId, hoverCell);
+  else clearPreviews();
+  refreshCellClasses();
+}
+
 function deselectCard() {
   if (!selectedCardId) return;
   selectedCardId = null;
+  selectedRotation = 0;
   clearPreviews();
   hideTooltip();
   sfx.turn();
@@ -1716,6 +1761,7 @@ async function commitState(newState, ep) {
   state = newState;
   viewState = state;
   selectedCardId = null;
+  selectedRotation = 0;
   clampMode = null;
   hideTooltip();
   previewPlay = null;
@@ -2007,11 +2053,9 @@ function renderResultPane() {
   let title = '';
   let titleCls = '';
   let sub = '';
-  const whiteGame = r.variant === 'white' || state?.variant === 'white';
-  const tiebreakLabel = whiteGame ? '盘面存活牌点数和' : '盘面存活卡牌身价总和（每张牌取横/竖较高身价计一次）';
   if (r.winner === 'draw') {
-    title = '六线持平，茶凉了一半。';
-    sub = whiteGame ? '战线数与存活牌点数和都完全相同，此局作和。' : '战线数与盘面存活身价总和都完全相同，此局作和。';
+    title = '点数持平，茶凉了一半。';
+    sub = `双方存活牌点数完全相同（${r.redTotal} : ${r.blueTotal}），此局作和。`;
   } else {
     const humanWon = r.winner === humanColor;
     title = humanWon ? '这一桌，归你了。' : `${activePersona.name}收走了这一局。`;
@@ -2019,16 +2063,14 @@ function renderResultPane() {
     if (humanWon) titleCls = humanColor === 'red' ? 'is-red' : 'is-blue';
     else titleCls = aiColor === 'red' ? 'is-red' : 'is-blue';
     const wc = colorName(r.winner);
-    if (r.decidedBy === 'points') sub = `六条战线打成 ${r.redLines} : ${r.blueLines}，${wc}以盘面存活牌点数和较高取胜。`;
-    else if (r.decidedBy === 'total') sub = `六条战线打成 ${r.redLines} : ${r.blueLines}，${wc}以盘面存活卡牌身价总和较高取胜。`;
-    else sub = `${wc}赢下更多战线：红方 ${r.redLines} 条，蓝方 ${r.blueLines} 条。`;
+    sub = `${wc}以存活牌点数 ${r.redTotal} : ${r.blueTotal} 取胜。`;
   }
   const lineNames = { r0: 'R1', r1: 'R2', r2: 'R3', c0: 'C1', c1: 'C2', c2: 'C3' };
   const linesHtml = LINE_IDS.map((lid) => {
     const l = r.lines[lid];
     const name = LINE_META[lid];
     const lineCls = l.winner ? (l.winner === 'red' ? 'won-red' : 'won-blue') : '';
-    const winText = l.winner ? `${colorName(l.winner)} 赢线` : l.red === 0 && l.blue === 0 ? '无人得分' : '平局';
+    const winText = l.winner ? `${colorName(l.winner)} 领先` : l.red === 0 && l.blue === 0 ? '无人得分' : '平局';
     return (
       `<div class="result-line ${lineCls}">` +
       `<div class="rl-top"><span class="rl-name">${lineNames[lid]}<small>${name.type === 'row' ? '横行' : '纵列'}</small></span>` +
@@ -2037,15 +2079,9 @@ function renderResultPane() {
     );
   }).join('');
 
-  const motto =
-    r.decidedBy === 'lines'
-      ? '六线定局 · 赢下更多战线的一方胜出'
-      : r.decidedBy === 'points'
-        ? '六线打平 · 盘面存活牌点数和定胜负'
-        : r.decidedBy === 'total'
-          ? '六线打平 · 盘面身价总和定胜负'
-          : '六线持平 · 身价亦持平，作和';
-  const tbWinner = r.decidedBy === 'total' || r.decidedBy === 'points' ? ` · ${colorName(r.winner)}胜` : '';
+  const motto = r.winner === 'draw'
+    ? '双方点数相同 · 作和'
+    : '九格落满 · 存活牌点数和定胜负';
   const personaQuote =
     r.winner === 'draw'
       ? activePersona.drawLine
@@ -2061,12 +2097,12 @@ function renderResultPane() {
     `<div class="result-motto">${esc(motto)}</div>` +
     `</div>` +
     `<div class="result-scoreboard">` +
-    `<div class="rs-side red"><span>红方战线</span><strong>${r.redLines}</strong></div>` +
+    `<div class="rs-side red"><span>红方点数</span><strong>${r.redTotal}</strong></div>` +
     `<span class="rs-colon">:</span>` +
-    `<div class="rs-side blue"><strong>${r.blueLines}</strong><span>蓝方战线</span></div>` +
+    `<div class="rs-side blue"><strong>${r.blueTotal}</strong><span>蓝方点数</span></div>` +
     `</div>` +
     `<div class="result-lines">${linesHtml}</div>` +
-    `<div class="result-tiebreak"><span>${esc(tiebreakLabel)}</span><b>红方 ${r.redTotal} · 蓝方 ${r.blueTotal}${tbWinner}</b></div>` +
+    `<div class="result-tiebreak"><span>战线对比（只影响压力表，不决定胜负）</span><b>红方 ${r.redLines} 条 · 蓝方 ${r.blueLines} 条</b></div>` +
     `<blockquote class="result-quote"><p>「${esc(personaQuote)}」</p><cite>— ${esc(activePersona.name)} · ${esc(activePersona.title)}</cite></blockquote>` +
     `<div class="result-actions">` +
     `<button type="button" class="btn btn-primary" data-result-action="again"><span class="btn-main">再来一局</span></button>` +
@@ -2126,6 +2162,7 @@ async function startMatch({ side = chosenSide, cards = null, rng = null, opponen
 
   busy = true;
   selectedCardId = null;
+  selectedRotation = 0;
   clampMode = null;
   previewPlay = null;
   previewClamp = null;
@@ -2268,6 +2305,7 @@ function bindGlobalEvents() {
     const action = btn.dataset.promptAction;
     sfx.ensure();
     if (action === 'cancel-select') deselectCard();
+    else if (action === 'rotate-card') rotateSelectedCard();
     else if (action === 'cancel-clamp') cancelClampMode();
     else if (action === 'end-turn') humanEndTurn();
     else if (action === 'clamp-select') beginClampMode(Number(btn.dataset.sign), state?.phase === 'postPlay' ? 'postPlay' : 'playing');
@@ -2464,6 +2502,14 @@ function bindGlobalEvents() {
       setLogOpen(!dom.app.classList.contains('show-log'));
       return;
     }
+    if ((e.key === 'r' || e.key === 'R') && selectedCardId) {
+      const card = getCard(selectedCardId);
+      if (card.plain) {
+        rotateSelectedCard();
+        e.preventDefault();
+      }
+      return;
+    }
     if (e.key >= '1' && e.key <= '5') {
       if (!canHumanAct() || state.phase !== 'playing' || clampMode) return;
       const n = Number(e.key) - 1;
@@ -2566,6 +2612,7 @@ async function debugLoadState(newState, { human = 'red', logs = [], opponent = n
   const ep = ++actionEpoch;
   busy = false;
   selectedCardId = null;
+  selectedRotation = 0;
   clampMode = null;
   clearPreviews();
   hideTooltip();
@@ -2632,7 +2679,8 @@ function exposeDebugApi() {
       passTurn,
       computeAllLines,
       computeLineData,
-      liveTally,
+      livePoints,
+  liveTally,
       legalPlayActions,
           cardValueInLine,
       cellLines: (cell) => [rowLineForDebug(cell), colLineForDebug(cell)],

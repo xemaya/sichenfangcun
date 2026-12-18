@@ -9,6 +9,7 @@
  */
 import {
   LINE_IDS,
+  cardFaceValue,
   computeLineData,
   createGame,
   makeRng,
@@ -23,7 +24,13 @@ function legalActions(state) {
   const empties = [];
   for (let c = 0; c < 9; c++) if (!state.board[c]) empties.push(c);
   const out = [];
-  for (const cardId of state.hands[actor]) for (const cell of empties) out.push({ cardId, cell });
+  for (const cardId of state.hands[actor]) {
+    const plain = Boolean(getCard(cardId).plain);
+    for (const cell of empties) {
+      out.push({ cardId, cell, rotation: 0 });
+      if (plain) out.push({ cardId, cell, rotation: 1 });
+    }
+  }
   return out;
 }
 
@@ -56,7 +63,7 @@ function greedyAction(state, { bias = 0 } = {}) {
       continue;
     }
     const { lineDiff, ownPoints, oppPoints } = lineScore(after, state.turn);
-    let score = lineDiff * 100 + (ownPoints - oppPoints) * 2;
+    let score = (ownPoints - oppPoints) * 12 + lineDiff * 10;
     // 自家大牌在“差 3 点内”的线上当最高牌，扣风险分
     for (const lid of LINE_IDS) {
       const d = computeLineData(after, lid);
@@ -100,7 +107,7 @@ function runGame(policyRed, policyBlue, seed, opts = {}) {
   const cutValues = [];
   let turns = 0;
   while (s.status === 'playing' && turns++ < 20) {
-    const before = s.board.map((x) => (x && !x.blank ? getCard(x.cardId).base : 0));
+    const before = s.board.map((x) => (x && !x.blank ? cardFaceValue(x) : 0));
     const policy = s.turn === 'red' ? policyRed : policyBlue;
     const action = policy(s, rng);
     if (!action) break;
@@ -119,23 +126,25 @@ function summarize(name, rows) {
   let red = 0;
   let blue = 0;
   let draw = 0;
-  let points = 0;
-  let lines = 0;
+  let lineTie = 0;
   let cuts = 0;
+  let redPts = 0;
+  let bluePts = 0;
   for (const row of rows) {
     const w = row.state.result?.winner || 'draw';
     if (w === 'red') red += 1;
     else if (w === 'blue') blue += 1;
     else draw += 1;
-    if (row.state.result?.decidedBy === 'points') points += 1;
-    else if (row.state.result?.decidedBy === 'lines') lines += 1;
+    if (row.state.result && row.state.result.redLines === row.state.result.blueLines) lineTie += 1;
     cuts += row.cuts;
+    redPts += row.state.result?.redTotal || 0;
+    bluePts += row.state.result?.blueTotal || 0;
   }
   const n = rows.length;
   const pct = (v) => `${((v / n) * 100).toFixed(1)}%`;
   console.log(
     `${name.padEnd(22)} n=${String(n).padStart(4)}  red ${pct(red).padStart(6)}  blue ${pct(blue).padStart(6)}  draw ${pct(draw).padStart(5)}` +
-      `  | 按线 ${pct(lines).padStart(6)}  按点数和 ${pct(points).padStart(6)}  | 平均裁剪 ${(cuts / n).toFixed(2)}`,
+      `  | 平均点数 ${(redPts / n).toFixed(1)}:${(bluePts / n).toFixed(1)}  平线 ${pct(lineTie).padStart(6)}  | 平均裁剪 ${(cuts / n).toFixed(2)}`,
   );
   const bucket = new Map();
   for (const row of rows) {

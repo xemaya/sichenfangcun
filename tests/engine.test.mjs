@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CARDS, BOILER_ACTIONS, RECOMMENDED_DECK, AI_RECOMMENDED_DECK, WHITE_DECK, validateDeck } from '../src/game/cards.js';
+import { CARDS, BOILER_ACTIONS, RECOMMENDED_DECK, AI_RECOMMENDED_DECK, WHITE_DECK, getCard, validateDeck } from '../src/game/cards.js';
 import {
   BASE_THRESHOLD,
   LINE_IDS,
@@ -434,7 +434,7 @@ test('第 8 手时微调夹已用：不进入 postPlay，直接换手', () => {
   assert.equal(res.state.turn, 'red');
 });
 
-test('终局：六线赢家、身价总和与平局裁定', () => {
+test('终局：只比存活牌点数总和，战线只作展示', () => {
   const s = fresh([], []);
   put(s, 0, '08', 'red'); // R1 横行 8
   put(s, 1, '04', 'red');
@@ -451,8 +451,13 @@ test('终局：六线赢家、身价总和与平局裁定', () => {
   assert.equal(result.lines.c0.winner, 'red');
   assert.equal(result.lines.c1.winner, 'red');
   assert.equal(result.lines.c2.winner, 'blue');
+  assert.equal(result.redTotal, 23);
+  assert.equal(result.blueTotal, 15);
   assert.equal(result.winner, 'red');
-  assert.equal(result.decidedBy, 'lines');
+  assert.equal(result.decidedBy, 'points');
+  // 战线数据仍然保留，但不再参与胜负
+  assert.equal(result.redLines, 4);
+  assert.equal(result.blueLines, 2);
 });
 
 test('随机整局回归：30 局全部正常终局，九格填满', () => {
@@ -510,18 +515,23 @@ test('白牌试验：无铜夹、纯数字入账，终局按存活牌点数和�
       boundaryAwarded: false,
     };
   };
-  put(0, 'w8', 'red');
-  put(1, 'w4', 'red');
-  put(2, 'w2', 'blue');
-  put(3, 'w1', 'blue');
-  put(4, 'w3', 'red');
-  put(5, 'w7', 'blue');
-  put(6, 'w6', 'red');
-  put(7, 'w5', 'blue');
-  put(8, 'w2', 'red');
+  const redIds = ['w1', 'w2', 'w3', 'w4', 'w5'];
+  const blueIds = ['w6', 'w7', 'w8', 'w1'];
+  put(0, redIds[0], 'red');
+  put(1, redIds[1], 'red');
+  put(2, blueIds[0], 'blue');
+  put(3, blueIds[1], 'blue');
+  put(4, redIds[2], 'red');
+  put(5, blueIds[2], 'blue');
+  put(6, redIds[3], 'red');
+  put(7, blueIds[3], 'blue');
+  put(8, redIds[4], 'red', { rotation: 1 });
+  s.board[8].cardId = 'w6'; // 用 6/2 的纵放面验证旋转取值
+  s.board[8].rotation = 1;
   const r = computeFinalScores(s);
   assert.equal(r.variant, 'white');
-  // 白牌的点数和 = 牌面数字直接相加（8+4+3+6+2 / 2+1+7+5）
-  assert.equal(r.redTotal, 23);
-  assert.equal(r.blueTotal, 15);
+  const expectedRed = redIds.reduce((sum, id) => sum + getCard(id).base, 0) - getCard('w5').base + getCard('w6').alt;
+  const expectedBlue = blueIds.reduce((sum, id) => sum + getCard(id).base, 0);
+  assert.equal(r.redTotal, expectedRed);
+  assert.equal(r.blueTotal, expectedBlue);
 });

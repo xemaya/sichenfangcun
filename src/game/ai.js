@@ -9,6 +9,7 @@ import { getCard } from './cards.js';
 import {
   LINE_IDS,
   applyClamp,
+  cardPoints,
   computeLineData,
   legalPlayActions,
   passTurn,
@@ -27,20 +28,27 @@ export function evaluateState(state, perspective = 'blue') {
     const win = r.winner === perspective;
     const lineDiff = (perspective === 'red' ? r.redLines - r.blueLines : r.blueLines - r.redLines);
     const totalDiff = (perspective === 'red' ? r.redTotal - r.blueTotal : r.blueTotal - r.redTotal);
-    return (win ? WIN : -WIN) + lineDiff * 40 + totalDiff * 1.2;
+    return (win ? WIN : -WIN) + totalDiff * 8 + lineDiff * 12;
   }
   let value = 0;
-  let aiTotal = 0;
-  let oppTotal = 0;
+  let ownPoints = 0;
+  let oppPoints = 0;
+  for (let cell = 0; cell < 9; cell++) {
+    const inst = state.board[cell];
+    if (!inst || inst.blank) continue;
+    const p = cardPoints(state, cell, inst);
+    if (inst.owner === perspective) ownPoints += p;
+    else oppPoints += p;
+  }
+  // 胜负只看存活牌点数，因此点数差是主权重；战线差只作为压力形势的参考。
+  value += (ownPoints - oppPoints) * 9;
   for (const lid of LINE_IDS) {
     const d = computeLineData(state, lid);
     const own = perspective === 'red' ? d.red : d.blue;
     const other = perspective === 'red' ? d.blue : d.red;
-    aiTotal += own;
-    oppTotal += other;
     const diff = own - other;
-    if (diff > 0) value += 32 + Math.min(diff, 15) * 1.2;
-    else if (diff < 0) value -= 32 + Math.min(-diff, 15) * 1.2;
+    if (diff > 0) value += 6 + Math.min(diff, 12) * 0.4;
+    else if (diff < 0) value -= 6 + Math.min(-diff, 12) * 0.4;
 
     if (d.weld) continue;
 
@@ -66,7 +74,6 @@ export function evaluateState(state, perspective = 'blue') {
     }
     if (ownPaper) value += 4 + danger * 2.2;
   }
-  value += (aiTotal - oppTotal) * 2.2;
   return value;
 }
 
@@ -104,7 +111,7 @@ function quickAfterPlay(state, action, aiColor) {
 function actionSortKey(action) {
   if (action.type === 'clamp') return `${action.line}:${action.sign}`;
   if (action.type === 'pass') return 'pass';
-  return `${action.cardId}:${action.cell}`;
+  return `${action.cardId}:${action.cell}:${action.rotation ?? 0}`;
 }
 
 function rankActions(actions) {

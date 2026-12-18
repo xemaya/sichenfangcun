@@ -291,23 +291,35 @@ export const CARDS = [
  * 白牌试验：只有数字，没有异能、铜嘴、动作与稀有度。
  * 用来验证最基础的「六线检压 + 裁最高 + 九格终局」是否成立。
  */
-export const WHITE_CARDS = Array.from({ length: 8 }, (_, i) => {
+const WHITE_FACES = [
+  [8, 1],
+  [7, 2],
+  [6, 3],
+  [5, 4],
+  [8, 3],
+  [7, 4],
+  [6, 2],
+  [5, 1],
+];
+
+export const WHITE_CARDS = WHITE_FACES.map(([hi, lo], i) => {
   const n = i + 1;
   return {
     id: `w${n}`,
-    name: `白牌 ${n}`,
-    shortName: `白牌 ${n}`,
+    name: `白牌 ${hi}/${lo}`,
+    shortName: `白牌 ${hi}/${lo}`,
     rarity: '普通',
     rarityKey: 'common',
-    base: n,
+    base: hi,
+    alt: lo,
     action: 'boost',
-    faceValue: String(n),
+    faceValue: `${hi}/${lo}`,
     ports: [],
     tags: ['白牌'],
-    keyword: '数字',
+    keyword: '双面数字',
     plain: true,
-    effect: '白牌试验：没有异能，只有点数。',
-    effectShort: '没有异能，只有点数。',
+    effect: `白牌试验：横放 ${hi} 点，纵放 ${lo} 点；落子前可旋转切换。`,
+    effectShort: `横放 ${hi} / 纵放 ${lo}，落子前可旋转。`,
     role: '白牌试验',
     flavor: '',
   };

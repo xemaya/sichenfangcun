@@ -6,7 +6,7 @@
  */
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { CARDS, CARD_BY_ID, BOILER_ACTIONS } from '../game/cards.js';
+import { CARDS, WHITE_CARDS, CARD_BY_ID, BOILER_ACTIONS } from '../game/cards.js';
 import {
   LINE_IDS,
   LINE_META,
@@ -804,7 +804,8 @@ export class TableScene {
   }
 
   async _loadTextures() {
-    const ids = [...CARDS.map((c) => c.id), 'blank', 'back'];
+    const whiteIds = WHITE_CARDS.flatMap((c) => [c.id, `${c.id}_b`]);
+    const ids = [...CARDS.map((c) => c.id), ...whiteIds, 'blank', 'back'];
     const entries = await Promise.all(
       ids.map(async (id) => {
         const img = await loadImage(`cards/${id}.svg`);
@@ -1251,6 +1252,7 @@ export class TableScene {
         lastThreshold: null,
         lastWeld: null,
         shakingUntil: 0,
+        steamTimer: 0,
         phase: Math.random() * TAU,
       };
       this.gauges[lid] = g;
@@ -1612,8 +1614,9 @@ export class TableScene {
     body.castShadow = true;
     body.receiveShadow = true;
     root.add(body);
+    const texKey = card.plain && (inst.rotation || 0) % 2 === 1 ? `${inst.cardId}_b` : inst.cardId;
     const topMat = new THREE.MeshStandardMaterial({
-      map: inst.blank ? this.textures.blank : this.textures[inst.cardId],
+      map: inst.blank ? this.textures.blank : this.textures[texKey],
       roughness: 0.62,
       metalness: 0.04,
       envMapIntensity: 0.5,
@@ -1699,7 +1702,8 @@ export class TableScene {
 
   _placeCardGroup(group, cell) {
     const { x, z } = this.cellCenter(cell);
-    const rot = group.userData.rotation || 0;
+    const card = CARD_BY_ID[group.userData.cardId];
+    const rot = card?.plain ? 0 : group.userData.rotation || 0;
     group.position.set(x, TABLE_GEO.cardY, z);
     group.rotation.set(0, -rot * (Math.PI / 2), 0);
     group.scale.setScalar(1);
@@ -1758,8 +1762,17 @@ export class TableScene {
           ud.corners.visible = true;
           ud.portsGroup.visible = true;
         }
+        const card = CARD_BY_ID[inst.cardId];
         const targetRotation = inst.blank ? 0 : inst.rotation;
-        if (!inst.blank && targetRotation !== prevRotation) {
+        if (card?.plain) {
+          // 白牌不物理转向：只切换 横放/纵放 的牌面数字，保持数字始终正立。
+          const key = (targetRotation % 2 === 1) ? `${inst.cardId}_b` : inst.cardId;
+          if (ud.topMat.map !== this.textures[key]) {
+            ud.topMat.map = this.textures[key];
+            ud.topMat.needsUpdate = true;
+          }
+          group.rotation.y = 0;
+        } else if (!inst.blank && targetRotation !== prevRotation) {
           const steps = (targetRotation - prevRotation + 4) % 4;
           if (steps > 0 && animate) promises.push(this._animateCardRotation(group, steps));
           else group.rotation.y = -targetRotation * (Math.PI / 2);
@@ -1914,15 +1927,15 @@ export class TableScene {
   /* 幽灵预览                                                              */
   /* ------------------------------------------------------------------ */
 
-  showGhost(cardId, cell) {
+  showGhost(cardId, cell, rotation = 0) {
     this.clearGhost();
     const card = CARD_BY_ID[cardId];
     const { x, z } = this.cellCenter(cell);
     const root = new THREE.Group();
     root.position.set(x, 0.29, z);
-    const rotation = 0;
-    root.rotation.y = -rotation * (Math.PI / 2);
-    const mat = new THREE.MeshBasicMaterial({ map: this.textures[cardId], transparent: true, opacity: 0.86, depthWrite: false, side: THREE.DoubleSide });
+    root.rotation.y = 0;
+    const texKey = card?.plain && rotation % 2 === 1 ? `${cardId}_b` : cardId;
+    const mat = new THREE.MeshBasicMaterial({ map: this.textures[texKey], transparent: true, opacity: 0.98, depthWrite: false, side: THREE.DoubleSide });
     const plane = new THREE.Mesh(this.geos.cardTop, mat);
     plane.rotation.x = -Math.PI / 2;
     plane.position.y = 0.06;
@@ -2338,7 +2351,7 @@ export class TableScene {
     this.effects[this.effects.length - 1].duration = life;
   }
 
-  emitSteam(x, y, z, count = 6, spread = 0.35, rise = 1.2) {
+  emitSteam(x, y, z, count = 6, spread = 0.35, rise = 1.2, opacityScale = 1) {
     for (let i = 0; i < count; i++) {
       const mat = new THREE.SpriteMaterial({ map: this.tex.steam, color: 0xece3d2, transparent: true, opacity: 0, depthWrite: false, blending: THREE.NormalBlending });
       const sp = new THREE.Sprite(mat);
@@ -2350,7 +2363,7 @@ export class TableScene {
       const dx = ox * 0.7 + (Math.random() - 0.5) * 0.15;
       const dz = oz * 0.6;
       const life = 0.85 + Math.random() * 0.6;
-      const op = 0.15 + Math.random() * 0.1;
+      const op = (0.15 + Math.random() * 0.1) * opacityScale;
       this._addEffect(
         sp,
         (e, dt, k) => {
@@ -2461,11 +2474,33 @@ export class TableScene {
     for (const lid of LINE_IDS) {
       const g = this.gauges[lid];
       if (!g) continue;
-      const target = g.targetAngle + (g.danger ? Math.sin(this.time * 49 + g.phase) * 0.016 : 0);
+      const jitter = g.danger ? 0.016 : g.threshold > 0 && g.pressure >= g.threshold - 3 ? 0.006 : 0;
+      const target = g.targetAngle + Math.sin(this.time * 49 + g.phase) * jitter;
       g.currentAngle = lerp(g.currentAngle, target, 1 - Math.exp(-dt * 8.5));
       g.needle.rotation.y = -g.currentAngle;
-      const targetGlow = g.danger ? (0.62 + Math.sin(this.time * 8.5 + g.phase) * 0.2) : 0;
+      const ratio = g.threshold > 0 ? g.pressure / g.threshold : 0;
+      const near = !g.weld && !g.danger && ratio >= 0.8;
+      const targetGlow = g.danger
+        ? 0.62 + Math.sin(this.time * 8.5 + g.phase) * 0.2
+        : near
+          ? 0.16 + Math.sin(this.time * 5.2 + g.phase) * 0.07
+          : 0;
+      g.glowMat.color.setHex(g.danger ? 0xff5e3b : near ? 0xffa45e : 0xff5e3b);
       g.glowMat.opacity = lerp(g.glowMat.opacity, targetGlow, 1 - Math.exp(-dt * 7));
+
+      // 接近红线时表盘开始漏汽；越接近越频繁，爆表时再加量。
+      if (ratio >= 0.8 && !g.weld) {
+        g.steamTimer -= dt;
+        if (g.steamTimer <= 0) {
+          g.steamTimer = g.danger ? 0.08 : ratio >= 0.93 ? 0.12 : 0.2;
+          const puffs = g.danger ? 3 : ratio >= 0.93 ? 2 : 1;
+          this.emitSteam(g.basePos.x, 0.36, g.basePos.z, puffs + 2, 0.14, 1.35, g.danger ? 4 : 3.2);
+          if (g.danger) this.shakeGauge(g.id, 0.18);
+        }
+      } else {
+        g.steamTimer = 0;
+      }
+
       const territoryTarget = g.leader ? 0.55 + Math.sin(this.time * 3.8 + g.phase) * 0.16 : 0;
       g.territoryGlow.material.opacity = lerp(
         g.territoryGlow.material.opacity,

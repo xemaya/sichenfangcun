@@ -6367,3 +6367,41 @@ kbd {
 .cell-tag.is-axis.is-split {
   border-color: rgba(205, 226, 160, 0.55);
 }
+
+/* — 白牌旋转：切换横放/纵放数字时的翻面动效 — */
+.hand-card.is-turning {
+  animation: cardTurn 0.42s ease-in-out;
+}
+
+.hand-card.is-turning img {
+  filter: brightness(1.12);
+}
+
+@keyframes cardTurn {
+  0% { transform: scaleX(1); }
+  45% { transform: scaleX(0.06); }
+  55% { transform: scaleX(0.06); }
+  100% { transform: scaleX(1); }
+}
+
+.prompt-btn.rotate {
+  border-color: rgba(232, 200, 138, 0.66);
+  color: #f2d9a6;
+  background: rgba(210, 169, 96, 0.12);
+}
+
+/* — 靠近红线的压力表：琥珀呼吸，提示即将冒汽 — */
+.gauge-ticket.is-near .gauge-card {
+  border-color: rgba(255, 164, 94, 0.6);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4), 0 0 16px rgba(255, 138, 64, 0.22);
+  animation: nearPulse 1.6s ease-in-out infinite;
+}
+
+.gauge-ticket.is-near .g-total {
+  color: #ffc07d;
+}
+
+@keyframes nearPulse {
+  0%, 100% { border-color: rgba(255, 164, 94, 0.45); }
+  50% { border-color: rgba(255, 196, 128, 0.85); }
+}

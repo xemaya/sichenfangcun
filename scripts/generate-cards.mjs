@@ -6,7 +6,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CARDS, BOILER_ACTIONS, PORT_ORDER } from '../src/game/cards.js';
+import { CARDS, WHITE_CARDS, BOILER_ACTIONS, PORT_ORDER } from '../src/game/cards.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = resolve(ROOT, 'public/cards');
@@ -1080,8 +1080,12 @@ function cardSvg(card) {
 /* 空白废纸、牌背、封面小徽                                             */
 /* ------------------------------------------------------------------ */
 
-/** 白牌试验：只有数字的素牌，用来验证最基础的六线规则。 */
-function whiteCardSvg(n) {
+/** 白牌试验：一面横放、一面纵放的两张数字牌。 */
+function whiteCardSvg(card, flipped = false) {
+  const big = flipped ? card.alt : card.base;
+  const small = flipped ? card.base : card.alt;
+  const mode = flipped ? '纵放' : '横放';
+  const idNum = card.id.replace('w', '');
   return `<svg xmlns="http://www.w3.org/2000/svg" width="720" height="1020" viewBox="0 0 480 680">
     <defs>
       <linearGradient id="whitePaper" x1="0" y1="0" x2=".3" y2="1">
@@ -1108,13 +1112,30 @@ function whiteCardSvg(n) {
     <rect x="10" y="10" width="460" height="660" rx="17" fill="url(#whiteSpeck)"/>
     <rect x="20" y="20" width="440" height="640" rx="12" fill="none" stroke="#a5814b" stroke-width="1.6" opacity=".75"/>
     <rect x="25" y="25" width="430" height="630" rx="10" fill="none" stroke="#c9a870" stroke-width=".8" opacity=".7"/>
-    <g opacity=".16" stroke="#7a5c33" fill="none" stroke-width="1.4">
-      <circle cx="240" cy="340" r="150"/>
-      <circle cx="240" cy="340" r="138" stroke-dasharray="3 12"/>
+
+    <g transform="translate(240 58)">
+      <rect x="-52" y="-18" width="104" height="36" rx="18" fill="#2c2116"/>
+      <text x="0" y="7" text-anchor="middle" font-family="Songti SC, STSong, serif" font-weight="700" font-size="19" fill="#f4e3c0" letter-spacing="4">${mode}</text>
     </g>
-    <text x="240" y="410" text-anchor="middle" font-family="Baskerville, Cochin, Georgia, serif" font-weight="700" font-size="250" fill="#2c2116">${n}</text>
-    <text x="240" y="560" text-anchor="middle" font-family="Songti SC, STSong, serif" font-weight="700" font-size="22" fill="#6b5433" letter-spacing="10">白牌试验</text>
-    <text x="240" y="600" text-anchor="middle" font-family="Baskerville, Cochin, Georgia, serif" font-size="15" fill="#8a7048" letter-spacing="5">WHITE · No.${n}</text>
+
+    <g opacity=".14" stroke="#7a5c33" fill="none" stroke-width="1.4">
+      <circle cx="240" cy="360" r="150"/>
+      <circle cx="240" cy="360" r="138" stroke-dasharray="3 12"/>
+    </g>
+
+    <text x="240" y="450" text-anchor="middle" font-family="Baskerville, Cochin, Georgia, serif" font-weight="700" font-size="250" fill="#2c2116">${big}</text>
+
+    <g transform="translate(392 552)">
+      <circle r="48" fill="#2c2116" stroke="url(#whiteGold)" stroke-width="3"/>
+      <text x="0" y="15" text-anchor="middle" font-family="Baskerville, Cochin, Georgia, serif" font-weight="700" font-size="48" fill="#f3e2c1">${small}</text>
+      <g transform="translate(-64 -40)">
+        <path d="M-2 10 A14 14 0 1 1 -16 -4" fill="none" stroke="#d8b47a" stroke-width="2.6" stroke-linecap="round"/>
+        <path d="M-22 -12 L-16 -4 L-7 -8" fill="none" stroke="#d8b47a" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+      </g>
+    </g>
+
+    <text x="240" y="616" text-anchor="middle" font-family="Songti SC, STSong, serif" font-weight="700" font-size="19" fill="#6b5433" letter-spacing="7">白牌试验</text>
+    <text x="88" y="628" text-anchor="middle" font-family="Baskerville, Cochin, Georgia, serif" font-size="13" fill="#8a7048" letter-spacing="3">WHITE · ${idNum}</text>
     <rect x="10" y="10" width="460" height="660" rx="17" fill="none" stroke="url(#whiteGold)" stroke-width="3"/>
   </svg>`;
 }
@@ -1206,10 +1227,11 @@ function cardBackSvg() {
 for (const card of CARDS) {
   writeFileSync(resolve(OUT, `${card.id}.svg`), cardSvg(card));
 }
-for (let n = 1; n <= 8; n++) {
-  writeFileSync(resolve(OUT, `w${n}.svg`), whiteCardSvg(n));
+for (const card of WHITE_CARDS) {
+  writeFileSync(resolve(OUT, `${card.id}.svg`), whiteCardSvg(card, false));
+  writeFileSync(resolve(OUT, `${card.id}_b.svg`), whiteCardSvg(card, true));
 }
 writeFileSync(resolve(OUT, 'blank.svg'), blankSvg());
 writeFileSync(resolve(OUT, 'back.svg'), cardBackSvg());
 writeFileSync(resolve(OUT, 'index.json'), JSON.stringify({ cards: CARDS.map((c) => ({ id: c.id, name: c.name })), generated: new Date().toISOString() }, null, 2));
-console.log(`Generated ${CARDS.length} cards + 8 white cards + blank + back → public/cards/`);
+console.log(`Generated ${CARDS.length} cards + 8 double-faced white cards + blank + back → public/cards/`);

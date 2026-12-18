@@ -204,7 +204,9 @@ export function cardValueInLine(state, cell, inst, lid) {
   if (!inst || inst.blank) return 0;
   const card = getCard(inst.cardId);
   const meta = LINE_META[lid];
-  let value = card.base + (inst.bonus || 0) - (inst.drain || 0);
+  let value = card.plain
+    ? cardFaceValue(inst)
+    : card.base + (inst.bonus || 0) - (inst.drain || 0);
 
   // 11 · 守宫：R1 顶行 + 上方端口真的朝上时，回响 +2。
   if (topBoundaryActive(cell, inst)) value += 2;
@@ -307,7 +309,42 @@ export function computeAllLines(state) {
   return Object.fromEntries(LINE_IDS.map((lid) => [lid, computeLineData(state, lid)]));
 }
 
-/** 实时战线比分（仅用于 HUD，不是终局裁定）。 */
+/** 牌面当前的有效点数：白牌按朝向取横/纵两面，经典牌含永久加成与抽压。 */
+export function cardFaceValue(inst) {
+  if (!inst) return 0;
+  const card = getCard(inst.cardId);
+  if (card.plain) {
+    const alt = card.alt ?? card.base;
+    return (inst.rotation || 0) % 2 === 0 ? card.base : alt;
+  }
+  return Math.max(0, card.base + (inst.bonus || 0) - (inst.drain || 0));
+}
+
+/** 终局计分用的一张牌“身价”：经典取横/竖较高，白牌取当前朝向的数字。 */
+export function cardPoints(state, cell, inst = state.board[cell]) {
+  if (!inst || inst.blank) return 0;
+  if (state.variant === 'white') return cardFaceValue(inst);
+  return Math.max(
+    cardValueInLine(state, cell, inst, rowLine(cellRow(cell))),
+    cardValueInLine(state, cell, inst, colLine(cellCol(cell))),
+  );
+}
+
+/** 实时点数：双方存活牌的当前身价之和，用于顶部计数器。 */
+export function livePoints(state) {
+  let red = 0;
+  let blue = 0;
+  for (let cell = 0; cell < 9; cell++) {
+    const inst = state.board[cell];
+    if (!isActive(inst)) continue;
+    const p = cardPoints(state, cell, inst);
+    if (inst.owner === 'red') red += p;
+    else blue += p;
+  }
+  return { red, blue, total: red + blue };
+}
+
+/** 实时战线比分（仅用于详情展示，不再决定胜负）。 */
 export function liveTally(state) {
   const lines = computeAllLines(state);
   let redLines = 0;
@@ -321,9 +358,10 @@ export function liveTally(state) {
 }
 
 /**
- * 终局裁定：先比战线数；打平后：
- *  - 经典：比盘面存活卡牌身价总和（每张牌取横/竖较高身价计一次）。
- *  - 白牌：比盘面存活卡牌的点数和（1~8 的数字直接相加）。
+ * 终局裁定：只比盘面存活牌的“身价总和”。
+ *  - 经典：每张牌取横/竖较高身价；
+ *  - 白牌：每张牌取当前朝向的数字。
+ * 战线胜负只用于压力表展示，不再决定胜负；点数相同则作和。
  */
 export function computeFinalScores(state) {
   const variant = state.variant === 'white' ? 'white' : 'classic';
@@ -347,27 +385,15 @@ export function computeFinalScores(state) {
   for (let cell = 0; cell < 9; cell++) {
     const inst = state.board[cell];
     if (!isActive(inst)) continue;
-    const card = getCard(inst.cardId);
-    const value = variant === 'white'
-      ? Math.max(0, card.base + (inst.bonus || 0) - (inst.drain || 0))
-      : Math.max(
-          cardValueInLine(state, cell, inst, rowLine(cellRow(cell))),
-          cardValueInLine(state, cell, inst, colLine(cellCol(cell))),
-        );
+    const value = cardPoints(state, cell, inst);
     if (inst.owner === 'red') redTotal += value;
     else blueTotal += value;
   }
   let winner = null;
-  let decidedBy = 'lines';
-  if (redLines > blueLines) winner = 'red';
-  else if (blueLines > redLines) winner = 'blue';
-  else if (redTotal > blueTotal) {
-    winner = 'red';
-    decidedBy = variant === 'white' ? 'points' : 'total';
-  } else if (blueTotal > redTotal) {
-    winner = 'blue';
-    decidedBy = variant === 'white' ? 'points' : 'total';
-  } else {
+  let decidedBy = 'points';
+  if (redTotal > blueTotal) winner = 'red';
+  else if (blueTotal > redTotal) winner = 'blue';
+  else {
     winner = 'draw';
     decidedBy = 'draw';
   }
@@ -725,7 +751,7 @@ export function playCard(state, action, options = {}) {
     uid: `${actor}-${cardId}`,
     cardId,
     owner: actor,
-    rotation: 0,
+    rotation: card.plain ? (action.rotation ? 1 : 0) : 0,
     bonus: 0,
     drain: 0,
     shield: 0,
@@ -815,7 +841,11 @@ export function legalPlayActions(state) {
   const empties = [];
   for (let cell = 0; cell < 9; cell++) if (!state.board[cell]) empties.push(cell);
   for (const cardId of state.hands[actor]) {
-    for (const cell of empties) actions.push({ type: 'play', cardId, cell });
+    const plain = Boolean(getCard(cardId).plain);
+    for (const cell of empties) {
+      actions.push({ type: 'play', cardId, cell, rotation: 0 });
+      if (plain) actions.push({ type: 'play', cardId, cell, rotation: 1 });
+    }
   }
   return actions;
 }
