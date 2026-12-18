@@ -130,7 +130,9 @@ function overlay(card) {
 }
 
 
-function blankSvg() {
+function blankSvg(value = 4) {
+  const big = Number(value) || 0;
+  const ash = big > 0;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="720" height="1020" viewBox="0 0 480 680">
   <defs>
     <linearGradient id="ashPaper" x1="0" y1="0" x2=".7" y2="1">
@@ -159,18 +161,18 @@ function blankSvg() {
   <path d="M18 18 L462 662" stroke="#7c6a52" stroke-width="2.2" opacity=".38"/>
   <path d="M18 18 L462 662" stroke="#c7ab7c" stroke-width=".8" opacity=".18"/>
 
-  <text x="372" y="284" text-anchor="middle" font-family="Baskerville, Cochin, Georgia, serif" font-weight="700" font-size="176" fill="#6f6354" stroke="#191511" stroke-width="2.4" paint-order="stroke">4</text>
-  <text x="108" y="608" text-anchor="middle" font-family="Baskerville, Cochin, Georgia, serif" font-weight="700" font-size="176" fill="#6f6354" stroke="#191511" stroke-width="2.4" paint-order="stroke">4</text>
+  <text x="372" y="284" text-anchor="middle" font-family="Baskerville, Cochin, Georgia, serif" font-weight="700" font-size="176" fill="#6f6354" stroke="#191511" stroke-width="2.4" paint-order="stroke">${big}</text>
+  <text x="108" y="608" text-anchor="middle" font-family="Baskerville, Cochin, Georgia, serif" font-weight="700" font-size="176" fill="#6f6354" stroke="#191511" stroke-width="2.4" paint-order="stroke">${big}</text>
 
   <g transform="translate(240 390)">
     <circle r="56" fill="#14100c" opacity=".92" stroke="#5b4b38" stroke-width="2"/>
     <circle r="45" fill="none" stroke="#7a6850" stroke-width=".9" opacity=".7"/>
-    <text x="0" y="2" text-anchor="middle" font-family="Songti SC, STSong, serif" font-weight="700" font-size="20" fill="#a08c70" letter-spacing="3">死灰</text>
-    <text x="0" y="27" text-anchor="middle" font-family="Baskerville, Cochin, Georgia, serif" font-size="12" fill="#7d6a52">4 / 4</text>
+    <text x="0" y="2" text-anchor="middle" font-family="Songti SC, STSong, serif" font-weight="700" font-size="20" fill="#a08c70" letter-spacing="3">${ash ? "死灰" : "空白"}</text>
+    <text x="0" y="27" text-anchor="middle" font-family="Baskerville, Cochin, Georgia, serif" font-size="12" fill="#7d6a52">${big} / ${big}</text>
   </g>
 
-  <text x="250" y="650" text-anchor="middle" font-family="Songti SC, STSong, serif" font-weight="700" font-size="13" fill="#8a7760" letter-spacing="4">死灰废纸</text>
-  <text x="44" y="662" text-anchor="middle" font-family="Baskerville, Cochin, Georgia, serif" font-size="8" fill="#6f5f4b" letter-spacing="1.5">ASH · 4/4</text>
+  <text x="250" y="650" text-anchor="middle" font-family="Songti SC, STSong, serif" font-weight="700" font-size="13" fill="#8a7760" letter-spacing="4">${ash ? "死灰废纸" : "空白废纸"}</text>
+  <text x="44" y="662" text-anchor="middle" font-family="Baskerville, Cochin, Georgia, serif" font-size="8" fill="#6f5f4b" letter-spacing="1.5">${ash ? "ASH" : "BLANK"} · ${big}/${big}</text>
 </svg>`;
 }
 
@@ -204,7 +206,8 @@ function whiteSvg(card, index) {
 </svg>`;
 }
 WHITE_CARDS.forEach((card, i) => writeFileSync(resolve(OUT, `${card.id}.svg`), whiteSvg(card, i + 1)));
-writeFileSync(resolve(OUT, 'blank.svg'), blankSvg());
+writeFileSync(resolve(OUT, 'blank.svg'), blankSvg(0));
+writeFileSync(resolve(OUT, 'blank_ash.svg'), blankSvg(3));
 writeFileSync(
   resolve(OUT, 'index.json'),
   JSON.stringify(

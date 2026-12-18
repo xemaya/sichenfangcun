@@ -41,6 +41,7 @@ import {
   passTurn,
   playCard,
 } from './game/engine.js';
+import { MATCH_RULES, MATCH_RULE_IDS, DEFAULT_MATCH_RULE, getMatchRule } from './game/match-rules.js';
 import { aiNextAction } from './game/ai.js';
 import { TableScene } from './three/table.js';
 import { Sfx } from './audio.js';
@@ -132,6 +133,9 @@ const dom = {
   btnBeginMatch: $('#btn-begin-match'),
   sideRadios: $$('input[name="player-side"]'),
   whiteToggle: $('#white-mode-toggle'),
+  matchRuleList: $('#match-rule-list'),
+  matchRuleDesc: $('#match-rule-desc'),
+  matchRuleShort: $('#match-rule-short'),
   setupPanel: $('#screen-setup .setup-panel'),
   opponentList: $('#opponent-list'),
   opponentBlurb: $('#opponent-blurb'),
@@ -179,6 +183,7 @@ let hoverCell = null;
 let deck = [...RECOMMENDED_DECK];
 let chosenSide = 'red';
 let whiteMode = false;
+let matchRuleId = DEFAULT_MATCH_RULE;
 let chosenOpponent = DEFAULT_PERSONA_ID;
 let activePersona = getPersona(DEFAULT_PERSONA_ID);
 let setupOrigin = null; // 'title' | 'result'
@@ -273,6 +278,23 @@ function buildOpponentOptions() {
   ).join('');
 }
 
+function buildMatchRuleOptions() {
+  if (!dom.matchRuleList) return;
+  dom.matchRuleList.innerHTML = MATCH_RULE_IDS.map((id) => {
+    const r = MATCH_RULES[id];
+    return `<button type="button" class="match-rule" data-rule-id="${id}" role="radio" aria-checked="false">` +
+      `<strong>${esc(r.name)}</strong><small>${esc(r.short)}</small></button>`;
+  }).join('');
+  dom.matchRuleList.addEventListener('click', (e) => {
+    const btn = e.target.closest('.match-rule');
+    if (!btn || whiteMode) return;
+    matchRuleId = btn.dataset.ruleId;
+    sfx.select();
+    savePreferences();
+    updateSetupUI();
+  });
+}
+
 const ACTION_HINT = {
   rotate: '相邻牌两数互换',
   value: '相邻牌两数 ±N',
@@ -302,9 +324,9 @@ function rulesMarkup() {
   return `
     <div class="rules-hero rules-hero--compact">
       <div class="rules-quote">
-        <span class="rq-small">《四四戏》核心规则书 v2.1 · 一屏读完</span>
+        <span class="rq-small">《四四戏》核心规则书 v2.2 · 一屏读完</span>
         <h3>九格落满，点数定局。</h3>
-        <p>每张牌只看两处：<b>右上数字加横行</b>、<b>左下数字加纵列</b>。落子时按中央动词与铜嘴方向触发一次；过载裁剪会把牌烧成 <b>4/4 死灰</b>，并向四邻溅射 <b>+1/+1</b>。</p>
+        <p>每张牌只看两处：<b>右上数字加横行</b>、<b>左下数字加纵列</b>。落子时按中央动词与铜嘴方向触发一次；标准局裁成 0 点空白废纸，<b>死灰局</b>才烧成 3/3 死灰并向四邻溅射。</p>
       </div>
       <div class="rules-facts">${factsHtml}</div>
     </div>
@@ -316,7 +338,7 @@ function rulesMarkup() {
       </div>
       <div class="rule-step">
         <span class="step-no">2</span>
-        <div><h4>检压</h4><p>六条战线实时求和。任意一线 <b>总压力 &gt; 红线</b>，把该线<b>点数最高的存活牌</b>裁成 <b>4/4 死灰</b>（终局 0 分，行/列各 4 残压），并向四邻存活牌溅射 <b>+1/+1</b>；溅射可引发级联连爆。</p></div>
+        <div><h4>检压</h4><p>六条战线实时求和。任意一线 <b>总压力 &gt; 红线</b>，把该线<b>点数最高的存活牌</b>裁成 0 点空白废纸；若本局是<b>死灰局</b>，则改为 3/3 死灰并向四邻溅射 +1/+1，可级联。</p></div>
       </div>
       <div class="rule-step">
         <span class="step-no">3</span>
@@ -329,11 +351,17 @@ function rulesMarkup() {
 
     <div class="rule-notes">
       <span><b>14</b> 默认红线；超过才爆，等于安全。</span>
-      <span>被裁的牌变 <b>4/4 死灰</b>：终局 0 分，行/列各 4 残压，绝缘且不能再落子。</span>
+      <span><b>标准局</b>：空白废纸 0 点；<b>死灰局</b>：3/3 残压、终局 0 分、绝缘。</span>
       <span><b>拨向只换两个数字</b>；铜嘴与技能不重新触发。</span>
     </div>
 
-    <p class="rule-footnote">更细的结算口径：落子动词结算完，立即重算六线；每轮只裁当前战线最高存活牌，先整批翻面为 4/4 死灰，再统一十字溅射 +1/+1，随后重算并级联。死灰不受拨向/校码/溅射影响；整线只剩死灰时停机。终局只比存活牌 max(右上, 左下) 之和。</p>
+    <div class="rule-presets">
+      ${MATCH_RULE_IDS.map((id) => {
+        const r = MATCH_RULES[id];
+        return `<span><b>${esc(r.name)}</b>${esc(r.desc)}</span>`;
+      }).join('')}
+    </div>
+    <p class="rule-footnote">更细的结算口径：标准局裁成 0 点空白废纸；死灰局裁成 3/3 死灰，先整批翻面，再向四邻存活牌溅射 +1/+1，随后重算并级联。死灰不受拨向/校码/溅射影响；整线只剩死灰时停机。终局只比存活牌 max(右上, 左下) 之和；低值局改取 min。</p>
   `;
 }
 
@@ -425,6 +453,20 @@ function updateSetupUI() {
   dom.btnRandomDeck.disabled = whiteMode || deck.length >= 8;
   dom.btnRecommendedDeck.disabled = whiteMode;
   dom.btnClearDeck.disabled = whiteMode || deck.length === 0;
+
+  const activeRule = getMatchRule(whiteMode ? 'standard' : matchRuleId);
+  if (dom.matchRuleShort) dom.matchRuleShort.textContent = whiteMode ? '白牌固定' : activeRule.name;
+  if (dom.matchRuleDesc) {
+    dom.matchRuleDesc.textContent = whiteMode
+      ? '白牌试验固定标准局：无动词、死灰关闭，只比 max 点数和。'
+      : activeRule.desc;
+  }
+  for (const btn of $$('.match-rule', dom.matchRuleList)) {
+    const on = btn.dataset.ruleId === activeRule.id;
+    btn.classList.toggle('is-active', on);
+    btn.setAttribute('aria-checked', on ? 'true' : 'false');
+    btn.disabled = whiteMode;
+  }
 }
 
 function toggleDeckCard(id) {
@@ -519,6 +561,7 @@ function loadPreferences() {
     if (p && (p.side === 'red' || p.side === 'blue')) chosenSide = p.side;
     if (p && isPersonaId(p.opponent)) chosenOpponent = p.opponent;
     if (p && typeof p.whiteMode === 'boolean') whiteMode = p.whiteMode;
+    if (p && MATCH_RULES[p.matchRuleId]) matchRuleId = p.matchRuleId;
     if (p && typeof p.sound === 'boolean') soundOn = p.sound;
   } catch {
     /* 忽略损坏的本地偏好 */
@@ -531,7 +574,7 @@ function savePreferences() {
   try {
     localStorage.setItem(
       'sichen-fangcun-prefs-v1',
-      JSON.stringify({ deck, side: chosenSide, opponent: chosenOpponent, whiteMode, sound: soundOn }),
+      JSON.stringify({ deck, side: chosenSide, opponent: chosenOpponent, whiteMode, matchRuleId, sound: soundOn }),
     );
   } catch {
     /* 隐私模式下不可用也无妨 */
@@ -677,10 +720,10 @@ function refreshTopPlaque() {
     small = `第 ${total} 手 · 终局前`;
     big = '最后拨夹机会';
   } else if (humanTurn) {
-    small = state.variant === 'white' ? `第 ${total} 手 · 白牌试验` : `第 ${total} 手 · ${colorName(state.turn)}`;
+    small = state.variant === 'white' ? `第 ${total} 手 · 白牌试验` : `第 ${total} 手 · ${state.rule?.short || colorName(state.turn)}`;
     big = '你的回合';
   } else {
-    small = `第 ${total} 手 · ${colorName(state.turn)}`;
+    small = `第 ${total} 手 · ${state.rule?.short || '标准'}`;
     big = `${activePersona.name}推演中…`;
     thinking = true;
   }
@@ -693,8 +736,9 @@ function refreshTopPlaque() {
 function refreshFoeHand() {
   if (!state) return;
   const n = state.hands[aiColor]?.length ?? 0;
+  const handSize = state.rule?.handSize || MAX_HAND;
   let html = '';
-  for (let i = 0; i < MAX_HAND; i++) {
+  for (let i = 0; i < handSize; i++) {
     html += i < n ? '<img src="cards/back.svg" alt="" draggable="false" />' : '<span class="foe-empty" aria-hidden="true"></span>';
   }
   dom.foeBacks.innerHTML = html;
@@ -704,7 +748,7 @@ function refreshFoeHand() {
 function refreshHandState() {
   if (!state) return;
   const n = state.hands[humanColor]?.length ?? 0;
-  dom.handCount.textContent = `手牌 ${n} / ${MAX_HAND}`;
+  dom.handCount.textContent = `手牌 ${n} / ${state.rule?.handSize || MAX_HAND}`;
   dom.deckCount.textContent = `牌库 ${state.decks[humanColor]?.length ?? 0} 张`;
   const canPick = canHumanAct() && state.phase === 'playing' && !clampMode;
   for (const btn of $$('.hand-card', dom.handCards)) {
@@ -855,7 +899,7 @@ function refreshWeights(snapshot = viewState) {
     wrap.hidden = false;
     if (inst.blank) {
       chip.className = 'weight-chip is-ash';
-      chip.innerHTML = '<span class="ash-mark">4·4</span>';
+      chip.innerHTML = `<span class="ash-mark">${inst.row}·${inst.col}</span>`;
       continue;
     }
     const rv = cardValueInLine(snapshot, cell, inst, `r${cellRow(cell)}`);
@@ -966,7 +1010,7 @@ function refreshCellClasses() {
 
     let label = `${cellLabel(cell)}，`;
     if (inst) {
-      if (inst.blank) label += '死灰废纸，4/4 残压，终局 0 分，无法再落子';
+      if (inst.blank) label += `${Number(inst.row) > 0 ? '死灰废纸' : '空白废纸'}，终局 0 分，无法再落子`;
       else label += `${colorName(inst.owner)}的 ${getCard(inst.cardId).name}`;
     } else {
       label += canPlace ? '空槽，点击落子' : '空槽';
@@ -1055,10 +1099,12 @@ function cardTooltipHtml(cardId, { cell = null, inst = null, snapshot = null } =
   const c = getCard(cardId);
   const action = BOILER_ACTIONS[c.action] || BOILER_ACTIONS.none;
   if (inst?.blank) {
+    const ash = Number(inst.row) || 0;
+    const dead = ash > 0;
     return (
-      `<div class="tt-head"><h4 class="tt-name">死灰废纸</h4><span class="tt-rarity">4 / 4</span></div>` +
-      `<div class="tt-stats"><span>横行残压 <b>4</b></span><span>纵列残压 <b>4</b></span><span>终局 <b>0</b> 分</span></div>` +
-      `<p class="tt-effect">死灰废纸仍占据格位，不能再落子；向所在行/列各施加 4 点残压，不受拨向、校码与溅射影响。</p>` +
+      `<div class="tt-head"><h4 class="tt-name">${dead ? '死灰废纸' : '空白废纸'}</h4><span class="tt-rarity">${dead ? `${ash} / ${ash}` : '0 / 0'}</span></div>` +
+      `<div class="tt-stats"><span>横行残压 <b>${ash}</b></span><span>纵列残压 <b>${ash}</b></span><span>终局 <b>0</b> 分</span></div>` +
+      `<p class="tt-effect">${dead ? '死灰仍占据格位，不能再落子；向所在行/列各施加残压，不受拨向、校码与溅射影响。' : '空白废纸仍占据格位，不能再落子；本局没有死灰残压。'}</p>` +
       `<p class="tt-flavor">“烧尽的纸，也会压住管道。”</p>`
     );
   }
@@ -2005,7 +2051,8 @@ function renderResultPane() {
     if (humanWon) titleCls = humanColor === 'red' ? 'is-red' : 'is-blue';
     else titleCls = aiColor === 'red' ? 'is-red' : 'is-blue';
     const wc = colorName(r.winner);
-    sub = `${wc}以存活牌点数 ${r.redTotal} : ${r.blueTotal} 取胜。`;
+    const scoreWord = r.scoreMode === 'min' ? '较低值点数' : '点数';
+    sub = `${wc}以存活牌${scoreWord} ${r.redTotal} : ${r.blueTotal} 取胜。`;
   }
   const lineNames = { r0: 'R1', r1: 'R2', r2: 'R3', c0: 'C1', c1: 'C2', c2: 'C3' };
   const linesHtml = LINE_IDS.map((lid) => {
@@ -2027,7 +2074,11 @@ function renderResultPane() {
 
   const motto = r.winner === 'draw'
     ? '双方点数相同 · 作和'
-    : '九格落满 · 存活牌点数和定胜负';
+    : r.scoreMode === 'min'
+      ? `${r.ruleName || '低值局'} · 存活牌取较低值 · 点数多者胜`
+      : r.handSize === 4
+        ? `${r.ruleName || '空一格'} · 八格落满 · 留一格空位`
+        : `${r.ruleName || '标准局'} · 九格落满 · 存活牌点数和定胜负`;
   const personaQuote =
     r.winner === 'draw'
       ? activePersona.drawLine
@@ -2088,7 +2139,7 @@ function showTitle() {
 /* 开始新局                                                              */
 /* ------------------------------------------------------------------ */
 
-async function startMatch({ side = chosenSide, cards = null, rng = null, opponent = chosenOpponent, variant = null } = {}) {
+async function startMatch({ side = chosenSide, cards = null, rng = null, opponent = chosenOpponent, variant = null, rule = null } = {}) {
   const isWhite = (variant || (whiteMode ? 'white' : 'classic')) === 'white';
   const useDeck = isWhite ? [...WHITE_DECK] : [...(cards || deck)];
   if (!validateDeck(useDeck).ok) {
@@ -2098,6 +2149,8 @@ async function startMatch({ side = chosenSide, cards = null, rng = null, opponen
   const ep = ++actionEpoch;
   sfx.ensure();
   const persona = getPersona(opponent);
+  const activeRule = getMatchRule(isWhite ? 'standard' : (rule || matchRuleId));
+  if (!isWhite && !rule) matchRuleId = activeRule.id;
   humanColor = side === 'blue' ? 'blue' : 'red';
   aiColor = otherColor(humanColor);
   chosenSide = humanColor;
@@ -2138,6 +2191,7 @@ async function startMatch({ side = chosenSide, cards = null, rng = null, opponen
     newState = createGame(isWhite ? [...WHITE_DECK] : useDeck, isWhite ? [...WHITE_DECK] : [...persona.deck], {
       rng: actualRng,
       variant: isWhite ? 'white' : 'classic',
+      rule: activeRule,
     });
   } catch (err) {
     console.error(err);
@@ -2163,7 +2217,7 @@ async function startMatch({ side = chosenSide, cards = null, rng = null, opponen
     'gold',
     isWhite
       ? `白牌试验 · 双方各持 1–8 数字牌 · 对手【${persona.name}】`
-      : `牌局开始 · 对手【${persona.name} · ${persona.title}】${state.clamp.available ? '；蓝方持有黄铜微调夹。' : '。'}`,
+      : `牌局开始 · ${state.rule?.name || '标准局'} · 对手【${persona.name} · ${persona.title}】。`,
   );
   showPersonaLine(persona.startLine, 3800);
   sfx.turn();
@@ -2485,6 +2539,7 @@ async function boot() {
   buildOverlays();
   buildDeckGrid();
   buildOpponentOptions();
+  buildMatchRuleOptions();
   buildRulesAndCodex();
   updateSetupUI();
   refreshSoundLabel();

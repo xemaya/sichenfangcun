@@ -6640,3 +6640,116 @@ kbd {
   color: #85745e;
   letter-spacing: 0.04em;
 }
+
+/* — 对局规矩：四个固定预设 — */
+.rule-section .summary-heading {
+  margin-bottom: 5px;
+}
+
+#match-rule-short {
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+  color: #d8b16f;
+}
+
+.match-rule-list {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 3px;
+}
+
+.match-rule {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 26px;
+  padding: 4px 3px;
+  border: 1px solid rgba(201, 164, 98, 0.24);
+  border-radius: 2px;
+  background: rgba(15, 12, 9, 0.5);
+  color: #bca686;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s, color 0.2s;
+}
+
+.match-rule strong {
+  font-family: var(--serif);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #d8c3a1;
+}
+
+.match-rule small {
+  display: none;
+}
+
+.match-rule:hover:not(:disabled) {
+  border-color: rgba(232, 200, 138, 0.55);
+}
+
+.match-rule.is-active {
+  border-color: rgba(232, 200, 138, 0.72);
+  background: rgba(180, 137, 76, 0.16);
+  box-shadow: inset 0 0 12px rgba(210, 169, 96, 0.08);
+}
+
+.match-rule.is-active strong {
+  color: #f2d9a6;
+}
+
+.match-rule:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.match-rule-desc {
+  min-height: 0;
+  margin: 4px 0 0;
+  font-size: 8.5px;
+  line-height: 1.45;
+  color: #9f8769;
+  letter-spacing: 0.02em;
+}
+
+/* 对局规矩占位后，已选八件改成两列，保证八张都能看见 */
+.setup-right .deck-summary {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 10px;
+  align-content: start;
+}
+
+/* 规则书里的四套对局规矩 */
+.rule-presets {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.rule-presets span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 5px 6px;
+  border: 1px solid rgba(201, 164, 98, 0.2);
+  background: rgba(15, 12, 9, 0.35);
+  font-size: 8.5px;
+  line-height: 1.4;
+  color: #9f8769;
+}
+
+.rule-presets b {
+  font-family: var(--serif);
+  font-size: 10px;
+  color: #e4c28c;
+  letter-spacing: 0.06em;
+}
+
+@media (max-width: 960px) {
+  .rule-presets { grid-template-columns: 1fr 1fr; }
+}

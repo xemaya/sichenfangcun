@@ -805,7 +805,7 @@ export class TableScene {
 
   async _loadTextures() {
     const whiteIds = WHITE_CARDS.map((c) => c.id);
-    const ids = [...CARDS.map((c) => c.id), ...whiteIds, 'blank', 'back'];
+    const ids = [...CARDS.map((c) => c.id), ...whiteIds, 'blank', 'blank_ash', 'back'];
     const entries = await Promise.all(
       ids.map(async (id) => {
         const img = await loadImage(`cards/${id}.svg`);
@@ -1615,9 +1615,9 @@ export class TableScene {
     body.castShadow = true;
     body.receiveShadow = true;
     root.add(body);
-    const texKey = inst.cardId;
+    const texKey = inst.blank ? (Number(inst.ashValue) > 0 ? 'blank_ash' : 'blank') : inst.cardId;
     const topMat = new THREE.MeshStandardMaterial({
-      map: inst.blank ? this.textures.blank : this.textures[texKey],
+      map: this.textures[texKey],
       roughness: 0.62,
       metalness: 0.04,
       envMapIntensity: 0.5,
@@ -1746,7 +1746,7 @@ export class TableScene {
         const prevRotation = ud.rotation || 0;
         // texture / blank change
         if (!wasBlank && inst.blank) {
-          ud.topMat.map = this.textures.blank;
+          ud.topMat.map = this.textures[Number(inst.ashValue) > 0 ? 'blank_ash' : 'blank'];
           ud.topMat.needsUpdate = true;
           ud.rim.material = this.mat.rimAsh;
           ud.body.material = this.mat.rimAsh;

@@ -6,6 +6,7 @@
  * 终局：存活牌 max(row, col) 相加，多者胜。
  */
 import { CARD_BY_ID, getCard } from './cards.js';
+import { getMatchRule } from './match-rules.js';
 
 export const COLORS = ['red', 'blue'];
 export const LINE_IDS = ['r0', 'r1', 'r2', 'c0', 'c1', 'c2'];
@@ -74,14 +75,20 @@ export function createEmptyLines() {
 export function createGame(redDeck, blueDeck, options = {}) {
   const rng = options.rng || Math.random;
   const variant = options.variant === 'white' ? 'white' : 'classic';
+  const rule = options.rule && typeof options.rule === 'object' ? { ...options.rule } : getMatchRule(options.rule || 'standard');
+  const handSize = Math.min(5, Math.max(1, Number(rule.handSize) || 5));
   const red = shuffle(redDeck, rng);
   const blue = shuffle(blueDeck, rng);
-  const thresholds = Object.fromEntries(LINE_IDS.map((lid) => [lid, BASE_THRESHOLD]));
+  const thresholds = Object.fromEntries(LINE_IDS.map((lid) => [lid, Number(rule.threshold) || BASE_THRESHOLD]));
   return {
     variant,
+    rule: { ...rule, handSize },
+    scoreMode: rule.scoreMode === 'min' ? 'min' : 'max',
+    ashPressure: Math.max(0, Number(rule.ashPressure) || 0),
+    splashMode: ['none', 'first', 'all'].includes(rule.splashMode) ? rule.splashMode : 'none',
     board: Array(9).fill(null),
-    hands: { red: red.slice(0, 5), blue: blue.slice(0, 5) },
-    decks: { red: red.slice(5), blue: blue.slice(5) },
+    hands: { red: red.slice(0, handSize), blue: blue.slice(0, handSize) },
+    decks: { red: red.slice(handSize), blue: blue.slice(handSize) },
     turn: 'red',
     turnNo: 0,
     phase: 'playing',
@@ -160,8 +167,8 @@ export const ASH_PRESSURE = 4;
 
 export function cardValueInLine(state, cell, inst = state.board[cell], lid) {
   if (!inst) return 0;
-  // 死灰废纸：4/4 双轴残压，绝对锁死；不受拨向/校码/溅射影响。
-  if (inst.blank) return ASH_PRESSURE;
+  // 死灰废纸：固定残压，绝对锁死；不受拨向/校码/溅射影响。
+  if (inst.blank) return Number(state?.ashPressure ?? ASH_PRESSURE);
   const meta = LINE_META[lid];
   if (!meta) return 0;
   return meta.type === 'row' ? Number(inst.row) || 0 : Number(inst.col) || 0;
@@ -184,7 +191,7 @@ export function computeLineData(state, lid) {
     if (!inst) continue;
     const value = cardValueInLine(state, cell, inst, lid);
     if (inst.blank) {
-      ash += ASH_PRESSURE;
+      ash += Number(state?.ashPressure ?? ASH_PRESSURE);
     } else if (inst.owner === 'red') {
       red += value;
     } else {
@@ -230,7 +237,9 @@ export function cardFaceValue(inst) {
 
 export function cardPoints(state, cell, inst = state.board[cell]) {
   if (!isActive(inst)) return 0;
-  return Math.max(Number(inst.row) || 0, Number(inst.col) || 0);
+  const row = Number(inst.row) || 0;
+  const col = Number(inst.col) || 0;
+  return state?.scoreMode === 'min' ? Math.min(row, col) : Math.max(row, col);
 }
 
 export function livePoints(state) {
@@ -293,6 +302,9 @@ export function computeFinalScores(state) {
     winner,
     decidedBy,
     variant,
+    scoreMode: state.scoreMode === 'min' ? 'min' : 'max',
+    ruleName: state.rule?.name || '标准局',
+    handSize: state.rule?.handSize || 5,
   };
 }
 
@@ -418,20 +430,26 @@ function settleBursts(work) {
       inst.blank = true;
       inst.ash = true;
       inst.owner = null;
-      inst.row = ASH_PRESSURE;
-      inst.col = ASH_PRESSURE;
+      const ashValue = Number(work.ashPressure ?? ASH_PRESSURE);
+      inst.ashValue = ashValue;
+      inst.row = ashValue;
+      inst.col = ashValue;
       inst.rotation = 0;
     }
 
     // Step 3：统一十字溅射，只打仍存活的牌。
     const splashed = [];
-    for (const cell of cutCells) {
-      for (const targetCell of neighborCells(cell, ORTH)) {
-        const target = work.board[targetCell];
-        if (!isActive(target)) continue;
-        target.row = Math.max(0, Number(target.row) + 1);
-        target.col = Math.max(0, Number(target.col) + 1);
-        splashed.push({ fromCell: cell, targetCell, targetUid: target.uid, amount: 1 });
+    const splashMode = work.splashMode || 'all';
+    const shouldSplash = splashMode !== 'none' && (splashMode !== 'first' || rounds.length === 0);
+    if (shouldSplash) {
+      for (const cell of cutCells) {
+        for (const targetCell of neighborCells(cell, ORTH)) {
+          const target = work.board[targetCell];
+          if (!isActive(target)) continue;
+          target.row = Math.max(0, Number(target.row) + 1);
+          target.col = Math.max(0, Number(target.col) + 1);
+          splashed.push({ fromCell: cell, targetCell, targetUid: target.uid, amount: 1 });
+        }
       }
     }
 
