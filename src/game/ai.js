@@ -22,11 +22,7 @@ export function evaluateState(state, perspective = 'blue') {
   let oppBlank = 0;
   for (const inst of state.board) {
     if (!inst) continue;
-    if (inst.blank) {
-      if (inst.owner === perspective) ownBlank += 1;
-      else oppBlank += 1;
-      continue;
-    }
+    if (inst.blank) continue;
     const p = cardPoints(state, 0, inst);
     if (inst.owner === perspective) ownPts += p;
     else oppPts += p;
@@ -46,6 +42,14 @@ export function evaluateState(state, perspective = 'blue') {
     const danger = Math.max(0, d.total - (d.threshold - 3));
     if (own > 0) value -= danger * 0.25;
     if (enemy > 0) value += danger * 0.18;
+    // 临界区高价值牌：隔壁一旦爆裂溅射 +1 就会陪葬。
+    let exposedHigh = false;
+    for (const c of d.cards) {
+      if (c.blank || c.owner !== perspective) continue;
+      const inst = state.board[c.cell];
+      if (inst && Math.max(Number(inst.row) || 0, Number(inst.col) || 0) >= 6) exposedHigh = true;
+    }
+    if (exposedHigh && d.total >= d.threshold - 1 && d.total <= d.threshold) value -= 10;
   }
   return value;
 }

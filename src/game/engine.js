@@ -156,8 +156,12 @@ export function directionFromTo(from, to) {
 
 export const topBoundaryActive = () => false;
 
+export const ASH_PRESSURE = 4;
+
 export function cardValueInLine(state, cell, inst = state.board[cell], lid) {
-  if (!isActive(inst)) return 0;
+  if (!inst) return 0;
+  // 死灰废纸：4/4 双轴残压，绝对锁死；不受拨向/校码/溅射影响。
+  if (inst.blank) return ASH_PRESSURE;
   const meta = LINE_META[lid];
   if (!meta) return 0;
   return meta.type === 'row' ? Number(inst.row) || 0 : Number(inst.col) || 0;
@@ -174,18 +178,22 @@ export function computeLineData(state, lid) {
   const cards = [];
   let red = 0;
   let blue = 0;
+  let ash = 0;
   for (const cell of cells) {
     const inst = state.board[cell];
     if (!inst) continue;
     const value = cardValueInLine(state, cell, inst, lid);
-    if (!inst.blank) {
-      if (inst.owner === 'red') red += value;
-      else blue += value;
+    if (inst.blank) {
+      ash += ASH_PRESSURE;
+    } else if (inst.owner === 'red') {
+      red += value;
+    } else {
+      blue += value;
     }
-    cards.push({ cell, uid: inst.uid, cardId: inst.cardId, owner: inst.owner, value, blank: Boolean(inst.blank) });
+    cards.push({ cell, uid: inst.uid, cardId: inst.cardId, owner: inst.owner, value, blank: Boolean(inst.blank), ash: Boolean(inst.blank) });
   }
   const threshold = state.thresholds?.[lid] ?? BASE_THRESHOLD;
-  const total = red + blue;
+  const total = red + blue + ash;
   return {
     id: lid,
     type: meta.type,
@@ -196,6 +204,7 @@ export function computeLineData(state, lid) {
     cards,
     red,
     blue,
+    ash,
     spark: 0,
     clamp: 0,
     expanders: 0,
@@ -367,39 +376,89 @@ function applyVerb(work, inst, cell, events) {
   }
 }
 
-function settleCuts(work) {
+function linesOfCell(cell) {
+  return [rowLine(cellRow(cell)), colLine(cellCol(cell))];
+}
+
+/**
+ * 死灰余波：
+ * - 只有存活牌可被裁；死灰 4/4 绝缘。
+ * - 同批先全部翻面，再统一向四邻存活牌 +1/+1 溅射。
+ * - 溅射可能抬高相邻线，触发下一轮连爆；无存活牌可裁的线直接 stalled。
+ */
+function settleBursts(work) {
   const rounds = [];
-  for (let guard = 0; guard < 20; guard += 1) {
-    const overloaded = LINE_IDS.filter((lid) => {
-      const d = computeLineData(work, lid);
-      return d.overloaded;
-    });
+  const stalled = new Set();
+  let focus = new Set();
+  let guard = 0;
+  while (guard < 80) {
+    guard += 1;
+    const lines = Object.fromEntries(LINE_IDS.map((lid) => [lid, computeLineData(work, lid)]));
+    const overloaded = LINE_IDS.filter((lid) => !stalled.has(lid) && lines[lid].overloaded);
     if (!overloaded.length) break;
-    const roundEvents = [];
-    for (const lid of overloaded) {
-      const d = computeLineData(work, lid);
-      let max = 0;
-      for (const c of d.cards) if (!c.blank) max = Math.max(max, c.value);
-      if (max <= 0) continue;
-      const cutCells = [];
-      const cutEvents = [];
-      for (const c of d.cards) {
-        if (c.blank || c.value !== max) continue;
-        const inst = work.board[c.cell];
-        if (!isActive(inst)) continue;
-        inst.blank = true;
-        cutCells.push(c.cell);
-        cutEvents.push({ type: 'cut', cell: c.cell, cardId: c.cardId, owner: c.owner, line: lid, value: max });
-      }
-      if (cutCells.length) {
-        roundEvents.push({ type: 'burst', line: lid, cutCells, pressure: d.total, threshold: d.threshold });
-        roundEvents.push(...cutEvents);
+    const preferred = overloaded.filter((lid) => focus.has(lid));
+    const lid = (preferred.length ? preferred : overloaded)[0];
+    const d = lines[lid];
+    const candidates = d.cards.filter((c) => !c.blank);
+    // 安全锁 B：整线只剩死灰，超压也停机。
+    if (!candidates.length) {
+      stalled.add(lid);
+      focus.delete(lid);
+      continue;
+    }
+    let maxValue = 0;
+    for (const c of candidates) maxValue = Math.max(maxValue, c.value);
+    const selected = candidates.filter((c) => c.value === maxValue);
+    const cutCells = selected.map((c) => c.cell);
+    const cutCards = selected.map((c) => ({ cell: c.cell, cardId: c.cardId, owner: c.owner, value: c.value }));
+
+    // Step 2：先全翻面，锁定 4/4；同批互不吃溅射。
+    for (const c of cutCards) {
+      const inst = work.board[c.cell];
+      inst.blank = true;
+      inst.ash = true;
+      inst.owner = null;
+      inst.row = ASH_PRESSURE;
+      inst.col = ASH_PRESSURE;
+      inst.rotation = 0;
+    }
+
+    // Step 3：统一十字溅射，只打仍存活的牌。
+    const splashed = [];
+    for (const cell of cutCells) {
+      for (const targetCell of neighborCells(cell, ORTH)) {
+        const target = work.board[targetCell];
+        if (!isActive(target)) continue;
+        target.row = Math.max(0, Number(target.row) + 1);
+        target.col = Math.max(0, Number(target.col) + 1);
+        splashed.push({ fromCell: cell, targetCell, targetUid: target.uid, amount: 1 });
       }
     }
-    if (!roundEvents.length) break;
-    rounds.push(roundEvents);
+
+    const events = [
+      {
+        type: 'burst',
+        line: lid,
+        cutCells,
+        cutCards,
+        splashed,
+        pressure: d.total,
+        threshold: d.threshold,
+        round: rounds.length + 1,
+      },
+    ];
+    for (const c of cutCards) {
+      events.push({ type: 'cut', cell: c.cell, cardId: c.cardId, owner: c.owner, line: lid, value: c.value, ash: true });
+    }
+    for (const s of splashed) events.push({ type: 'splash', ...s });
+
+    // 下一轮优先检查爆裂线 + 溅射受波及的行/列。
+    focus = new Set();
+    for (const cell of cutCells) for (const l of linesOfCell(cell)) focus.add(l);
+    for (const s of splashed) for (const l of linesOfCell(s.targetCell)) focus.add(l);
+    rounds.push({ line: lid, cutCells, splashed, pressure: d.total, events, state: clone(work) });
   }
-  return rounds;
+  return { rounds, stalled: [...stalled] };
 }
 
 function finishInPlace(state) {
@@ -435,19 +494,14 @@ export function playCard(state, action, options = {}) {
   const verbEvents = [];
   applyVerb(work, work.board[cell], cell, verbEvents);
   const onPlayState = clone(work);
-  const cutRounds = settleCuts(work);
+  const { rounds } = settleBursts(work);
 
   const steps = [
     { kind: 'place', state: placeState, cell, events: [] },
     { kind: 'onPlay', state: onPlayState, cell, events: verbEvents },
   ];
-  let burstState = onPlayState;
-  for (const round of cutRounds) {
-    burstState = clone(burstState);
-    // 把本轮裁剪应用到 burst 快照
-    for (const ev of round) if (ev.type === 'cut') burstState.board[ev.cell].blank = true;
-    const burstEvents = round.filter((ev) => ev.type === 'burst' || ev.type === 'cut');
-    steps.push({ kind: 'burst', state: burstState, events: burstEvents });
+  for (const round of rounds) {
+    steps.push({ kind: 'burst', state: round.state, events: round.events });
   }
 
   work.turn = otherColor(actor);
@@ -455,7 +509,7 @@ export function playCard(state, action, options = {}) {
   return {
     state: work,
     steps,
-    events: [...verbEvents, ...cutRounds.flat()],
+    events: [...verbEvents, ...rounds.flatMap((r) => r.events)],
     card,
   };
 }
@@ -503,9 +557,12 @@ export function describeEvents(state, events = []) {
     } else if (ev.type === 'alarm') {
       out.push(`${LINE_META[ev.line].label} 红线 ${ev.value >= 0 ? '+' : '−'}${Math.abs(ev.value)}：${ev.before} → ${ev.after}。`);
     } else if (ev.type === 'cut') {
-      out.push(`${cellLabel(ev.cell)} 的【${name}】被裁成废纸（${LINE_META[ev.line].short}）。`);
+      out.push(`${cellLabel(ev.cell)} 的【${name}】被裁成 4/4 死灰（${LINE_META[ev.line].short}）。`);
+    } else if (ev.type === 'splash') {
+      const target = ev.targetUid ? '' : '';
+      out.push(`${cellLabel(ev.targetCell)} 被十字溅射 +1/+1${target}。`);
     } else if (ev.type === 'burst') {
-      out.push(`4:44 · ${LINE_META[ev.line].label} 超压 ${ev.pressure} / ${ev.threshold}，裁剪 ${ev.cutCells.length} 张。`);
+      out.push(`4:44 · ${LINE_META[ev.line].label} 超压 ${ev.pressure} / ${ev.threshold}，裁剪 ${ev.cutCells.length} 张，溅射 ${ev.splashed?.length || 0} 处。`);
     }
   }
   return out;

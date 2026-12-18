@@ -136,6 +136,7 @@ test('校码多目标：09 对四邻各 +2', () => {
   const s = fresh();
   hand(s, 'red', ['09']);
   board(s, [[1, '02', 'blue'], [3, '02', 'blue'], [5, '02', 'blue'], [7, '02', 'blue']]);
+  for (const lid of LINE_IDS) s.thresholds[lid] = 40;
   const r = playCard(s, { cardId: '09', cell: 4 });
   for (const cell of [1, 3, 5, 7]) {
     assert.equal(r.state.board[cell].row, 7);
@@ -185,7 +186,8 @@ test('裁剪：该线当前轴值最高的牌全部裁掉，并列全裁', () =>
   assert.equal(r.state.board[0].blank, true);
   assert.equal(r.state.board[1].blank, true);
   assert.equal(r.state.board[2].blank, true);
-  assert.equal(computeLineData(r.state, 'r0').total, 0);
+  assert.equal(computeLineData(r.state, 'r0').total, 12);
+  assert.equal(computeLineData(r.state, 'r0').ash, 12);
 });
 
 test('废纸占格、不计分、不能再落子', () => {
@@ -195,7 +197,8 @@ test('废纸占格、不计分、不能再落子', () => {
   const r = playCard(s, { cardId: '08', cell: 2 });
   assert.ok(r.state.board[0]);
   assert.equal(r.state.board[0].blank, true);
-  assert.equal(r.state.board[0].row, 8);
+  assert.equal(r.state.board[0].row, 4);
+  assert.equal(r.state.board[0].col, 4);
   assert.deepEqual(livePoints(r.state), { red: 0, blue: 0, total: 0 });
   const err = (() => {
     try {
@@ -278,4 +281,154 @@ test('passTurn 只换手，不改变盘面', () => {
   const t = passTurn(s);
   assert.equal(t.turn, 'blue');
   assert.equal(t.hands.red.length, 5);
+});
+
+/* ------------------------------------------------------------------ */
+/* 4/4 死灰余波：残压、十字溅射、级联与绝缘                             */
+/* ------------------------------------------------------------------ */
+
+test('死灰余波 1：偏科 8/2 变 4/4，交叉纵列反涨并连爆', () => {
+  const s = fresh();
+  hand(s, 'red', ['05']);
+  board(s, [
+    [0, '08', 'red', { row: 8, col: 2 }],
+    [1, '05', 'blue', { row: 6, col: 5 }],
+    [2, '07', 'red', { row: 3, col: 5 }],
+    [3, '08', 'blue', { row: 2, col: 10 }],
+  ]);
+  for (const lid of LINE_IDS) s.thresholds[lid] = 30;
+  s.thresholds.r0 = 14;
+  s.thresholds.c0 = 14;
+  s.thresholds.r1 = 14;
+  const r = playCard(s, { cardId: '05', cell: 4 });
+  const bursts = r.events.filter((e) => e.type === 'burst');
+  assert.ok(bursts.length >= 2);
+  assert.equal(bursts[0].line, 'r0');
+  assert.equal(bursts[0].cutCells.includes(0), true);
+  assert.equal(bursts[1].line, 'c0');
+  assert.equal(bursts[1].cutCells.includes(3), true);
+  assert.equal(r.state.board[0].blank, true);
+  assert.equal(r.state.board[3].blank, true);
+  assert.equal(r.state.board[0].row, 4);
+  assert.equal(r.state.board[0].col, 4);
+  assert.equal(computeLineData(r.state, 'c0').ash, 8);
+});
+
+test('死灰余波 2：R1C2 爆裂向下溅射 R2C2，推爆 14/14 的 R2', () => {
+  const s = fresh();
+  hand(s, 'red', ['07']);
+  board(s, [
+    [0, '05', 'blue', { row: 6, col: 5 }],
+    [1, '08', 'red', { row: 8, col: 4 }],
+    [2, '07', 'blue', { row: 3, col: 5 }],
+    [3, '08', 'blue', { row: 7, col: 1 }],
+    [4, '08', 'red', { row: 7, col: 1 }],
+  ]);
+  for (const lid of LINE_IDS) s.thresholds[lid] = 30;
+  s.thresholds.r0 = 14;
+  s.thresholds.r1 = 14;
+  const r = playCard(s, { cardId: '07', cell: 6 });
+  const bursts = r.events.filter((e) => e.type === 'burst');
+  assert.equal(bursts[0].line, 'r0');
+  assert.equal(bursts[0].cutCells.includes(1), true);
+  const second = bursts.find((b) => b.line === 'r1' && b.cutCells.includes(4));
+  assert.ok(second);
+  assert.ok(r.events.some((e) => e.type === 'splash' && e.fromCell === 1 && e.targetCell === 4));
+  assert.equal(r.state.board[1].blank, true);
+  assert.equal(r.state.board[4].blank, true);
+});
+
+test('死灰余波 3：并列双爆先翻面，不互溅；夹在中间的存活牌吃 +2/+2', () => {
+  const s = fresh();
+  hand(s, 'red', ['07']);
+  board(s, [
+    [0, '08', 'blue', { row: 8, col: 2 }],
+    [1, '07', 'red', { row: 3, col: 5 }],
+    [2, '08', 'blue', { row: 8, col: 2 }],
+  ]);
+  s.thresholds.r0 = 14;
+  const r = playCard(s, { cardId: '07', cell: 6 });
+  assert.equal(r.state.board[0].blank, true);
+  assert.equal(r.state.board[2].blank, true);
+  assert.equal(r.state.board[1].blank, false);
+  assert.equal(r.state.board[1].row, 5);
+  assert.equal(r.state.board[1].col, 7);
+  const toCenter = r.events.filter((e) => e.type === 'splash' && e.targetCell === 1);
+  assert.equal(toCenter.length, 2);
+  assert.equal(r.state.board[0].row, 4);
+  assert.equal(r.state.board[2].row, 4);
+});
+
+test('死灰余波 4：死灰免疫拨向/校码，超压只裁存活牌，整线死灰停机', () => {
+  // 拨向免疫
+  let s = fresh();
+  hand(s, 'red', ['07']);
+  board(s, [[1, '08', 'blue', { blank: true, ash: true, owner: null, row: 4, col: 4 }]]);
+  for (const lid of LINE_IDS) s.thresholds[lid] = 30;
+  let r = playCard(s, { cardId: '07', cell: 0 });
+  assert.equal(r.state.board[1].row, 4);
+  assert.equal(r.state.board[1].col, 4);
+  assert.equal(r.events.some((e) => e.type === 'rotate'), false);
+
+  // 校码免疫
+  s = fresh();
+  hand(s, 'red', ['06']);
+  board(s, [[1, '08', 'blue', { blank: true, ash: true, owner: null, row: 4, col: 4 }]]);
+  for (const lid of LINE_IDS) s.thresholds[lid] = 30;
+  r = playCard(s, { cardId: '06', cell: 4 });
+  assert.equal(r.state.board[1].row, 4);
+  assert.equal(r.state.board[1].col, 4);
+  assert.equal(r.events.some((e) => e.type === 'steal'), false);
+
+  // 4+4 死灰 + 3 存活，红线 9：裁存活，不裁死灰；裁完整线停机
+  s = fresh();
+  hand(s, 'red', ['07']);
+  board(s, [
+    [0, '08', 'blue', { blank: true, ash: true, owner: null, row: 4, col: 4 }],
+    [1, '08', 'blue', { blank: true, ash: true, owner: null, row: 4, col: 4 }],
+    [2, '06', 'red', { row: 3, col: 6 }],
+  ]);
+  for (const lid of LINE_IDS) s.thresholds[lid] = 30;
+  s.thresholds.r0 = 9;
+  r = playCard(s, { cardId: '07', cell: 3 });
+  assert.equal(r.state.board[2].blank, true);
+  assert.equal(r.state.board[0].row, 4);
+  assert.equal(r.state.board[1].row, 4);
+  assert.equal(r.events.filter((e) => e.type === 'burst').length, 1);
+  assert.equal(computeLineData(r.state, 'r0').total, 12);
+  assert.equal(computeLineData(r.state, 'r0').ash, 12);
+
+  // 整线三张死灰，红线 9：无存活可裁，不死循环
+  s = fresh();
+  hand(s, 'red', ['07']);
+  board(s, [
+    [0, '08', 'blue', { blank: true, ash: true, owner: null, row: 4, col: 4 }],
+    [1, '08', 'blue', { blank: true, ash: true, owner: null, row: 4, col: 4 }],
+    [2, '08', 'blue', { blank: true, ash: true, owner: null, row: 4, col: 4 }],
+  ]);
+  for (const lid of LINE_IDS) s.thresholds[lid] = 30;
+  s.thresholds.r0 = 9;
+  r = playCard(s, { cardId: '07', cell: 3 });
+  assert.equal(r.events.filter((e) => e.type === 'burst').length, 0);
+  assert.equal(computeLineData(r.state, 'r0').total, 12);
+});
+
+test('死灰余波 5：终局 max 计分严格排除 4/4 死灰', () => {
+  const s = fresh();
+  board(s, [
+    [0, '08', 'blue', { blank: true, ash: true, owner: null, row: 4, col: 4 }],
+    [1, '08', 'red'],
+    [2, '07', 'blue'],
+    [3, '06', 'red'],
+    [4, '07', 'blue'],
+    [5, '05', 'red'],
+    [6, '06', 'blue'],
+    [7, '07', 'red'],
+    [8, '08', 'blue', { blank: true, ash: true, owner: null, row: 4, col: 4 }],
+  ]);
+  const r = computeFinalScores(s);
+  assert.equal(r.redTotal, 8 + 6 + 6 + 5);
+  assert.equal(r.blueTotal, 5 + 5 + 6);
+  assert.equal(r.winner, 'red');
+  assert.equal(livePoints(s).total, r.redTotal + r.blueTotal);
 });

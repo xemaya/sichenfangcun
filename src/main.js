@@ -302,9 +302,9 @@ function rulesMarkup() {
   return `
     <div class="rules-hero rules-hero--compact">
       <div class="rules-quote">
-        <span class="rq-small">《四四戏》核心规则书 v2.0 · 一屏读完</span>
+        <span class="rq-small">《四四戏》核心规则书 v2.1 · 一屏读完</span>
         <h3>九格落满，点数定局。</h3>
-        <p>每张牌只看两处：<b>右上数字加横行</b>、<b>左下数字加纵列</b>。落子时按中央动词与铜嘴方向触发一次；九格落满后，只比双方存活牌点数。</p>
+        <p>每张牌只看两处：<b>右上数字加横行</b>、<b>左下数字加纵列</b>。落子时按中央动词与铜嘴方向触发一次；过载裁剪会把牌烧成 <b>4/4 死灰</b>，并向四邻溅射 <b>+1/+1</b>。</p>
       </div>
       <div class="rules-facts">${factsHtml}</div>
     </div>
@@ -316,7 +316,7 @@ function rulesMarkup() {
       </div>
       <div class="rule-step">
         <span class="step-no">2</span>
-        <div><h4>检压</h4><p>六条战线实时求和。任意一线 <b>总压力 &gt; 红线</b>，当场把该线<b>点数最高</b>的牌裁成 0 点废纸；并列最高一起裁，裁完重算。</p></div>
+        <div><h4>检压</h4><p>六条战线实时求和。任意一线 <b>总压力 &gt; 红线</b>，把该线<b>点数最高的存活牌</b>裁成 <b>4/4 死灰</b>（终局 0 分，行/列各 4 残压），并向四邻存活牌溅射 <b>+1/+1</b>；溅射可引发级联连爆。</p></div>
       </div>
       <div class="rule-step">
         <span class="step-no">3</span>
@@ -329,11 +329,11 @@ function rulesMarkup() {
 
     <div class="rule-notes">
       <span><b>14</b> 默认红线；超过才爆，等于安全。</span>
-      <span>被裁的牌变 0 点废纸，<b>仍占格</b>，不能再落子。</span>
+      <span>被裁的牌变 <b>4/4 死灰</b>：终局 0 分，行/列各 4 残压，绝缘且不能再落子。</span>
       <span><b>拨向只换两个数字</b>；铜嘴与技能不重新触发。</span>
     </div>
 
-    <p class="rule-footnote">更细的结算口径：落子动词结算完，立即按 R1→R3、C1→C3 重算六线；每裁一次重算全部六线，直到稳定。终局只比存活牌 max(右上, 左下) 之和；战线胜负仅供读表。</p>
+    <p class="rule-footnote">更细的结算口径：落子动词结算完，立即重算六线；每轮只裁当前战线最高存活牌，先整批翻面为 4/4 死灰，再统一十字溅射 +1/+1，随后重算并级联。死灰不受拨向/校码/溅射影响；整线只剩死灰时停机。终局只比存活牌 max(右上, 左下) 之和。</p>
   `;
 }
 
@@ -855,7 +855,7 @@ function refreshWeights(snapshot = viewState) {
     wrap.hidden = false;
     if (inst.blank) {
       chip.className = 'weight-chip is-ash';
-      chip.innerHTML = '—';
+      chip.innerHTML = '<span class="ash-mark">4·4</span>';
       continue;
     }
     const rv = cardValueInLine(snapshot, cell, inst, `r${cellRow(cell)}`);
@@ -893,7 +893,8 @@ function refreshGaugeTickets(stats, { preview = false } = {}) {
       ? `<span class="g-delta${d.overloaded ? ' is-danger' : ''}">${previewDelta > 0 ? '+' : '−'}${Math.abs(previewDelta)}</span>`
       : '';
     card.innerHTML =
-      `<span class="g-row"><b class="g-name">${d.short}</b><b class="g-total${bump}">${d.total}</b>${deltaChip}<small class="g-th${d.threshold > 14 ? ' is-high' : d.threshold < 14 ? ' is-low' : ''}">${d.weld ? '焊' : `/ ${d.threshold}`}</small></span>`;
+      `<span class="g-row"><b class="g-name">${d.short}</b><b class="g-total${bump}">${d.total}</b>${deltaChip}<small class="g-th${d.threshold > 14 ? ' is-high' : d.threshold < 14 ? ' is-low' : ''}">${d.weld ? '焊' : `/ ${d.threshold}`}</small></span>` +
+      `<span class="g-bar"><i class="gr" style="--n:${d.red}"></i><i class="gb" style="--n:${d.blue}"></i><i class="ga" style="--n:${d.ash || 0}"></i></span>`;
     gaugePrevTotals[lid] = d.total;
     btn.classList.toggle('danger', Boolean(d.overloaded));
     btn.classList.toggle('is-weld', Boolean(d.weld));
@@ -965,7 +966,7 @@ function refreshCellClasses() {
 
     let label = `${cellLabel(cell)}，`;
     if (inst) {
-      if (inst.blank) label += '空白废纸，0 点，无法再落子';
+      if (inst.blank) label += '死灰废纸，4/4 残压，终局 0 分，无法再落子';
       else label += `${colorName(inst.owner)}的 ${getCard(inst.cardId).name}`;
     } else {
       label += canPlace ? '空槽，点击落子' : '空槽';
@@ -1053,6 +1054,14 @@ function portSymbols(ports) {
 function cardTooltipHtml(cardId, { cell = null, inst = null, snapshot = null } = {}) {
   const c = getCard(cardId);
   const action = BOILER_ACTIONS[c.action] || BOILER_ACTIONS.none;
+  if (inst?.blank) {
+    return (
+      `<div class="tt-head"><h4 class="tt-name">死灰废纸</h4><span class="tt-rarity">4 / 4</span></div>` +
+      `<div class="tt-stats"><span>横行残压 <b>4</b></span><span>纵列残压 <b>4</b></span><span>终局 <b>0</b> 分</span></div>` +
+      `<p class="tt-effect">死灰废纸仍占据格位，不能再落子；向所在行/列各施加 4 点残压，不受拨向、校码与溅射影响。</p>` +
+      `<p class="tt-flavor">“烧尽的纸，也会压住管道。”</p>`
+    );
+  }
   const mag = c.verb === 'rotate' ? '90°' : c.verb === 'none' ? '—' : signed(c.n);
   if (c.plain) {
     return (
@@ -1091,6 +1100,7 @@ function lineTooltipHtml(lid, snapshot = viewState) {
   if (!snapshot) return '';
   const d = computeLineData(snapshot, lid);
   const bits = [`红 <span class="tt-red">${d.red}</span>`, `蓝 <span class="tt-blue">${d.blue}</span>`];
+  if (d.ash) bits.push(`死灰残压 <b>${d.ash}</b>`);
   const status = d.overloaded
     ? `<b>当前超压 +${d.overage}</b>：需要继续裁剪。`
     : `当前安全，距红线还差 ${Math.max(0, d.threshold - d.total)} 点。`;
@@ -1130,7 +1140,12 @@ function buildPreviewTags(events = []) {
       tags.set(cell, { text, tone: tone || '' });
     }
   };
+  const splashCount = new Map();
   for (const ev of events) {
+    if (ev.type === 'splash') {
+      splashCount.set(ev.targetCell, (splashCount.get(ev.targetCell) || 0) + 1);
+      continue;
+    }
     switch (ev.type) {
       case 'inject':
         put(ev.targetCell, `+${Math.abs(ev.amount ?? 2)}`, 'is-up');
@@ -1157,6 +1172,7 @@ function buildPreviewTags(events = []) {
         break;
     }
   }
+  for (const [cell, n] of splashCount) put(cell, `+${n} / +${n}`, 'is-up');
   return tags;
 }
 
@@ -1525,6 +1541,9 @@ function spawnEventFloats(step) {
       case 'alarm':
         spawnFloatAtGauge(`红线 ${ev.value >= 0 ? '+' : '−'}${Math.abs(ev.value)}`, ev.line, ev.value >= 0 ? 'teal' : 'danger');
         break;
+      case 'splash':
+        spawnFloatAtCell('+1 / +1', ev.targetCell, '', -14);
+        break;
       case 'rotate':
         spawnFloatAtCell(ev.baseGain ? '↻ 90° · +1' : '↻ 90°', ev.targetCell, '');
         break;
@@ -1648,8 +1667,9 @@ async function animateSteps(steps, ep, actor) {
       refreshGaugeModes();
       await table.releaseBurst(ev);
       if (ep !== actionEpoch) return false;
+      if (ev.splashed?.length) table.playSplash(ev.splashed);
       if (ev.cutCells?.length) sfx.cut();
-      if (!(await waitAnimation(150, ep))) return false;
+      if (!(await waitAnimation(190, ep))) return false;
     } else if (step.kind === 'clamp') {
       await table.syncBoard(step.state, { animate: true });
       if (ep !== actionEpoch) return false;
@@ -1992,12 +2012,16 @@ function renderResultPane() {
     const l = r.lines[lid];
     const name = LINE_META[lid];
     const lineCls = l.winner ? (l.winner === 'red' ? 'won-red' : 'won-blue') : '';
-    const winText = l.winner ? `${colorName(l.winner)} 领先` : l.red === 0 && l.blue === 0 ? '无人得分' : '平局';
+    const winText = l.winner
+      ? `${colorName(l.winner)} 领先`
+      : l.red === 0 && l.blue === 0
+        ? l.ash > 0 ? '死灰承压' : '无人得分'
+        : '平局';
     return (
       `<div class="result-line ${lineCls}">` +
       `<div class="rl-top"><span class="rl-name">${lineNames[lid]}<small>${name.type === 'row' ? '横行' : '纵列'}</small></span>` +
       `<span class="rl-winner ${l.winner || ''}">${winText}</span></div>` +
-      `<div class="rl-score"><span class="rr">${l.red}</span><span class="rmid">:</span><span class="rb">${l.blue}</span></div></div>`
+      `<div class="rl-score"><span class="rr">${l.red}</span><span class="rmid">:</span><span class="rb">${l.blue}</span>${l.ash ? `<span class="rl-ash">+${l.ash} 灰</span>` : ''}</div></div>`
     );
   }).join('');
 

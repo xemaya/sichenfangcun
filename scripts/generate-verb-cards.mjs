@@ -129,6 +129,51 @@ function overlay(card) {
 </svg>`;
 }
 
+
+function blankSvg() {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="720" height="1020" viewBox="0 0 480 680">
+  <defs>
+    <linearGradient id="ashPaper" x1="0" y1="0" x2=".7" y2="1">
+      <stop offset="0" stop-color="#3b342c"/><stop offset=".45" stop-color="#2b2620"/><stop offset="1" stop-color="#191511"/>
+    </linearGradient>
+    <radialGradient id="ashHalo" cx=".5" cy=".42" r=".62">
+      <stop offset="0" stop-color="#6b5c48" stop-opacity=".25"/><stop offset=".7" stop-color="#120e0a" stop-opacity="0"/><stop offset="1" stop-color="#080605" stop-opacity=".55"/>
+    </radialGradient>
+    <pattern id="ashSpeck" width="23" height="23" patternUnits="userSpaceOnUse">
+      <circle cx="5" cy="7" r="1" fill="#b9a07a" opacity=".18"/><circle cx="17" cy="16" r=".8" fill="#000" opacity=".28"/><circle cx="11" cy="20" r=".6" fill="#d6bb8d" opacity=".12"/>
+    </pattern>
+    <filter id="ashShadow" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="6" stdDeviation="7" flood-color="#000" flood-opacity=".55"/></filter>
+  </defs>
+  <rect width="480" height="680" rx="24" fill="#100d0a"/>
+  <rect x="5" y="5" width="470" height="670" rx="21" fill="none" stroke="#6d5a42" stroke-width="2"/>
+  <g filter="url(#ashShadow)"><rect x="10" y="10" width="460" height="660" rx="17" fill="url(#ashPaper)"/></g>
+  <rect x="10" y="10" width="460" height="660" rx="17" fill="url(#ashSpeck)"/>
+  <rect x="10" y="10" width="460" height="660" rx="17" fill="url(#ashHalo)"/>
+  <!-- 焦痕边 -->
+  <path d="M10 60 Q26 44 22 24 L10 10 L70 10 Q58 34 70 54 Q82 74 64 92 Q48 110 54 132 L30 150 Q16 132 10 140Z" fill="#0a0806" opacity=".55"/>
+  <path d="M470 610 Q452 626 458 648 L470 670 L408 670 Q420 646 410 628 Q398 610 416 592 Q430 576 424 556 L448 538 Q462 556 470 548Z" fill="#0a0806" opacity=".5"/>
+  <path d="M10 470 Q28 458 36 474 Q44 490 30 502 Q18 514 24 532 L10 548Z" fill="#080605" opacity=".4"/>
+  <path d="M470 96 Q452 108 444 92 Q436 76 450 64 Q462 52 456 34 L470 18Z" fill="#080605" opacity=".38"/>
+  <!-- 折痕 -->
+  <path d="M18 18 L462 662" stroke="#0a0806" stroke-width="10" opacity=".45"/>
+  <path d="M18 18 L462 662" stroke="#7c6a52" stroke-width="2.2" opacity=".38"/>
+  <path d="M18 18 L462 662" stroke="#c7ab7c" stroke-width=".8" opacity=".18"/>
+
+  <text x="372" y="284" text-anchor="middle" font-family="Baskerville, Cochin, Georgia, serif" font-weight="700" font-size="176" fill="#6f6354" stroke="#191511" stroke-width="2.4" paint-order="stroke">4</text>
+  <text x="108" y="608" text-anchor="middle" font-family="Baskerville, Cochin, Georgia, serif" font-weight="700" font-size="176" fill="#6f6354" stroke="#191511" stroke-width="2.4" paint-order="stroke">4</text>
+
+  <g transform="translate(240 390)">
+    <circle r="56" fill="#14100c" opacity=".92" stroke="#5b4b38" stroke-width="2"/>
+    <circle r="45" fill="none" stroke="#7a6850" stroke-width=".9" opacity=".7"/>
+    <text x="0" y="2" text-anchor="middle" font-family="Songti SC, STSong, serif" font-weight="700" font-size="20" fill="#a08c70" letter-spacing="3">死灰</text>
+    <text x="0" y="27" text-anchor="middle" font-family="Baskerville, Cochin, Georgia, serif" font-size="12" fill="#7d6a52">4 / 4</text>
+  </g>
+
+  <text x="250" y="650" text-anchor="middle" font-family="Songti SC, STSong, serif" font-weight="700" font-size="13" fill="#8a7760" letter-spacing="4">死灰废纸</text>
+  <text x="44" y="662" text-anchor="middle" font-family="Baskerville, Cochin, Georgia, serif" font-size="8" fill="#6f5f4b" letter-spacing="1.5">ASH · 4/4</text>
+</svg>`;
+}
+
 for (const card of CARDS) {
   const src = readFileSync(resolve(ART, `${card.id}.svg`), 'utf8');
   const prefix = src.replace(/<title>[\s\S]*?<\/title>/, `<title>${card.name}</title>`);
@@ -159,6 +204,7 @@ function whiteSvg(card, index) {
 </svg>`;
 }
 WHITE_CARDS.forEach((card, i) => writeFileSync(resolve(OUT, `${card.id}.svg`), whiteSvg(card, i + 1)));
+writeFileSync(resolve(OUT, 'blank.svg'), blankSvg());
 writeFileSync(
   resolve(OUT, 'index.json'),
   JSON.stringify(

@@ -6610,3 +6610,33 @@ kbd {
 
 /* v2.0 · 动词版暂时移除铜夹面板 */
 #clamp-widget { display: none !important; }
+
+/* — 4/4 死灰：低对比度残压权重与压力表炭灰段 — */
+.weight-chip.is-ash {
+  color: #786b5a;
+  border-color: rgba(120, 107, 90, 0.45);
+  background: linear-gradient(180deg, rgba(35, 30, 24, 0.92), rgba(15, 13, 10, 0.96));
+  box-shadow: none;
+}
+
+.weight-chip.is-ash .ash-mark {
+  font-family: var(--latin);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: #85745e;
+}
+
+.g-bar i.ga {
+  background: linear-gradient(90deg, #2c2822, #5a4d3d);
+}
+
+/* 终局账本里的死灰残压 */
+.rl-ash {
+  margin-left: 6px;
+  font-family: var(--serif);
+  font-size: 8.5px;
+  font-weight: 400;
+  color: #85745e;
+  letter-spacing: 0.04em;
+}

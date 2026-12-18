@@ -2124,6 +2124,15 @@ export class TableScene {
     this.spawnArc(new THREE.Vector3(sx, 0.34, sz), new THREE.Vector3(b.x, 0.33, b.z), color, 0.25);
   }
 
+  playSplash(splashed = []) {
+    for (const s of splashed) {
+      const a = this.cellCenter(s.fromCell);
+      const b = this.cellCenter(s.targetCell);
+      this.spawnArc(new THREE.Vector3(a.x, 0.36, a.z), new THREE.Vector3(b.x, 0.36, b.z), 0xffc87a, 0.3);
+      this.spawnSparks(b.x, 0.34, b.z, { count: 10, colorA: 0xffe0a0, colorB: 0xe77a45, speed: 0.7, up: 1.0, size: 0.045, gravity: 1.2, life: 0.55 });
+    }
+  }
+
   async playEvents(events = []) {
     if (!events.length) return;
     let waited = false;
