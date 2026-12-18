@@ -324,9 +324,9 @@ function rulesMarkup() {
   return `
     <div class="rules-hero rules-hero--compact">
       <div class="rules-quote">
-        <span class="rq-small">《四四戏》核心规则书 v2.3 · 一屏读完</span>
+        <span class="rq-small">《四四戏》核心规则书 v3.2 · 一屏读完</span>
         <h3>九格落满，点数定局。</h3>
-        <p>每张牌只看两处：<b>右上数字加横行</b>、<b>左下数字加纵列</b>。落子时按中央动词与铜嘴方向触发一次；标准局裁成 0 点空白废纸，<b>死灰局</b>才烧成 3/3 死灰并向四邻溅射。</p>
+        <p>每张牌只看两处：<b>右上表盘加横行</b>、<b>左下表盘加纵列</b>。落子时按左上动词钮与四边铜嘴方向触发一次；标准局裁成 0 点空白废纸，<b>死灰局</b>才烧成 3/3 死灰并向四邻溅射。</p>
       </div>
       <div class="rules-facts">${factsHtml}</div>
     </div>
@@ -334,7 +334,7 @@ function rulesMarkup() {
     <div class="rule-steps">
       <div class="rule-step">
         <span class="step-no">1</span>
-        <div><h4>拍牌</h4><p>选一张手牌落进空槽：右上数字加本行，左下数字加本列；中央动词按<b>铜嘴方向</b>触发一次。不需要落子后再选目标。</p></div>
+        <div><h4>拍牌</h4><p>选一张手牌落进空槽：右上表盘加本行，左下表盘加本列；左上动词钮按<b>铜嘴方向</b>触发一次。不需要落子后再选目标。</p></div>
       </div>
       <div class="rule-step">
         <span class="step-no">2</span>
@@ -380,11 +380,11 @@ function codexMarkup() {
   ).join('');
   return `
     <div class="codex-head">
-      <div><h3>十五张动词牌 · 第二批原型</h3><p>悬停或聚焦任意卡面，可展开双值、动词、铜嘴与风味。每张牌只有一个动词；稀有卡可以严格更强。</p></div>
+      <div><h3>十五张风物牌 · 铜版晒纸定稿</h3><p>悬停或聚焦任意卡面，可展开双轴表盘、动词钮、蒸汽铜嘴与风物小传。每张牌只有一个动词；稀有卡可以严格更强。</p></div>
       ${legend}
     </div>
     <div class="codex-grid">${cardsHtml}</div>
-    <p class="codex-footnote">构筑限制：每套卡组恰好 8 张，同名限带 1 张；开局抽 5 张起手，本局不再补牌。右上数字只加横行，左下只加纵列；中央徽章是动词，四边铜嘴决定目标；终局每张存活牌取较高值相加。</p>
+    <p class="codex-footnote">构筑限制：每套卡组恰好 8 张，同名限带 1 张；开局抽 5 张起手，本局不再补牌。右上表盘只加横行，左下表盘只加纵列；左上八角钮是动词，四边铜嘴决定目标；终局每张存活牌取较高值相加。</p>
   `;
 }
 

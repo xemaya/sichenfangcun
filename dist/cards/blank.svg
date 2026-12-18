@@ -1,41 +1,52 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="720" height="1020" viewBox="0 0 480 680">
   <defs>
-    <linearGradient id="ashPaper" x1="0" y1="0" x2=".7" y2="1">
-      <stop offset="0" stop-color="#3b342c"/><stop offset=".45" stop-color="#2b2620"/><stop offset="1" stop-color="#191511"/>
+    <linearGradient id="voidPaper" x1="0" y1="0" x2=".8" y2="1">
+      <stop offset="0" stop-color="#cec0a8"/>
+      <stop offset=".52" stop-color="#a89982"/>
+      <stop offset="1" stop-color="#7c6e5b"/>
     </linearGradient>
-    <radialGradient id="ashHalo" cx=".5" cy=".42" r=".62">
-      <stop offset="0" stop-color="#6b5c48" stop-opacity=".25"/><stop offset=".7" stop-color="#120e0a" stop-opacity="0"/><stop offset="1" stop-color="#080605" stop-opacity=".55"/>
-    </radialGradient>
-    <pattern id="ashSpeck" width="23" height="23" patternUnits="userSpaceOnUse">
-      <circle cx="5" cy="7" r="1" fill="#b9a07a" opacity=".18"/><circle cx="17" cy="16" r=".8" fill="#000" opacity=".28"/><circle cx="11" cy="20" r=".6" fill="#d6bb8d" opacity=".12"/>
+    <pattern id="voidSpeck" width="28" height="28" patternUnits="userSpaceOnUse">
+      <circle cx="6" cy="8" r="1" fill="#463b2f" opacity=".18"/>
+      <circle cx="20" cy="19" r=".9" fill="#fff6e6" opacity=".2"/>
     </pattern>
-    <filter id="ashShadow" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="6" stdDeviation="7" flood-color="#000" flood-opacity=".55"/></filter>
   </defs>
-  <rect width="480" height="680" rx="24" fill="#100d0a"/>
-  <rect x="5" y="5" width="470" height="670" rx="21" fill="none" stroke="#6d5a42" stroke-width="2"/>
-  <g filter="url(#ashShadow)"><rect x="10" y="10" width="460" height="660" rx="17" fill="url(#ashPaper)"/></g>
-  <rect x="10" y="10" width="460" height="660" rx="17" fill="url(#ashSpeck)"/>
-  <rect x="10" y="10" width="460" height="660" rx="17" fill="url(#ashHalo)"/>
-  <!-- 焦痕边 -->
-  <path d="M10 60 Q26 44 22 24 L10 10 L70 10 Q58 34 70 54 Q82 74 64 92 Q48 110 54 132 L30 150 Q16 132 10 140Z" fill="#0a0806" opacity=".55"/>
-  <path d="M470 610 Q452 626 458 648 L470 670 L408 670 Q420 646 410 628 Q398 610 416 592 Q430 576 424 556 L448 538 Q462 556 470 548Z" fill="#0a0806" opacity=".5"/>
-  <path d="M10 470 Q28 458 36 474 Q44 490 30 502 Q18 514 24 532 L10 548Z" fill="#080605" opacity=".4"/>
-  <path d="M470 96 Q452 108 444 92 Q436 76 450 64 Q462 52 456 34 L470 18Z" fill="#080605" opacity=".38"/>
-  <!-- 折痕 -->
-  <path d="M18 18 L462 662" stroke="#0a0806" stroke-width="10" opacity=".45"/>
-  <path d="M18 18 L462 662" stroke="#7c6a52" stroke-width="2.2" opacity=".38"/>
-  <path d="M18 18 L462 662" stroke="#c7ab7c" stroke-width=".8" opacity=".18"/>
+  <title>空白废纸</title>
+  <rect width="480" height="680" rx="22" fill="#17130f"/>
+  <rect x="8" y="8" width="464" height="664" rx="18" fill="#25201a" stroke="#6c5d4b" stroke-width="2"/>
+  <path d="M28 26 H198 L210 38 L224 26 H452 V654 H268 L254 640 L240 654 H28 V364 L40 348 L28 332 Z" fill="url(#voidPaper)" stroke="#5c4e3e" stroke-width="2.4"/>
+  <rect x="28" y="26" width="424" height="628" fill="url(#voidSpeck)"/>
 
-  <text x="372" y="284" text-anchor="middle" font-family="Baskerville, Cochin, Georgia, serif" font-weight="700" font-size="176" fill="#6f6354" stroke="#191511" stroke-width="2.4" paint-order="stroke">0</text>
-  <text x="108" y="608" text-anchor="middle" font-family="Baskerville, Cochin, Georgia, serif" font-weight="700" font-size="176" fill="#6f6354" stroke="#191511" stroke-width="2.4" paint-order="stroke">0</text>
-
-  <g transform="translate(240 390)">
-    <circle r="56" fill="#14100c" opacity=".92" stroke="#5b4b38" stroke-width="2"/>
-    <circle r="45" fill="none" stroke="#7a6850" stroke-width=".9" opacity=".7"/>
-    <text x="0" y="2" text-anchor="middle" font-family="Songti SC, STSong, serif" font-weight="700" font-size="20" fill="#a08c70" letter-spacing="3">空白</text>
-    <text x="0" y="27" text-anchor="middle" font-family="Baskerville, Cochin, Georgia, serif" font-size="12" fill="#7d6a52">0 / 0</text>
+  <!-- 蒸汽裁刀斜切压痕与残断齿轮印 -->
+  <line x1="42" y1="54" x2="438" y2="626" stroke="#473c30" stroke-width="4" opacity=".42"/>
+  <line x1="42" y1="54" x2="438" y2="626" stroke="#efe3cd" stroke-width="1.2" stroke-dasharray="7 6" opacity=".45"/>
+  <g transform="translate(240 326)" opacity=".36" stroke="#41362a" fill="none">
+    <path d="M107.3 -12.2 L122.9 -7.7 L122.9 7.7 L107.3 12.2 L105.8 21.6 L119.3 30.6 L114.5 45.3 L98.3 44.8 L94.0 53.2 L104.0 66.0 L94.9 78.5 L79.7 72.9 L72.9 79.7 L78.5 94.9 L66.0 104.0 L53.2 94.0 L44.8 98.3 L45.3 114.5 L30.6 119.3 L21.6 105.8 L12.2 107.3 L7.7 122.9 L-7.7 122.9 L-12.2 107.3 L-21.6 105.8 L-30.6 119.3 L-45.3 114.5 L-44.8 98.3 L-53.2 94.0 L-66.0 104.0 L-78.5 94.9 L-72.9 79.7 L-79.7 72.9 L-94.9 78.5 L-104.0 66.0 L-94.0 53.2 L-98.3 44.8 L-114.5 45.3 L-119.3 30.6 L-105.8 21.6 L-107.3 12.2 L-122.9 7.7 L-122.9 -7.7 L-107.3 -12.2 L-105.8 -21.6 L-119.3 -30.6 L-114.5 -45.3 L-98.3 -44.8 L-94.0 -53.2 L-104.0 -66.0 L-94.9 -78.5 L-79.7 -72.9 L-72.9 -79.7 L-78.5 -94.9 L-66.0 -104.0 L-53.2 -94.0 L-44.8 -98.3 L-45.3 -114.5 L-30.6 -119.3 L-21.6 -105.8 L-12.2 -107.3 L-7.7 -122.9 L7.7 -122.9 L12.2 -107.3 L21.6 -105.8 L30.6 -119.3 L45.3 -114.5 L44.8 -98.3 L53.2 -94.0 L66.0 -104.0 L78.5 -94.9 L72.9 -79.7 L79.7 -72.9 L94.9 -78.5 L104.0 -66.0 L94.0 -53.2 L98.3 -44.8 L114.5 -45.3 L119.3 -30.6 L105.8 -21.6 Z" stroke-width="2.4"/>
+    <circle r="84" stroke-width="1.6" stroke-dasharray="6 6"/>
+    <line x1="-68" y1="-68" x2="68" y2="68" stroke-width="5"/>
+    <line x1="68" y1="-68" x2="-68" y2="68" stroke-width="5"/>
   </g>
 
-  <text x="250" y="650" text-anchor="middle" font-family="Songti SC, STSong, serif" font-weight="700" font-size="13" fill="#8a7760" letter-spacing="4">空白废纸</text>
-  <text x="44" y="662" text-anchor="middle" font-family="Baskerville, Cochin, Georgia, serif" font-size="8" fill="#6f5f4b" letter-spacing="1.5">BLANK · 0/0</text>
+  <!-- 中心裁讫钢印 -->
+  <g transform="translate(240 326) rotate(-7)">
+    <circle r="76" fill="#312921" fill-opacity=".9" stroke="#6e5e4b" stroke-width="2.6"/>
+    <circle r="67" fill="none" stroke="#b5a38a" stroke-width="1.1" stroke-dasharray="5 4"/>
+    <text x="2.5" y="-1.4" text-anchor="middle" font-family="'Songti SC', 'STSong', 'Noto Serif CJK SC', 'Source Han Serif SC', 'SimSun', serif" font-weight="900" font-size="24" fill="#dfd2bc" letter-spacing="4">裁讫废纸</text>
+    <text x="0" y="22.4" text-anchor="middle" font-family="Baskerville, 'Palatino Linotype', 'Book Antiqua', Georgia, 'Times New Roman', serif" font-weight="700" font-size="12.5" fill="#b4a289" letter-spacing="2.2">0 / 0 · VOID</text>
+  </g>
+
+  <!-- 归零双盘 -->
+  <g>
+    <circle cx="394" cy="90" r="42" fill="#17130f" opacity=".36"/>
+    <circle cx="394" cy="86" r="41" fill="#2c251e" stroke="#6d5d4a" stroke-width="2.8"/>
+    <line x1="368" y1="112" x2="420" y2="60" stroke="#8c7962" stroke-width="2" opacity=".6"/>
+    <text x="394" y="104.2" text-anchor="middle" font-family="Baskerville, 'Palatino Linotype', 'Book Antiqua', Georgia, 'Times New Roman', serif" font-weight="700" font-size="52" fill="#bfb09a">0</text>
+
+    <circle cx="86" cy="556" r="42" fill="#17130f" opacity=".36"/>
+    <circle cx="86" cy="552" r="41" fill="#2c251e" stroke="#6d5d4a" stroke-width="2.8"/>
+    <line x1="60" y1="578" x2="112" y2="526" stroke="#8c7962" stroke-width="2" opacity=".6"/>
+    <text x="86" y="570.2" text-anchor="middle" font-family="Baskerville, 'Palatino Linotype', 'Book Antiqua', Georgia, 'Times New Roman', serif" font-weight="700" font-size="52" fill="#bfb09a">0</text>
+  </g>
+
+  <path d="M159 590 H321 L329 598 V618 L321 626 H159 L151 618 V598 Z" fill="#2c251e" stroke="#6d5d4a" stroke-width="2"/>
+  <text x="242.5" y="613.8" text-anchor="middle" font-family="'Songti SC', 'STSong', 'Noto Serif CJK SC', 'Source Han Serif SC', 'SimSun', serif" font-weight="800" font-size="16" fill="#cfc1ab" letter-spacing="5">空白废纸</text>
 </svg>

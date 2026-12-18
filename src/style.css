@@ -6753,3 +6753,460 @@ kbd {
 @media (max-width: 960px) {
   .rule-presets { grid-template-columns: 1fr 1fr; }
 }
+
+/* ==========================================================================
+   v3.1 · 司辰铜版晒纸卡面布局与精密黄铜机械按钮体系
+   ========================================================================== */
+
+/* — 1. 全局铸造黄铜与黑珐琅机械按钮升级 — */
+.btn {
+  border: 1px solid rgba(235, 196, 128, 0.56);
+  border-radius: 3px;
+  background:
+    linear-gradient(180deg, rgba(44, 33, 21, 0.88) 0%, rgba(20, 15, 10, 0.94) 100%);
+  box-shadow:
+    0 6px 18px rgba(0, 0, 0, 0.46),
+    inset 0 1px 0 rgba(255, 236, 194, 0.18),
+    inset 0 -2px 0 rgba(8, 5, 3, 0.65);
+}
+
+.btn::before {
+  inset: 3px;
+  border: 1px solid rgba(245, 214, 156, 0.22);
+}
+
+.btn::after {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 0 0, rgba(247, 217, 159, 0.7) 0 1.6px, transparent 1.9px),
+    radial-gradient(circle at 100% 0, rgba(247, 217, 159, 0.7) 0 1.6px, transparent 1.9px),
+    radial-gradient(circle at 0 100%, rgba(247, 217, 159, 0.7) 0 1.6px, transparent 1.9px),
+    radial-gradient(circle at 100% 100%, rgba(247, 217, 159, 0.7) 0 1.6px, transparent 1.9px);
+  opacity: 0.75;
+}
+
+.btn-text::after {
+  display: none;
+}
+
+.btn-primary {
+  border-color: #f8dfa4;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(255, 249, 226, 0.42), transparent 58%),
+    linear-gradient(180deg, #f0cc88 0%, #d4a65e 46%, #a97a3d 86%, #8c612b 100%);
+  color: #1e1208;
+  box-shadow:
+    0 10px 28px rgba(0, 0, 0, 0.54),
+    0 0 20px rgba(235, 182, 94, 0.16),
+    inset 0 1px 0 rgba(255, 252, 236, 0.78),
+    inset 0 -3px 0 rgba(88, 52, 18, 0.62);
+  text-shadow: 0 1px 0 rgba(255, 244, 214, 0.46);
+}
+
+.btn-primary::before {
+  inset: 4px;
+  border-color: rgba(68, 41, 16, 0.38);
+}
+
+.btn-primary::after {
+  background:
+    radial-gradient(circle at 0 0, rgba(66, 39, 15, 0.68) 0 1.8px, transparent 2.1px),
+    radial-gradient(circle at 100% 0, rgba(66, 39, 15, 0.68) 0 1.8px, transparent 2.1px),
+    radial-gradient(circle at 0 100%, rgba(66, 39, 15, 0.68) 0 1.8px, transparent 2.1px),
+    radial-gradient(circle at 100% 100%, rgba(66, 39, 15, 0.68) 0 1.8px, transparent 2.1px);
+  opacity: 0.9;
+}
+
+.btn-primary:hover:not(:disabled) {
+  transform: translateY(-2px);
+  border-color: #fff0c7;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(255, 252, 235, 0.54), transparent 60%),
+    linear-gradient(180deg, #f8da9b 0%, #dfb26b 46%, #b68545 86%, #966a31 100%);
+  box-shadow:
+    0 13px 32px rgba(0, 0, 0, 0.58),
+    0 0 26px rgba(247, 196, 108, 0.28),
+    inset 0 1px 0 rgba(255, 253, 242, 0.88),
+    inset 0 -3px 0 rgba(88, 52, 18, 0.58);
+}
+
+.btn-primary:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow:
+    0 4px 12px rgba(0, 0, 0, 0.5),
+    inset 0 2px 6px rgba(68, 39, 14, 0.45);
+}
+
+.btn-ghost {
+  border-color: rgba(226, 186, 118, 0.52);
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(214, 168, 92, 0.12), transparent 65%),
+    linear-gradient(180deg, rgba(35, 26, 18, 0.92) 0%, rgba(16, 12, 8, 0.96) 100%);
+  color: #efd9b0;
+}
+
+.btn-ghost:hover:not(:disabled) {
+  border-color: rgba(248, 214, 152, 0.85);
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(235, 188, 108, 0.2), transparent 65%),
+    linear-gradient(180deg, rgba(48, 36, 24, 0.95) 0%, rgba(22, 16, 11, 0.98) 100%);
+  color: #fff0cf;
+}
+
+/* 顶栏怀表冠圆钮与弹窗关闭铜钮 */
+.icon-util {
+  width: 29px;
+  height: 29px;
+  border: 1.5px solid rgba(226, 186, 116, 0.46);
+  background:
+    radial-gradient(circle at 36% 28%, rgba(86, 63, 37, 0.85), rgba(17, 13, 9, 0.94) 72%);
+  box-shadow:
+    0 3px 10px rgba(0, 0, 0, 0.52),
+    inset 0 1px 0 rgba(255, 234, 190, 0.24),
+    inset 0 0 0 2px rgba(10, 7, 5, 0.68);
+  color: #ebd09e;
+  transition: transform 0.18s var(--ease-out), border-color 0.18s, box-shadow 0.18s, color 0.18s;
+}
+
+.icon-util:hover,
+.icon-util[aria-expanded="true"],
+.icon-util.is-active {
+  transform: translateY(-1px);
+  border-color: #f6d796;
+  color: #fff2d3;
+  box-shadow:
+    0 5px 14px rgba(0, 0, 0, 0.58),
+    0 0 14px rgba(242, 190, 102, 0.24),
+    inset 0 1px 0 rgba(255, 242, 210, 0.36),
+    inset 0 0 0 2px rgba(18, 13, 8, 0.65);
+}
+
+.icon-btn {
+  width: 38px;
+  height: 38px;
+  border: 1.5px solid rgba(224, 184, 114, 0.45);
+  border-radius: 4px;
+  background:
+    linear-gradient(180deg, rgba(44, 33, 22, 0.92), rgba(18, 13, 9, 0.96));
+  box-shadow:
+    0 4px 12px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 233, 189, 0.2);
+  color: #ebd1a0;
+}
+
+.icon-btn:hover {
+  border-color: #f6d898;
+  background:
+    linear-gradient(180deg, rgba(66, 48, 30, 0.96), rgba(28, 20, 13, 0.98));
+  color: #fff2d4;
+  box-shadow:
+    0 6px 16px rgba(0, 0, 0, 0.52),
+    0 0 14px rgba(242, 190, 102, 0.2);
+}
+
+/* 卡组工具栏机械琴键按钮 & 提示栏拨片按钮 */
+.chip-btn {
+  position: relative;
+  min-height: 30px;
+  padding: 6px 12px;
+  border: 1px solid rgba(222, 183, 114, 0.42);
+  border-bottom: 2px solid rgba(150, 110, 58, 0.68);
+  border-radius: 3px;
+  background:
+    linear-gradient(180deg, rgba(50, 37, 24, 0.88) 0%, rgba(23, 17, 11, 0.94) 100%);
+  box-shadow:
+    0 3px 9px rgba(0, 0, 0, 0.36),
+    inset 0 1px 0 rgba(255, 236, 196, 0.16);
+  color: #ebd3a7;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  transition: transform 0.16s var(--ease-out), border-color 0.16s, background 0.16s, color 0.16s, box-shadow 0.16s;
+}
+
+#btn-recommended-deck {
+  border-color: rgba(241, 201, 130, 0.62);
+  background:
+    linear-gradient(180deg, rgba(78, 56, 32, 0.92) 0%, rgba(36, 25, 14, 0.96) 100%);
+  color: #fae3b4;
+}
+
+.chip-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: #f6d899;
+  background:
+    linear-gradient(180deg, rgba(74, 54, 33, 0.95) 0%, rgba(34, 24, 15, 0.98) 100%);
+  color: #fff2d4;
+  box-shadow:
+    0 5px 13px rgba(0, 0, 0, 0.44),
+    0 0 12px rgba(241, 191, 102, 0.16),
+    inset 0 1px 0 rgba(255, 242, 208, 0.28);
+}
+
+.chip-btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.chip-btn:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+.prompt-btn {
+  padding: 5px 12px;
+  border: 1px solid rgba(232, 192, 121, 0.56);
+  border-bottom: 2px solid rgba(146, 106, 54, 0.72);
+  border-radius: 3px;
+  background:
+    linear-gradient(180deg, rgba(56, 41, 26, 0.94), rgba(24, 18, 12, 0.97));
+  box-shadow: inset 0 1px 0 rgba(255, 236, 196, 0.2);
+  color: #f6dfb2;
+  font-weight: 700;
+}
+
+/* 对局规矩四档黄铜拨键 */
+.match-rule-list {
+  gap: 5px;
+}
+
+.match-rule {
+  position: relative;
+  min-height: 33px;
+  padding: 5px 6px;
+  gap: 5px;
+  border: 1px solid rgba(212, 174, 106, 0.32);
+  border-bottom: 2px solid rgba(124, 90, 48, 0.55);
+  border-radius: 3px;
+  background:
+    linear-gradient(180deg, rgba(34, 26, 18, 0.85), rgba(16, 12, 9, 0.92));
+  box-shadow: inset 0 1px 0 rgba(255, 235, 192, 0.08);
+  transition: transform 0.16s var(--ease-out), border-color 0.18s, background 0.18s, box-shadow 0.18s;
+}
+
+.match-rule::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  flex: none;
+  border-radius: 50%;
+  border: 1px solid rgba(218, 179, 110, 0.55);
+  background: rgba(15, 11, 8, 0.8);
+  transition: background 0.18s, box-shadow 0.18s, border-color 0.18s;
+}
+
+.match-rule strong {
+  font-size: 10.5px;
+  letter-spacing: 0.05em;
+}
+
+.match-rule:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: rgba(242, 204, 138, 0.68);
+  background:
+    linear-gradient(180deg, rgba(48, 36, 24, 0.92), rgba(22, 16, 11, 0.95));
+}
+
+.match-rule.is-active {
+  border-color: #f3d28f;
+  border-bottom-color: #b78643;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(245, 198, 114, 0.24), transparent 72%),
+    linear-gradient(180deg, rgba(72, 51, 29, 0.94), rgba(31, 22, 13, 0.96));
+  box-shadow:
+    0 4px 12px rgba(0, 0, 0, 0.38),
+    0 0 14px rgba(240, 188, 98, 0.16),
+    inset 0 1px 0 rgba(255, 240, 204, 0.26);
+}
+
+.match-rule.is-active::before {
+  border-color: #fff2cc;
+  background: #f6ca75;
+  box-shadow: 0 0 7px rgba(255, 203, 108, 0.95);
+}
+
+.match-rule.is-active strong {
+  color: #fff0cb;
+}
+
+/* — 2. 牌组构筑台（Deck Forge）卡牌布局：去灰暗遮罩、避让双轴表盘 — */
+.deck-grid {
+  gap: 11px 10px;
+  padding: 4px 6px 8px 2px;
+}
+
+.deck-choice {
+  border: 1.5px solid rgba(212, 174, 107, 0.32);
+  border-radius: 9px;
+  background: #140e0a;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.46);
+}
+
+/* 未选中风物保持温润晒纸本色，不再惨灰暗沉 */
+.deck-choice img {
+  object-fit: contain;
+  background: #130d09;
+  filter: brightness(0.84) saturate(0.9) contrast(1.02);
+}
+
+.deck-choice:hover:not(:disabled) {
+  transform: translateY(-4px);
+  border-color: rgba(246, 210, 144, 0.82);
+  box-shadow:
+    0 12px 24px rgba(0, 0, 0, 0.56),
+    0 0 16px rgba(238, 187, 98, 0.18);
+}
+
+.deck-choice:hover:not(:disabled) img {
+  filter: brightness(0.98) saturate(1);
+  transform: scale(1.018);
+}
+
+.deck-choice.is-selected {
+  border-color: #f7d998;
+  box-shadow:
+    0 0 0 1.5px #f7d998,
+    0 10px 24px rgba(0, 0, 0, 0.6),
+    0 0 22px rgba(246, 195, 106, 0.26);
+}
+
+.deck-choice.is-selected img {
+  filter: brightness(1.03) saturate(1.04);
+}
+
+/* 卡面右下已精刻 No.XX，隐藏遮挡左下纵列表盘的旧浮标 */
+.deck-choice .deck-num {
+  display: none !important;
+}
+
+/* 已选朱砂黄铜火漆印移至右下角，彻底避开右上横行表盘 */
+.deck-choice .picked-mark {
+  top: auto;
+  bottom: 7px;
+  right: 7px;
+  width: 23px;
+  height: 23px;
+  border-radius: 50%;
+  border: 1.5px solid #fbe2aa;
+  background: radial-gradient(circle at 35% 30%, #c84231, #781d13);
+  color: #fff0cb;
+  font-size: 12.5px;
+  box-shadow:
+    0 3px 10px rgba(0, 0, 0, 0.62),
+    0 0 10px rgba(236, 181, 92, 0.35),
+    inset 0 1px 0 rgba(255, 224, 182, 0.35);
+}
+
+/* — 3. 左手牌栏（Hand Dock）与手牌快捷键铆钉布局 — */
+.hand-card .hand-key {
+  border: 1.5px solid rgba(244, 206, 138, 0.68);
+  background: linear-gradient(155deg, #2e2014, #120c08);
+  color: #f4d9a4;
+  box-shadow:
+    0 2px 7px rgba(0, 0, 0, 0.65),
+    inset 0 1px 0 rgba(255, 237, 196, 0.22);
+}
+
+.hand-card.is-selected .hand-key {
+  border-color: #fff2cf;
+  background: linear-gradient(155deg, #f3ce88, #b68443);
+  color: #1c1107;
+  box-shadow:
+    0 3px 9px rgba(0, 0, 0, 0.6),
+    0 0 10px rgba(248, 198, 107, 0.52);
+}
+
+@media (min-width: 1120px) {
+  #hand-dock {
+    background:
+      radial-gradient(ellipse at 50% -6%, rgba(186, 130, 62, 0.24), transparent 48%),
+      linear-gradient(90deg, #0d0906 0%, #17100b 52%, #20160f 100%);
+    border-right: 1px solid rgba(226, 183, 112, 0.44);
+  }
+
+  .hand-card {
+    border-radius: 10px;
+    filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.6));
+  }
+
+  .hand-card img {
+    border-radius: 10px;
+  }
+
+  /* 快捷键黄铜铆钉移至右下角，完整露出左下纵列表盘 */
+  .hand-card .hand-key {
+    left: auto;
+    right: 6px;
+    bottom: 6px;
+    width: 20px;
+    height: 20px;
+    font-size: 10.5px;
+  }
+
+  #hand-cards .hand-card:hover:not(:disabled)::after {
+    inset: -2px;
+    border-radius: 11px;
+    border-color: rgba(246, 209, 140, 0.64);
+  }
+
+  #hand-cards .hand-card.is-selected::after {
+    inset: -3px;
+    border-radius: 12px;
+    border-color: #f8da98;
+    box-shadow:
+      0 0 18px rgba(250, 194, 98, 0.34),
+      inset 0 0 10px rgba(250, 194, 98, 0.16);
+  }
+
+  /* 第六格黄铜牌井：更清晰地展示新版玑镂星盘牌背 */
+  .hand-deck {
+    border-radius: 10px;
+    border: 1px solid rgba(212, 172, 102, 0.32);
+    background:
+      radial-gradient(ellipse at 50% 38%, rgba(28, 56, 51, 0.28), transparent 70%),
+      linear-gradient(180deg, rgba(16, 12, 8, 0.72), rgba(9, 7, 5, 0.85));
+    box-shadow: inset 0 4px 16px rgba(0, 0, 0, 0.62);
+  }
+
+  .hand-deck img {
+    width: 68%;
+    opacity: 0.78;
+    border-radius: 6px;
+    filter: saturate(0.92) drop-shadow(0 8px 14px rgba(0, 0, 0, 0.62));
+  }
+
+  .hand-deck-count {
+    padding: 2px 10px;
+    border-color: rgba(224, 184, 113, 0.46);
+    background: linear-gradient(180deg, rgba(34, 25, 17, 0.94), rgba(14, 10, 7, 0.96));
+    color: #e6ca98;
+    font-weight: 700;
+  }
+}
+
+/* — 4. 十五风物图鉴展柜卡与棋盘双轴读数铭牌精修 — */
+.codex-card {
+  border: 1.5px solid rgba(218, 179, 110, 0.32);
+  border-radius: 8px;
+  background: #140e0a;
+  box-shadow: 0 7px 18px rgba(0, 0, 0, 0.46);
+}
+
+.codex-card img {
+  object-fit: contain;
+  background: #130d09;
+}
+
+.codex-card .codex-caption {
+  padding: 7px 10px 8px;
+  border-top: 1px solid rgba(220, 180, 110, 0.26);
+  background: linear-gradient(180deg, rgba(30, 22, 15, 0.95), rgba(14, 10, 7, 0.98));
+}
+
+.weight-chip {
+  padding: 2px 9px 3px;
+  border-radius: 6px;
+  letter-spacing: 0.04em;
+}
+
