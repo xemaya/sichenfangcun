@@ -84,7 +84,7 @@ try {
     () => {
       const f = window.__sichen.getFlags();
       const s = window.__sichen.getState();
-      return !f.busy && (s.status === 'finished' || (s.turn === f.humanColor && s.turnNo >= 3));
+      return !f.busy && (s.status === 'finished' || (s.turn === f.humanColor && s.turnNo >= 2));
     },
     null,
     { timeout: 60000 },
@@ -94,15 +94,15 @@ try {
     return { occupied: s.board.filter(Boolean).length, turnNo: s.turnNo, status: s.status, turn: s.turn };
   });
   assert.ok(after.occupied >= 2, `棋盘上应有先后至少两子，实际 ${after.occupied}`);
-  assert.equal(after.turnNo >= 3, true);
+  assert.equal(after.turnNo >= 2, true);
 
   // 规则书 + 图鉴
   await page.click('#btn-rules');
   await page.waitForSelector('#screen-rules:not([hidden])');
   assert.equal(await page.locator('#rules-pane .rule-step').count(), 3);
-  assert.match(await page.locator('#rules-pane').innerText(), /核心规则书 v1\.6/);
+  assert.match(await page.locator('#rules-pane').innerText(), /核心规则书 v2\.0/);
   assert.equal(await page.locator('#rules-pane .rule-step').count(), 3);
-  assert.equal(await page.locator('#rules-pane .rule-action').count(), 5);
+  assert.equal(await page.locator('#rules-pane .rule-action').count(), 3);
   assert.equal(await page.locator('#rules-pane .rule-notes').count(), 1);
   await page.click('.rule-tab[data-tab="codex"]');
   await page.waitForSelector('#codex-pane:not([hidden])');

@@ -254,7 +254,7 @@ function buildOverlays() {
 function buildDeckGrid() {
   dom.deckGrid.innerHTML = CARDS.map(
     (c) =>
-      `<button type="button" class="deck-choice" data-card-id="${c.id}" aria-pressed="false" aria-label="选择 ${esc(c.name)}，${c.base} 点，${c.rarity}">` +
+      `<button type="button" class="deck-choice" data-card-id="${c.id}" aria-pressed="false" aria-label="选择 ${esc(c.name)}，横 ${c.row} / 纵 ${c.col}，${esc(c.rarity)}">` +
       `<img src="cards/${c.id}.svg" alt="${esc(c.name)} 卡面" draggable="false" />` +
       `<span class="picked-mark" aria-hidden="true">✓</span><span class="deck-num">No.${c.id}</span></button>`,
   ).join('');
@@ -274,22 +274,21 @@ function buildOpponentOptions() {
 }
 
 const ACTION_HINT = {
-  boost: '邻格 +2 · 偏压 +4',
-  siphon: '吸敌 2 点 · 吃废纸',
-  valve: '红线 +4 / −2',
-  shift: '相邻牌转 90°',
-  relief: '防爆栓 · 焊表 · 余压',
+  rotate: '相邻牌两数互换',
+  value: '相邻牌两数 ±N',
+  valve: '行/列红线 ±N',
 };
 
 function rulesMarkup() {
   const facts = [
     ['3×3', '九宫格'],
     ['14', '默认红线'],
-    ['5', '锅炉动作'],
-    ['45s', '一局推演'],
+    ['3', '动词'],
+    ['5 vs 4', '红先手'],
   ];
   const factsHtml = facts.map(([v, t]) => `<div class="rules-fact"><b>${v}</b><span>${t}</span></div>`).join('');
   const actions = Object.entries(BOILER_ACTIONS)
+    .filter(([key]) => key !== 'none')
     .map(
       ([key, a]) =>
         `<div class="rule-action" style="--act:${a.color}">` +
@@ -303,9 +302,9 @@ function rulesMarkup() {
   return `
     <div class="rules-hero rules-hero--compact">
       <div class="rules-quote">
-        <span class="rq-small">《四四戏》核心规则书 v1.6 · 一屏读完</span>
+        <span class="rq-small">《四四戏》核心规则书 v2.0 · 一屏读完</span>
         <h3>九格落满，点数定局。</h3>
-        <p>一张牌只看三处：<b>左上气压</b>、<b>右上动作</b>、<b>四边铜嘴</b>。铜嘴朝哪边，落子就影响哪边——不用再选目标。九格落满后，只比双方存活牌的点数和。</p>
+        <p>每张牌只看两处：<b>右上数字加横行</b>、<b>左下数字加纵列</b>。落子时按中央动词与铜嘴方向触发一次；九格落满后，只比双方存活牌点数。</p>
       </div>
       <div class="rules-facts">${factsHtml}</div>
     </div>
@@ -313,51 +312,51 @@ function rulesMarkup() {
     <div class="rule-steps">
       <div class="rule-step">
         <span class="step-no">1</span>
-        <div><h4>拍牌</h4><p>选一张手牌落进空槽，落子瞬间按<b>铜嘴方向</b>自动生效。牌可以被顺时针旋转 90°，铜嘴与效果方向一起转。</p></div>
+        <div><h4>拍牌</h4><p>选一张手牌落进空槽：右上数字加本行，左下数字加本列；中央动词按<b>铜嘴方向</b>触发一次。不需要落子后再选目标。</p></div>
       </div>
       <div class="rule-step">
         <span class="step-no">2</span>
-        <div><h4>检压</h4><p>六条战线实时求和。任意一线 <b>总压力 &gt; 红线</b>，当场把该线<b>点数最高</b>的牌裁成 0 点废纸；并列最高一起裁。</p></div>
+        <div><h4>检压</h4><p>六条战线实时求和。任意一线 <b>总压力 &gt; 红线</b>，当场把该线<b>点数最高</b>的牌裁成 0 点废纸；并列最高一起裁，裁完重算。</p></div>
       </div>
       <div class="rule-step">
         <span class="step-no">3</span>
-        <div><h4>终局</h4><p>九格填满，比较双方<b>存活牌点数和</b>：每张牌取它横/竖较高的一面；白牌取当前朝向的数字。点数多者胜，相同则作和。</p></div>
+        <div><h4>终局</h4><p>九格填满，每张存活牌取<b>右上/左下较高者</b>，双方相加；点数多者胜，相同作和。</p></div>
       </div>
     </div>
 
-    <div class="rule-actions-title">五种锅炉动作 · 认图标就够</div>
+    <div class="rule-actions-title">三个动词 · 认图标就够</div>
     <div class="rule-actions">${actions}</div>
 
     <div class="rule-notes">
       <span><b>14</b> 默认红线；超过才爆，等于安全。</span>
       <span>被裁的牌变 0 点废纸，<b>仍占格</b>，不能再落子。</span>
-      <span>胜负只看<b>存活牌点数和</b>；战线只影响压力表。</span>
+      <span><b>拨向只换两个数字</b>；铜嘴与技能不重新触发。</span>
     </div>
 
-    <p class="rule-footnote">更细的结算口径：先结算落子或用夹所在线（先横后纵），再按 R1→R3、C1→C3 逐条处理，每裁一次重算全部六线。防爆栓在爆表时消耗；若本轮无人被裁，该线挂起，不追斩同一张牌。终局只比存活牌点数和，战线胜负仅供读表。</p>
+    <p class="rule-footnote">更细的结算口径：落子动词结算完，立即按 R1→R3、C1→C3 重算六线；每裁一次重算全部六线，直到稳定。终局只比存活牌 max(右上, 左下) 之和；战线胜负仅供读表。</p>
   `;
 }
 
 function codexMarkup() {
   const legend = `
     <div class="codex-legend">
-      <span><i class="c-common"></i>普通 ×7</span>
-      <span><i class="c-rare"></i>稀有 ×4</span>
-      <span><i class="c-mythic"></i>神兽 ×4</span>
+      <span><i class="c-common"></i>普通 ×6</span>
+      <span><i class="c-rare"></i>稀有 ×6</span>
+      <span><i class="c-mythic"></i>传说 ×3</span>
     </div>`;
   const cardsHtml = CARDS.map(
     (c) =>
-      `<div class="codex-card" data-card-id="${c.id}" tabindex="0" role="group" aria-label="${esc(c.name)}，${esc(c.rarity)}，${c.base} 点。${esc(c.effect)}">` +
+      `<div class="codex-card" data-card-id="${c.id}" tabindex="0" role="group" aria-label="${esc(c.name)}，${esc(c.rarity)}，横 ${c.row} / 纵 ${c.col}。${esc(c.effect)}">` +
       `<img src="cards/${c.id}.svg" alt="${esc(c.name)} 卡面" draggable="false" />` +
-      `<div class="codex-caption"><strong>${esc(c.name)}</strong><span><b>${c.base}</b> 点</span></div></div>`,
+      `<div class="codex-caption"><strong>${esc(c.name)}</strong><span>${c.row}/${c.col} · ${esc(c.keyword)}</span></div></div>`,
   ).join('');
   return `
     <div class="codex-head">
-      <div><h3>十五件风物 · 首批原型卡</h3><p>悬停或聚焦任意卡面，可展开完整效果、风味与当前规则文本。四套流派已配平，可作为完整 8 张卡组直接互搏。</p></div>
+      <div><h3>十五张动词牌 · 第二批原型</h3><p>悬停或聚焦任意卡面，可展开双值、动词、铜嘴与风味。每张牌只有一个动词；稀有卡可以严格更强。</p></div>
       ${legend}
     </div>
     <div class="codex-grid">${cardsHtml}</div>
-    <p class="codex-footnote">构筑限制：每套卡组恰好 8 张，同名风物限带 1 张；开局随机抽 5 张起手，本局不再补牌。每张牌左上角为<b>气压值</b>，右上角为<b>锅炉动作徽记</b>，四边是 1–4 个<b>黄铜铜嘴</b>；铜嘴朝哪边，落子就朝哪边喷汽。</p>
+    <p class="codex-footnote">构筑限制：每套卡组恰好 8 张，同名限带 1 张；开局抽 5 张起手，本局不再补牌。右上数字只加横行，左下只加纵列；中央徽章是动词，四边铜嘴决定目标；终局每张存活牌取较高值相加。</p>
   `;
 }
 
@@ -400,11 +399,11 @@ function updateSetupUI() {
     btn.disabled = whiteMode;
   }
   const picked = CARDS.filter((c) => deck.includes(c.id));
-  dom.summaryPoints.textContent = whiteMode ? '1–8' : `${picked.reduce((s, c) => s + c.base, 0)} 基点`;
+  dom.summaryPoints.textContent = whiteMode ? '1–8' : `${picked.reduce((s, c) => s + Math.max(c.row, c.col), 0)} 点`;
   if (whiteMode) {
     dom.deckSummary.innerHTML = WHITE_DECK.map((id) => {
       const c = getCard(id);
-      return `<div class="summary-row is-white-row"><span class="idx">${id.slice(1)}</span><span class="name">白牌 ${c.base} / ${c.alt}</span><span class="pts">${c.base}<small>横</small></span></div>`;
+      return `<div class="summary-row is-white-row"><span class="idx">${id.slice(1)}</span><span class="name">白牌 ${c.row} / ${c.col}</span><span class="pts">${c.row}<small>横</small></span></div>`;
     }).join('');
   } else if (picked.length === 0) {
     dom.deckSummary.innerHTML = '<p class="setup-empty">还没挑风物。可以从上方十五件里任选八件，或点“推荐构筑”。</p>';
@@ -412,7 +411,7 @@ function updateSetupUI() {
     dom.deckSummary.innerHTML = picked
       .map(
         (c) =>
-          `<div class="summary-row"><span class="idx">${c.id}</span><span class="name">${esc(c.name)}</span><span class="pts">${c.base}<small>点</small></span></div>`,
+          `<div class="summary-row"><span class="idx">${c.id}</span><span class="name">${esc(c.name)}</span><span class="pts">${c.row}/${c.col}<small>${esc(c.keyword)}</small></span></div>`,
       )
       .join('');
   }
@@ -812,40 +811,18 @@ function refreshGuidance() {
     hint = `${activePersona.name}思考中…`;
   } else if (busy) {
     hint = state.phase === 'postPlay' ? '决定是否用夹' : '结算中…';
-  } else if (clampMode) {
-    const s = clampMode.sign > 0 ? '＋2' : '−2';
-    hint = '点击一块压力表';
-    sig = `clamp:${clampMode.sign}:${clampMode.origin}`;
-    text = `黄铜微调夹 <b>${s}</b> → 选压力表`;
-    actions = '<button type="button" class="prompt-btn" data-prompt-action="cancel-clamp">取消</button>';
-  } else if (state.phase === 'postPlay') {
-    hint = '终局前最后机会：用夹，或直接结算';
-    sig = `post:${state.clamp.available}:${state.turnNo}`;
-    text = state.clamp.available
-      ? '终局前最后一次拨夹机会：+2 / −2 / 直接结算'
-      : '落子已定 · 直接结算';
-    actions = state.clamp.available
-      ? '<button type="button" class="prompt-btn plus" data-prompt-action="clamp-select" data-sign="2">+2</button>' +
-        '<button type="button" class="prompt-btn minus" data-prompt-action="clamp-select" data-sign="-2">−2</button>' +
-        '<button type="button" class="prompt-btn primary" data-prompt-action="end-turn">直接结算</button>'
-      : '<button type="button" class="prompt-btn primary" data-prompt-action="end-turn">直接结算</button>';
   } else if (selectedCardId) {
     const card = getCard(selectedCardId);
-    sig = `selected:${selectedCardId}:${state.turnNo}:${selectedRotation}`;
+    sig = `selected:${selectedCardId}:${state.turnNo}`;
     if (card.plain) {
-      const value = selectedRotation ? card.alt : card.base;
-      const other = selectedRotation ? card.base : card.alt;
-      const mode = selectedRotation ? '纵放' : '横放';
-      hint = `当前 ${mode} ${value} 点；R 或“旋转”切换 ${other} 点`;
-      text = `【白牌 ${value} 点 · ${mode}】→ 空槽落子`;
-      actions =
-        `<button type="button" class="prompt-btn rotate" data-prompt-action="rotate-card">⟳ 转到 ${other} 点</button>` +
-        '<button type="button" class="prompt-btn" data-prompt-action="cancel-select">收回</button>';
+      hint = '白牌没有动词；选空槽落下';
+      text = `【白牌 横 ${card.row} / 纵 ${card.col}】→ 空槽落子`;
     } else {
-      hint = '选一个空槽，落子即按铜嘴方向结算';
-      text = `【${esc(card.keyword)} ${esc(card.faceValue)} · 铜嘴 ${portSymbols(card.ports)}】→ 空槽落子`;
-      actions = '<button type="button" class="prompt-btn" data-prompt-action="cancel-select">收回</button>';
+      const mag = card.verb === 'rotate' ? '90°' : signed(card.n);
+      hint = '选一个空槽，落子即按铜嘴方向触发一次动词';
+      text = `【${esc(card.name)} · ${esc(card.keyword)} ${mag} · 铜嘴 ${portSymbols(card.ports)}】→ 空槽落子`;
     }
+    actions = '<button type="button" class="prompt-btn" data-prompt-action="cancel-select">收回</button>';
   } else {
     hint = '先选一张手牌';
   }
@@ -891,9 +868,7 @@ function refreshWeights(snapshot = viewState) {
         `<span class="w-axis w-row" title="横行身价">→<b>${rv}</b></span>` +
         `<span class="w-axis w-col" title="纵列身价">↓<b>${cv}</b></span>`;
     }
-    if (inst.shield > 0) html += '<em class="chip-status shield" title="防爆栓">栓</em>';
-    if (isProtected(snapshot, cell, inst)) html += '<em class="chip-status immune" title="免疫过载裁剪">免</em>';
-    chip.className = `weight-chip is-${inst.owner}${inst.bonus || inst.drain ? ' is-buffed' : ''}`;
+    chip.className = `weight-chip is-${inst.owner}`;
     chip.innerHTML = html;
   }
 }
@@ -1013,12 +988,10 @@ function renderHand(snapshot = state) {
   const cards = ids
     .map((id, i) => {
       const c = getCard(id);
-      const face = c.plain && selectedCardId === id && selectedRotation ? '_b' : '';
-      const value = c.plain ? (face ? c.alt : c.base) : c.base;
       return (
-        `<button type="button" class="hand-card${c.plain ? ' is-white-card' : ''}" data-card-id="${id}" data-rotation="${face ? 1 : 0}" aria-pressed="false" ` +
-        `aria-label="手牌 ${i + 1}：${esc(c.name)}，当前 ${value} 点。按数字键 ${i + 1} 选中${c.plain ? '，R 键旋转' : ''}">` +
-        `<img src="cards/${id}${face}.svg" alt="${esc(c.name)} 卡面" draggable="false" /><span class="hand-key">${i + 1}</span></button>`
+        `<button type="button" class="hand-card${c.plain ? ' is-white-card' : ''}" data-card-id="${id}" aria-pressed="false" ` +
+        `aria-label="手牌 ${i + 1}：${esc(c.name)}，横 ${c.row} / 纵 ${c.col}。按数字键 ${i + 1} 选中">` +
+        `<img src="cards/${id}.svg" alt="${esc(c.name)} 卡面" draggable="false" /><span class="hand-key">${i + 1}</span></button>`
       );
     })
     .join('');
@@ -1079,38 +1052,28 @@ function portSymbols(ports) {
 
 function cardTooltipHtml(cardId, { cell = null, inst = null, snapshot = null } = {}) {
   const c = getCard(cardId);
+  const action = BOILER_ACTIONS[c.action] || BOILER_ACTIONS.none;
+  const mag = c.verb === 'rotate' ? '90°' : c.verb === 'none' ? '—' : signed(c.n);
   if (c.plain) {
-    const cur = inst ? ((inst.rotation || 0) % 2 ? c.alt : c.base) : c.base;
     return (
       `<div class="tt-head"><h4 class="tt-name">${esc(c.name)}</h4><span class="tt-rarity">白牌试验</span></div>` +
-      `<div class="tt-stats"><span>当前 <b>${cur}</b> 点</span><span>横放 <b>${c.base}</b> · 纵放 <b>${c.alt}</b></span></div>` +
-      `<p class="tt-effect">白牌只有数字。落子前可以旋转，选择横放或纵放的一面；两面都计入所在横行与纵列。</p>`
+      `<div class="tt-stats"><span>横行 <b>${c.row}</b></span><span>纵列 <b>${c.col}</b></span><span>没有动词</span></div>` +
+      `<p class="tt-effect">白牌只有两个数字：右上加横行，左下加纵列。可以被拨向交换。</p>`
     );
   }
-  const action = BOILER_ACTIONS[c.action];
-  const ports = inst ? cardPorts(inst) : c.ports;
-  const extra = [
-    `<span>锅炉动作 <b>${esc(action.label)}</b> ${esc(c.faceValue)}</span>`,
-    `<span>铜嘴 <b>${portSymbols(ports)}</b></span>`,
-  ];
-  if (c.bias) extra.push(`<span>偏压 <b>+${c.bias.value}</b> · 朝${esc(PORT_SYMBOL[c.bias.dir])}</span>`);
+  const rv = inst && snapshot ? cardValueInLine(snapshot, cell, inst, `r${cellRow(cell)}`) : c.row;
+  const cv = inst && snapshot ? cardValueInLine(snapshot, cell, inst, `c${cellCol(cell)}`) : c.col;
   let cellLine = '';
   if (inst && snapshot) {
     if (inst.blank) {
       cellLine = `<div class="tt-line">此格现在是【空白废纸】· 0 点 · 仍占据格位，不能再落子。</div>`;
     } else {
-      const rv = cardValueInLine(snapshot, cell, inst, `r${cellRow(cell)}`);
-      const cv = cardValueInLine(snapshot, cell, inst, `c${cellCol(cell)}`);
-      const bits = [`横行 <b>${rv}</b> 点`, `纵列 <b>${cv}</b> 点`];
-      if (inst.shield > 0) bits.push('防爆栓 ×' + inst.shield);
-      if (isProtected(snapshot, cell, inst)) bits.push('免疫裁剪');
-      if (inst.rotation) bits.push(`已转 ${(inst.rotation * 90) % 360}°`);
-      cellLine = `<div class="tt-line">${cellLabel(cell)} · ${bits.join(' · ')}</div>`;
+      cellLine = `<div class="tt-line">${cellLabel(cell)} · 横行 <b>${rv}</b> · 纵列 <b>${cv}</b></div>`;
     }
   }
   return (
     `<div class="tt-head"><h4 class="tt-name">${esc(c.name)}</h4><span class="tt-rarity ${c.rarityKey}">${esc(c.rarity)} · No.${c.id}</span></div>` +
-    `<div class="tt-stats"><span>基础 <b>${c.base}</b> 点</span>${extra.join('')}</div>` +
+    `<div class="tt-stats"><span>横行 <b>${c.row}</b></span><span>纵列 <b>${c.col}</b></span><span>动词 <b>${esc(action.label)}</b> ${esc(mag)}</span><span>铜嘴 <b>${portSymbols(c.ports)}</b></span></div>` +
     `<p class="tt-effect">${esc(c.effect)}</p>` +
     `<p class="tt-flavor">“${esc(c.flavor)}”</p>` +
     cellLine
@@ -1118,13 +1081,8 @@ function cardTooltipHtml(cardId, { cell = null, inst = null, snapshot = null } =
 }
 
 function cardZoomHtml(cardId, ctx = {}) {
-  const c = getCard(cardId);
-  const rot = c.plain
-    ? (ctx.inst ? (ctx.inst.rotation || 0) : selectedCardId === cardId ? selectedRotation : 0)
-    : 0;
-  const face = c.plain && rot % 2 === 1 ? '_b' : '';
   return (
-    `<div class="zoom-wrap"><div class="zoom-art"><img src="cards/${cardId}${face}.svg" alt="" draggable="false"></div>` +
+    `<div class="zoom-wrap"><div class="zoom-art"><img src="cards/${cardId}.svg" alt="" draggable="false"></div>` +
     `<div class="zoom-text">${cardTooltipHtml(cardId, ctx)}</div></div>`
   );
 }
@@ -1133,13 +1091,9 @@ function lineTooltipHtml(lid, snapshot = viewState) {
   if (!snapshot) return '';
   const d = computeLineData(snapshot, lid);
   const bits = [`红 <span class="tt-red">${d.red}</span>`, `蓝 <span class="tt-blue">${d.blue}</span>`];
-  if (d.spark) bits.push(`虚火 +${d.spark}`);
-  if (d.clamp) bits.push(`铜夹 ${signed(d.clamp)}`);
-  const status = d.weld
-    ? '<b>压力表已焊死</b>：本局不再触发过载爆表。'
-    : d.overloaded
-      ? `<b>当前超压 +${d.overage}</b>：需要继续裁剪。`
-      : `当前安全，距红线还差 ${Math.max(0, d.threshold - d.total)} 点。`;
+  const status = d.overloaded
+    ? `<b>当前超压 +${d.overage}</b>：需要继续裁剪。`
+    : `当前安全，距红线还差 ${Math.max(0, d.threshold - d.total)} 点。`;
   return (
     `<div class="tt-head"><h4 class="tt-name">${LINE_META[lid].label}</h4><span class="tt-rarity">压力表</span></div>` +
     `<div class="tt-stats">${bits.map((b) => `<span>${b}</span>`).join('')}<span>Σ 总压力 <b>${d.total}</b> / 红线 <b>${d.threshold}</b></span></div>` +
@@ -1179,13 +1133,13 @@ function buildPreviewTags(events = []) {
   for (const ev of events) {
     switch (ev.type) {
       case 'inject':
-        put(ev.targetCell, '+2', 'is-up');
+        put(ev.targetCell, `+${Math.abs(ev.amount ?? 2)}`, 'is-up');
         break;
       case 'shield':
         put(ev.targetCell, '❖ 栓', 'is-mark');
         break;
       case 'steal':
-        put(ev.targetCell, '−2', 'is-down');
+        put(ev.targetCell, `−${Math.abs(ev.amount ?? 2)}`, 'is-down');
         break;
       case 'rotate':
         put(ev.targetCell, '↻ 90°', 'is-mark');
@@ -1262,18 +1216,14 @@ function clearAllModes() {
 function setPlayPreview(cardId, cell) {
   if (busy || !state || state.status !== 'playing' || state.turn !== humanColor) return;
   const card = getCard(cardId);
-  const rotation = card.plain && cardId === selectedCardId ? selectedRotation : 0;
   let res;
-  let traced;
   try {
-    res = playCard(state, { cardId, cell, rotation }, { trace: false });
-    traced = playCard(state, { cardId, cell, rotation }, { trace: true });
+    res = playCard(state, { cardId, cell });
   } catch (err) {
-    /* 非法预演位置（比如格子已满）直接清理 */
     return;
   }
   const cutCells = compareCutCells(state, res.state);
-  const events = traced?.steps?.find((s) => s.kind === 'onPlay')?.events || [];
+  const events = (res.events || []).filter((e) => e.type !== 'cut' && e.type !== 'burst');
   const placed = res.state.board[cell];
   const values = placed
     ? {
@@ -1282,11 +1232,8 @@ function setPlayPreview(cardId, cell) {
       }
     : null;
   const sameGhost = previewPlay && previewPlay.cardId === cardId && previewPlay.cell === cell && table && table.ghost;
-  if (!sameGhost || previewPlay.rotation !== rotation) {
-    table.showGhost(cardId, cell, rotation);
-    table.showPortPreview(cell, cardId, 0);
-  }
-  previewPlay = { cardId, cell, rotation, state: res.state, cutCells, events, values };
+  if (!sameGhost) table.showGhost(cardId, cell, 0);
+  previewPlay = { cardId, cell, state: res.state, cutCells, events, values };
   previewClamp = null;
   applyPreviewVisuals();
 }
@@ -1433,10 +1380,7 @@ function onCellClick(cell) {
     return;
   }
   // 零二次点选：端口已经焊在牌的四边，落子即按端口方向结算。
-  const action = { cardId: selectedCardId, cell };
-  const selCard = getCard(selectedCardId);
-  if (selCard.plain) action.rotation = selectedRotation;
-  humanPlay(action);
+  humanPlay({ cardId: selectedCardId, cell });
 }
 
 /* ------------------------------------------------------------------ */
@@ -1461,32 +1405,6 @@ function selectHandCard(cardId) {
   sfx.select();
   renderHand(state);
   updateChrome();
-  refreshCellClasses();
-}
-
-function rotateSelectedCard() {
-  if (busy || !selectedCardId || !state || state.phase !== 'playing') return;
-  const card = getCard(selectedCardId);
-  if (!card.plain) return;
-  selectedRotation = selectedRotation ? 0 : 1;
-  sfx.ensure();
-  sfx.select();
-  const btn = dom.handCards.querySelector(`.hand-card[data-card-id="${selectedCardId}"]`);
-  if (btn) {
-    btn.classList.add('is-turning');
-    const img = btn.querySelector('img');
-    setTimeout(() => {
-      if (img) img.src = `cards/${selectedCardId}${selectedRotation ? '_b' : ''}.svg`;
-      btn.dataset.rotation = String(selectedRotation);
-    }, 130);
-    setTimeout(() => btn.classList.remove('is-turning'), 430);
-    const value = selectedRotation ? card.alt : card.base;
-    btn.setAttribute('aria-label', `白牌 ${card.base}/${card.alt}，当前 ${value} 点。按 R 旋转`);
-  }
-  updateChrome();
-  refreshGuidance();
-  if (hoverCell != null) setPlayPreview(selectedCardId, hoverCell);
-  else clearPreviews();
   refreshCellClasses();
 }
 
@@ -1599,11 +1517,13 @@ function spawnEventFloats(step) {
         spawnFloatAtCell('❖ 防爆栓', ev.cell, 'teal', -2);
         break;
       case 'inject':
-        spawnFloatAtCell('▲ +2', ev.targetCell, '');
+        spawnFloatAtCell(`± +${Math.abs(ev.amount ?? 2)}`, ev.targetCell, '');
         break;
       case 'steal':
-        spawnFloatAtCell('▼ −2', ev.targetCell, 'danger');
-        spawnFloatAtCell('▼ 抽压 +2', ev.cell, '', -26);
+        spawnFloatAtCell(`± −${Math.abs(ev.amount ?? 2)}`, ev.targetCell, 'danger');
+        break;
+      case 'alarm':
+        spawnFloatAtGauge(`红线 ${ev.value >= 0 ? '+' : '−'}${Math.abs(ev.value)}`, ev.line, ev.value >= 0 ? 'teal' : 'danger');
         break;
       case 'rotate':
         spawnFloatAtCell(ev.baseGain ? '↻ 90° · +1' : '↻ 90°', ev.targetCell, '');
@@ -1682,10 +1602,11 @@ async function animateSteps(steps, ep, actor) {
       const playedInst = viewState.board[step.cell];
       const playedCard = playedInst ? getCard(playedInst.cardId) : null;
       const act = playedCard ? BOILER_ACTIONS[playedCard.action] : null;
-      if (act) {
-        const tone = playedCard.action === 'relief' || playedCard.action === 'shift' ? 'tone-teal' : 'tone-danger';
-        showBanner(`${act.en} · ON PLAY`, `${act.glyph} ${act.label} ${playedCard.faceValue}`, tone);
-        triggerFlash(playedCard.action === 'relief' || playedCard.action === 'shift' ? 'teal' : 'warm');
+      if (act && playedCard.verb !== 'none') {
+        const mag = playedCard.verb === 'rotate' ? '90°' : signed(playedCard.n);
+        const cool = playedCard.verb === 'rotate';
+        showBanner(`${act.en} · ON PLAY`, `${act.glyph} ${act.label} ${mag}`.trim(), cool ? 'tone-teal' : 'tone-danger');
+        triggerFlash(cool ? 'teal' : 'warm');
       }
       await table.playEvents(step.events);
       if (ep !== actionEpoch) return false;
@@ -2307,7 +2228,6 @@ function bindGlobalEvents() {
     const action = btn.dataset.promptAction;
     sfx.ensure();
     if (action === 'cancel-select') deselectCard();
-    else if (action === 'rotate-card') rotateSelectedCard();
     else if (action === 'cancel-clamp') cancelClampMode();
     else if (action === 'end-turn') humanEndTurn();
     else if (action === 'clamp-select') beginClampMode(Number(btn.dataset.sign), state?.phase === 'postPlay' ? 'postPlay' : 'playing');
@@ -2502,14 +2422,6 @@ function bindGlobalEvents() {
     if (!dom.screenRules.hidden || !dom.screenSetup.hidden || !dom.screenTitle.hidden || !dom.screenResult.hidden) return;
     if (e.key === 'l' || e.key === 'L') {
       setLogOpen(!dom.app.classList.contains('show-log'));
-      return;
-    }
-    if ((e.key === 'r' || e.key === 'R') && selectedCardId) {
-      const card = getCard(selectedCardId);
-      if (card.plain) {
-        rotateSelectedCard();
-        e.preventDefault();
-      }
       return;
     }
     if (e.key >= '1' && e.key <= '5') {

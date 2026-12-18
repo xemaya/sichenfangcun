@@ -804,7 +804,7 @@ export class TableScene {
   }
 
   async _loadTextures() {
-    const whiteIds = WHITE_CARDS.flatMap((c) => [c.id, `${c.id}_b`]);
+    const whiteIds = WHITE_CARDS.map((c) => c.id);
     const ids = [...CARDS.map((c) => c.id), ...whiteIds, 'blank', 'back'];
     const entries = await Promise.all(
       ids.map(async (id) => {
@@ -1428,6 +1428,7 @@ export class TableScene {
     const beadR = mk(new THREE.SphereGeometry(0.055, 16, 12), new THREE.MeshStandardMaterial({ color: 0xc34532, metalness: 0.3, roughness: 0.32, emissive: 0x541005, emissiveIntensity: 0.6 }), 0.04, 0.22, 0.45);
     const beadB = mk(new THREE.SphereGeometry(0.055, 16, 12), new THREE.MeshStandardMaterial({ color: 0x3e84a1, metalness: 0.3, roughness: 0.32, emissive: 0x092736, emissiveIntensity: 0.6 }), -0.1, 0.22, 0.45);
     this.clampRoot = grp;
+    grp.visible = false;
   }
 
   _buildDeckStack() {
@@ -1614,7 +1615,7 @@ export class TableScene {
     body.castShadow = true;
     body.receiveShadow = true;
     root.add(body);
-    const texKey = card.plain && (inst.rotation || 0) % 2 === 1 ? `${inst.cardId}_b` : inst.cardId;
+    const texKey = inst.cardId;
     const topMat = new THREE.MeshStandardMaterial({
       map: inst.blank ? this.textures.blank : this.textures[texKey],
       roughness: 0.62,
@@ -1934,7 +1935,7 @@ export class TableScene {
     const root = new THREE.Group();
     root.position.set(x, 0.29, z);
     root.rotation.y = 0;
-    const texKey = card?.plain && rotation % 2 === 1 ? `${cardId}_b` : cardId;
+    const texKey = cardId;
     const mat = new THREE.MeshBasicMaterial({ map: this.textures[texKey], transparent: true, opacity: 0.98, depthWrite: false, side: THREE.DoubleSide });
     const plane = new THREE.Mesh(this.geos.cardTop, mat);
     plane.rotation.x = -Math.PI / 2;

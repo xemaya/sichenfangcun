@@ -2,64 +2,251 @@
   "cards": [
     {
       "id": "01",
-      "name": "齐伯的空白晒纸"
+      "name": "晒纸",
+      "row": 2,
+      "col": 7,
+      "verb": "valve",
+      "n": 3,
+      "dirs": [
+        "up",
+        "right",
+        "down",
+        "left"
+      ],
+      "rarity": "稀有"
     },
     {
       "id": "02",
-      "name": "巴顿叔的黄油卷"
+      "name": "黄油卷",
+      "row": 5,
+      "col": 4,
+      "verb": "value",
+      "n": 2,
+      "dirs": [
+        "left",
+        "right"
+      ],
+      "rarity": "普通"
     },
     {
       "id": "03",
-      "name": "胡椒婶的炸鱼摊"
+      "name": "炸鱼摊",
+      "row": 4,
+      "col": 5,
+      "verb": "value",
+      "n": 2,
+      "dirs": [
+        "up",
+        "down"
+      ],
+      "rarity": "普通"
     },
     {
       "id": "04",
-      "name": "朝露的两叶嫩芽"
+      "name": "嫩芽",
+      "row": 1,
+      "col": 5,
+      "verb": "rotate",
+      "n": 90,
+      "dirs": [
+        "up",
+        "right"
+      ],
+      "rarity": "普通"
     },
     {
       "id": "05",
-      "name": "催命闹钟虫"
+      "name": "闹钟虫",
+      "row": 6,
+      "col": 5,
+      "verb": "valve",
+      "n": -2,
+      "dirs": [
+        "left",
+        "right"
+      ],
+      "rarity": "稀有"
     },
     {
       "id": "06",
-      "name": "偷秒谷鸟"
+      "name": "谷鸟",
+      "row": 3,
+      "col": 6,
+      "verb": "value",
+      "n": -2,
+      "dirs": [
+        "up"
+      ],
+      "rarity": "普通"
     },
     {
       "id": "07",
-      "name": "钟表街老调律匠"
+      "name": "调律匠",
+      "row": 3,
+      "col": 5,
+      "verb": "rotate",
+      "n": 90,
+      "dirs": [
+        "right"
+      ],
+      "rarity": "普通"
     },
     {
       "id": "08",
-      "name": "老街摆锤守卫"
+      "name": "摆锤",
+      "row": 8,
+      "col": 4,
+      "verb": "value",
+      "n": 3,
+      "dirs": [
+        "right"
+      ],
+      "rarity": "稀有"
     },
     {
       "id": "09",
-      "name": "无主黄铜备忘匣"
+      "name": "备忘匣",
+      "row": 2,
+      "col": 7,
+      "verb": "value",
+      "n": 2,
+      "dirs": [
+        "up",
+        "right",
+        "down",
+        "left"
+      ],
+      "rarity": "传说"
     },
     {
       "id": "10",
-      "name": "西堤四四街钟"
+      "name": "四四钟",
+      "row": 4,
+      "col": 6,
+      "verb": "valve",
+      "n": 4,
+      "dirs": [
+        "left",
+        "right"
+      ],
+      "rarity": "稀有"
     },
     {
       "id": "11",
-      "name": "诺蒙 · 晒背小守宫"
+      "name": "小守宫",
+      "row": 5,
+      "col": 7,
+      "verb": "valve",
+      "n": 3,
+      "dirs": [
+        "up"
+      ],
+      "rarity": "稀有"
     },
     {
       "id": "12",
-      "name": "克莱普西 · 茶壶河狸"
+      "name": "茶壶河狸",
+      "row": 4,
+      "col": 8,
+      "verb": "valve",
+      "n": 4,
+      "dirs": [
+        "up",
+        "right",
+        "down",
+        "left"
+      ],
+      "rarity": "传说"
     },
     {
       "id": "13",
-      "name": "维斯塔 · 火钟黑猫"
+      "name": "黑猫",
+      "row": 5,
+      "col": 7,
+      "verb": "valve",
+      "n": -3,
+      "dirs": [
+        "up",
+        "down"
+      ],
+      "rarity": "稀有"
     },
     {
       "id": "14",
-      "name": "青羽 · 零号肥鸟"
+      "name": "肥鸟",
+      "row": 4,
+      "col": 7,
+      "verb": "rotate",
+      "n": 90,
+      "dirs": [
+        "up",
+        "left",
+        "right"
+      ],
+      "rarity": "传说"
     },
     {
       "id": "15",
-      "name": "卢卡斯的铁链连船"
+      "name": "连船",
+      "row": 3,
+      "col": 5,
+      "verb": "rotate",
+      "n": 90,
+      "dirs": [
+        "left",
+        "right"
+      ],
+      "rarity": "普通"
     }
   ],
-  "generated": "2026-12-18T02:00:20.521Z"
+  "white": [
+    {
+      "id": "w1",
+      "name": "白牌 1",
+      "row": 8,
+      "col": 1
+    },
+    {
+      "id": "w2",
+      "name": "白牌 2",
+      "row": 7,
+      "col": 2
+    },
+    {
+      "id": "w3",
+      "name": "白牌 3",
+      "row": 6,
+      "col": 3
+    },
+    {
+      "id": "w4",
+      "name": "白牌 4",
+      "row": 5,
+      "col": 4
+    },
+    {
+      "id": "w5",
+      "name": "白牌 5",
+      "row": 8,
+      "col": 3
+    },
+    {
+      "id": "w6",
+      "name": "白牌 6",
+      "row": 7,
+      "col": 4
+    },
+    {
+      "id": "w7",
+      "name": "白牌 7",
+      "row": 6,
+      "col": 2
+    },
+    {
+      "id": "w8",
+      "name": "白牌 8",
+      "row": 5,
+      "col": 1
+    }
+  ]
 }
