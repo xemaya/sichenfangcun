@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CARDS, BOILER_ACTIONS, RECOMMENDED_DECK, AI_RECOMMENDED_DECK, validateDeck } from '../src/game/cards.js';
+import { CARDS, BOILER_ACTIONS, RECOMMENDED_DECK, AI_RECOMMENDED_DECK, WHITE_DECK, validateDeck } from '../src/game/cards.js';
 import {
   BASE_THRESHOLD,
   LINE_IDS,
@@ -489,4 +489,39 @@ test('随机整局回归：30 局全部正常终局，九格填满', () => {
     assert.ok(['red', 'blue', 'draw'].includes(s.result.winner));
     assert.equal(s.phase, 'finished');
   }
+});
+
+
+test('白牌试验：无铜夹、纯数字入账，终局按存活牌点数和统计', () => {
+  const s = createGame(WHITE_DECK, WHITE_DECK, { rng: makeRng(31), variant: 'white' });
+  assert.equal(s.variant, 'white');
+  assert.equal(s.clamp.available, false);
+  s.board = Array(9).fill(null);
+  const put = (cell, id, owner) => {
+    s.board[cell] = {
+      uid: `${owner}-${id}-${cell}`,
+      cardId: id,
+      owner,
+      rotation: 0,
+      bonus: 0,
+      drain: 0,
+      shield: 0,
+      blank: false,
+      boundaryAwarded: false,
+    };
+  };
+  put(0, 'w8', 'red');
+  put(1, 'w4', 'red');
+  put(2, 'w2', 'blue');
+  put(3, 'w1', 'blue');
+  put(4, 'w3', 'red');
+  put(5, 'w7', 'blue');
+  put(6, 'w6', 'red');
+  put(7, 'w5', 'blue');
+  put(8, 'w2', 'red');
+  const r = computeFinalScores(s);
+  assert.equal(r.variant, 'white');
+  // 白牌的点数和 = 牌面数字直接相加（8+4+3+6+2 / 2+1+7+5）
+  assert.equal(r.redTotal, 23);
+  assert.equal(r.blueTotal, 15);
 });

@@ -6218,3 +6218,152 @@ kbd {
     width: min(1120px, 94vw);
   }
 }
+
+/* ==========================================================================
+   v1.4 · 白牌试验：只有数字的基础规则
+   ========================================================================== */
+
+.white-toggle {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 9px 10px;
+  border: 1px solid rgba(206, 171, 106, 0.24);
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.022);
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s;
+}
+
+.white-toggle input {
+  position: relative;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
+  appearance: none;
+  -webkit-appearance: none;
+  border: 1px solid #b59461;
+  border-radius: 2px;
+  background: rgba(10, 8, 6, 0.55);
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s;
+}
+
+.white-toggle input:checked {
+  border-color: var(--gold-bright);
+  background: var(--gold-bright);
+}
+
+.white-toggle input:checked::after {
+  content: "✓";
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #1d1209;
+  font-family: var(--latin);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.white-toggle input:focus-visible {
+  outline: 2px solid var(--gold-bright);
+  outline-offset: 2px;
+}
+
+.white-toggle:has(input:checked) {
+  border-color: rgba(240, 196, 121, 0.75);
+  background: rgba(217, 168, 93, 0.08);
+}
+
+.white-copy {
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.white-copy strong {
+  font-family: var(--display);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #f0d9ae;
+}
+
+.white-copy small {
+  font-size: 10px;
+  line-height: 1.55;
+  color: #9d8b73;
+}
+
+.setup-panel.is-white .deck-grid,
+.setup-panel.is-white .setup-toolbar .toolbar-actions {
+  opacity: 0.3;
+  filter: grayscale(0.5);
+  pointer-events: none;
+}
+
+.setup-panel.is-white .deck-choice {
+  cursor: default;
+}
+
+.summary-row.is-white-row .idx {
+  color: #c9a76c;
+}
+
+/* 白牌局不设铜夹 */
+#app.white-mode #clamp-widget {
+  display: none;
+}
+
+#app.white-mode .dock-player-copy strong {
+  color: #f5e3bd;
+}
+
+#app.white-mode .round-plaque .round-small {
+  color: #d9bd8a;
+}
+
+/* 一张牌两个数值：用轴向箭头区分，行/列各一色 */
+.weight-chip .w-axis {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 1px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.weight-chip .w-axis b {
+  font-size: 16px;
+  line-height: 1;
+}
+
+.weight-chip .w-axis.w-row {
+  color: #ffd9a0;
+}
+
+.weight-chip .w-axis.w-col {
+  color: #a9d6e6;
+}
+
+.weight-chip .w-axis + .w-axis {
+  margin-left: 3px;
+  padding-left: 5px;
+  border-left: 1px solid rgba(223, 184, 112, 0.32);
+}
+
+.cell-tag.is-axis {
+  border-color: rgba(244, 205, 139, 0.66);
+  background: rgba(14, 10, 7, 0.94);
+  color: #f8e0ad;
+  font-size: 14px;
+}
+
+.cell-tag.is-axis.is-split {
+  border-color: rgba(205, 226, 160, 0.55);
+}

@@ -89,6 +89,7 @@ export function createGame(redDeck, blueDeck, options = {}) {
     if (!check.ok) throw new Error(`${label}卡组不合法：${check.reason}`);
   }
   const rng = options.rng ?? Math.random;
+  const variant = options.variant === 'white' ? 'white' : 'classic';
   const draw = (deck, forced) => {
     if (forced) {
       if (forced.length !== 5 || new Set(forced).size !== 5 || forced.some((id) => !deck.includes(id))) {
@@ -102,6 +103,7 @@ export function createGame(redDeck, blueDeck, options = {}) {
   const blueHand = draw(blueDeck, options.blueHand);
   return {
     version: 1,
+    variant,
     status: 'playing',
     phase: 'playing',
     turn: 'red',
@@ -113,7 +115,7 @@ export function createGame(redDeck, blueDeck, options = {}) {
       blue: blueDeck.filter((id) => !blueHand.includes(id)),
     },
     lines: createEmptyLines(),
-    clamp: { owner: 'blue', available: true, line: null, value: 0 },
+    clamp: { owner: 'blue', available: variant !== 'white', line: null, value: 0 },
     result: null,
   };
 }
@@ -318,8 +320,13 @@ export function liveTally(state) {
   return { redLines, blueLines, lines };
 }
 
-/** 终局裁定：先比战线数，再比盘面存活卡牌身价总和（每张牌取其横/竖较高身价计一次）。 */
+/**
+ * 终局裁定：先比战线数；打平后：
+ *  - 经典：比盘面存活卡牌身价总和（每张牌取横/竖较高身价计一次）。
+ *  - 白牌：比盘面存活卡牌的点数和（1~8 的数字直接相加）。
+ */
 export function computeFinalScores(state) {
+  const variant = state.variant === 'white' ? 'white' : 'classic';
   const lines = {};
   let redLines = 0;
   let blueLines = 0;
@@ -340,10 +347,13 @@ export function computeFinalScores(state) {
   for (let cell = 0; cell < 9; cell++) {
     const inst = state.board[cell];
     if (!isActive(inst)) continue;
-    const value = Math.max(
-      cardValueInLine(state, cell, inst, rowLine(cellRow(cell))),
-      cardValueInLine(state, cell, inst, colLine(cellCol(cell))),
-    );
+    const card = getCard(inst.cardId);
+    const value = variant === 'white'
+      ? Math.max(0, card.base + (inst.bonus || 0) - (inst.drain || 0))
+      : Math.max(
+          cardValueInLine(state, cell, inst, rowLine(cellRow(cell))),
+          cardValueInLine(state, cell, inst, colLine(cellCol(cell))),
+        );
     if (inst.owner === 'red') redTotal += value;
     else blueTotal += value;
   }
@@ -353,15 +363,15 @@ export function computeFinalScores(state) {
   else if (blueLines > redLines) winner = 'blue';
   else if (redTotal > blueTotal) {
     winner = 'red';
-    decidedBy = 'total';
+    decidedBy = variant === 'white' ? 'points' : 'total';
   } else if (blueTotal > redTotal) {
     winner = 'blue';
-    decidedBy = 'total';
+    decidedBy = variant === 'white' ? 'points' : 'total';
   } else {
     winner = 'draw';
     decidedBy = 'draw';
   }
-  return { lines, redLines, blueLines, redTotal, blueTotal, winner, decidedBy };
+  return { lines, redLines, blueLines, redTotal, blueTotal, winner, decidedBy, variant };
 }
 
 /* ------------------------------------------------------------------ */

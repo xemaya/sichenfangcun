@@ -9,6 +9,7 @@ import {
   CARDS,
   CARD_BY_ID,
   RECOMMENDED_DECK,
+  WHITE_DECK,
   getCard,
   validateDeck,
 } from './game/cards.js';
@@ -129,6 +130,8 @@ const dom = {
   btnClearDeck: $('#btn-clear-deck'),
   btnBeginMatch: $('#btn-begin-match'),
   sideRadios: $$('input[name="player-side"]'),
+  whiteToggle: $('#white-mode-toggle'),
+  setupPanel: $('#screen-setup .setup-panel'),
   opponentList: $('#opponent-list'),
   opponentBlurb: $('#opponent-blurb'),
   btnRulesClose: $('#btn-rules-close'),
@@ -173,6 +176,7 @@ let hoverCell = null;
 
 let deck = [...RECOMMENDED_DECK];
 let chosenSide = 'red';
+let whiteMode = false;
 let chosenOpponent = DEFAULT_PERSONA_ID;
 let activePersona = getPersona(DEFAULT_PERSONA_ID);
 let setupOrigin = null; // 'title' | 'result'
@@ -297,7 +301,7 @@ function rulesMarkup() {
   return `
     <div class="rules-hero rules-hero--compact">
       <div class="rules-quote">
-        <span class="rq-small">《四四戏》核心规则书 v1.3 · 一屏读完</span>
+        <span class="rq-small">《四四戏》核心规则书 v1.4 · 一屏读完</span>
         <h3>九格落满，六线定局。</h3>
         <p>一张牌只看三处：<b>左上气压</b>、<b>右上动作</b>、<b>四边铜嘴</b>。铜嘴朝哪边，落子就影响哪边——不用再选目标。九格落满，赢下更多战线的一方胜出。</p>
       </div>
@@ -383,16 +387,24 @@ function switchRulesTab(tab) {
 
 function updateSetupUI() {
   const count = deck.length;
-  dom.selectedCount.textContent = String(count);
-  dom.setupHint.textContent = count === 8 ? '恰好八件，可以开牌' : `还差 ${8 - count} 件 · 同名限带一张`;
+  if (dom.whiteToggle) dom.whiteToggle.checked = whiteMode;
+  dom.setupPanel?.classList.toggle('is-white', whiteMode);
+  dom.selectedCount.textContent = whiteMode ? '8' : String(count);
+  dom.setupHint.textContent = whiteMode ? '白牌试验：双方固定 1–8' : count === 8 ? '恰好八件，可以开牌' : `还差 ${8 - count} 件 · 同名限带一张`;
   for (const btn of $$('.deck-choice', dom.deckGrid)) {
     const on = deck.includes(btn.dataset.cardId);
     btn.classList.toggle('is-selected', on);
     btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    btn.disabled = whiteMode;
   }
   const picked = CARDS.filter((c) => deck.includes(c.id));
-  dom.summaryPoints.textContent = `${picked.reduce((s, c) => s + c.base, 0)} 基点`;
-  if (picked.length === 0) {
+  dom.summaryPoints.textContent = whiteMode ? '1–8' : `${picked.reduce((s, c) => s + c.base, 0)} 基点`;
+  if (whiteMode) {
+    dom.deckSummary.innerHTML = WHITE_DECK.map(
+      (id) =>
+        `<div class="summary-row is-white-row"><span class="idx">${id.slice(1)}</span><span class="name">白牌 ${id.slice(1)}</span><span class="pts">${id.slice(1)}<small>点</small></span></div>`,
+    ).join('');
+  } else if (picked.length === 0) {
     dom.deckSummary.innerHTML = '<p class="setup-empty">还没挑风物。可以从上方十五件里任选八件，或点“推荐构筑”。</p>';
   } else {
     dom.deckSummary.innerHTML = picked
@@ -402,16 +414,16 @@ function updateSetupUI() {
       )
       .join('');
   }
-  dom.btnBeginMatch.disabled = !validateDeck(deck).ok;
+  dom.btnBeginMatch.disabled = whiteMode ? false : !validateDeck(deck).ok;
   for (const radio of dom.sideRadios) radio.checked = radio.value === chosenSide;
   for (const radio of $$('input[name="opponent"]', dom.opponentList)) {
     radio.checked = radio.value === chosenOpponent;
   }
   const opp = getPersona(chosenOpponent);
   dom.opponentBlurb.textContent = `${opp.level} · ${opp.title} — ${opp.blurb}`;
-  dom.btnRandomDeck.disabled = deck.length >= 8;
-  dom.btnRecommendedDeck.disabled = false;
-  dom.btnClearDeck.disabled = deck.length === 0;
+  dom.btnRandomDeck.disabled = whiteMode || deck.length >= 8;
+  dom.btnRecommendedDeck.disabled = whiteMode;
+  dom.btnClearDeck.disabled = whiteMode || deck.length === 0;
 }
 
 function toggleDeckCard(id) {
@@ -505,6 +517,7 @@ function loadPreferences() {
     if (p && validateDeck(p.deck).ok) deck = [...p.deck];
     if (p && (p.side === 'red' || p.side === 'blue')) chosenSide = p.side;
     if (p && isPersonaId(p.opponent)) chosenOpponent = p.opponent;
+    if (p && typeof p.whiteMode === 'boolean') whiteMode = p.whiteMode;
     if (p && typeof p.sound === 'boolean') soundOn = p.sound;
   } catch {
     /* 忽略损坏的本地偏好 */
@@ -517,7 +530,7 @@ function savePreferences() {
   try {
     localStorage.setItem(
       'sichen-fangcun-prefs-v1',
-      JSON.stringify({ deck, side: chosenSide, opponent: chosenOpponent, sound: soundOn }),
+      JSON.stringify({ deck, side: chosenSide, opponent: chosenOpponent, whiteMode, sound: soundOn }),
     );
   } catch {
     /* 隐私模式下不可用也无妨 */
@@ -663,7 +676,7 @@ function refreshTopPlaque() {
     small = `第 ${total} 手 · 终局前`;
     big = '最后拨夹机会';
   } else if (humanTurn) {
-    small = `第 ${total} 手 · ${colorName(state.turn)}`;
+    small = state.variant === 'white' ? `第 ${total} 手 · 白牌试验` : `第 ${total} 手 · ${colorName(state.turn)}`;
     big = '你的回合';
   } else {
     small = `第 ${total} 手 · ${colorName(state.turn)}`;
@@ -816,9 +829,14 @@ function refreshGuidance() {
       : '<button type="button" class="prompt-btn primary" data-prompt-action="end-turn">直接结算</button>';
   } else if (selectedCardId) {
     const card = getCard(selectedCardId);
-    hint = '选一个空槽，落子即按铜嘴方向结算';
     sig = `selected:${selectedCardId}:${state.turnNo}`;
-    text = `【${esc(card.keyword)} ${esc(card.faceValue)} · 铜嘴 ${portSymbols(card.ports)}】→ 空槽落子`;
+    if (card.plain) {
+      hint = '选一个空槽落下数字牌';
+      text = `【白牌 ${card.base}】→ 空槽落子`;
+    } else {
+      hint = '选一个空槽，落子即按铜嘴方向结算';
+      text = `【${esc(card.keyword)} ${esc(card.faceValue)} · 铜嘴 ${portSymbols(card.ports)}】→ 空槽落子`;
+    }
     actions = '<button type="button" class="prompt-btn" data-prompt-action="cancel-select">收回</button>';
   } else {
     hint = '先选一张手牌';
@@ -861,7 +879,9 @@ function refreshWeights(snapshot = viewState) {
     if (rv === cv) {
       html += `<b>${rv}</b>`;
     } else {
-      html += `<span class="w-lab">横</span><b>${rv}</b><span class="w-sep"></span><span class="w-lab">竖</span><b>${cv}</b>`;
+      html +=
+        `<span class="w-axis w-row" title="横行身价">→<b>${rv}</b></span>` +
+        `<span class="w-axis w-col" title="纵列身价">↓<b>${cv}</b></span>`;
     }
     if (inst.shield > 0) html += '<em class="chip-status shield" title="防爆栓">栓</em>';
     if (isProtected(snapshot, cell, inst)) html += '<em class="chip-status immune" title="免疫过载裁剪">免</em>';
@@ -1055,6 +1075,13 @@ function portSymbols(ports) {
 
 function cardTooltipHtml(cardId, { cell = null, inst = null, snapshot = null } = {}) {
   const c = getCard(cardId);
+  if (c.plain) {
+    return (
+      `<div class="tt-head"><h4 class="tt-name">${esc(c.name)}</h4><span class="tt-rarity">白牌试验</span></div>` +
+      `<div class="tt-stats"><span>点数 <b>${c.base}</b></span><span>没有异能</span></div>` +
+      `<p class="tt-effect">白牌只有数字：落子后会计入所在横行与纵列的压力。</p>`
+    );
+  }
   const action = BOILER_ACTIONS[c.action];
   const ports = inst ? cardPorts(inst) : c.ports;
   const extra = [
@@ -1185,6 +1212,13 @@ function applyPreviewVisuals() {
   const stats = computeAllLines(pv.state);
   previewCutSet = new Set(pv.cutCells || []);
   previewTags = previewPlay ? buildPreviewTags(previewPlay.events) : new Map();
+  if (previewPlay?.values) {
+    const { rv, cv } = previewPlay.values;
+    previewTags.set(previewPlay.cell, {
+      text: rv === cv ? `${rv}` : `→${rv} ↓${cv}`,
+      tone: rv === cv ? 'is-axis' : 'is-axis is-split',
+    });
+  }
   table.setGaugeData(stats);
   refreshGaugeTickets(stats, { preview: true });
   refreshCellClasses();
@@ -1227,12 +1261,19 @@ function setPlayPreview(cardId, cell) {
   }
   const cutCells = compareCutCells(state, res.state);
   const events = traced?.steps?.find((s) => s.kind === 'onPlay')?.events || [];
+  const placed = res.state.board[cell];
+  const values = placed
+    ? {
+        rv: cardValueInLine(res.state, cell, placed, `r${cellRow(cell)}`),
+        cv: cardValueInLine(res.state, cell, placed, `c${cellCol(cell)}`),
+      }
+    : null;
   const sameGhost = previewPlay && previewPlay.cardId === cardId && previewPlay.cell === cell && table && table.ghost;
   if (!sameGhost) {
     table.showGhost(cardId, cell);
     table.showPortPreview(cell, cardId, 0);
   }
-  previewPlay = { cardId, cell, state: res.state, cutCells, events };
+  previewPlay = { cardId, cell, state: res.state, cutCells, events, values };
   previewClamp = null;
   applyPreviewVisuals();
 }
@@ -1966,9 +2007,11 @@ function renderResultPane() {
   let title = '';
   let titleCls = '';
   let sub = '';
+  const whiteGame = r.variant === 'white' || state?.variant === 'white';
+  const tiebreakLabel = whiteGame ? '盘面存活牌点数和' : '盘面存活卡牌身价总和（每张牌取横/竖较高身价计一次）';
   if (r.winner === 'draw') {
     title = '六线持平，茶凉了一半。';
-    sub = '战线数与盘面存活身价总和都完全相同，此局作和。';
+    sub = whiteGame ? '战线数与存活牌点数和都完全相同，此局作和。' : '战线数与盘面存活身价总和都完全相同，此局作和。';
   } else {
     const humanWon = r.winner === humanColor;
     title = humanWon ? '这一桌，归你了。' : `${activePersona.name}收走了这一局。`;
@@ -1976,7 +2019,8 @@ function renderResultPane() {
     if (humanWon) titleCls = humanColor === 'red' ? 'is-red' : 'is-blue';
     else titleCls = aiColor === 'red' ? 'is-red' : 'is-blue';
     const wc = colorName(r.winner);
-    if (r.decidedBy === 'total') sub = `六条战线打成 ${r.redLines} : ${r.blueLines}，${wc}以盘面存活卡牌身价总和较高取胜。`;
+    if (r.decidedBy === 'points') sub = `六条战线打成 ${r.redLines} : ${r.blueLines}，${wc}以盘面存活牌点数和较高取胜。`;
+    else if (r.decidedBy === 'total') sub = `六条战线打成 ${r.redLines} : ${r.blueLines}，${wc}以盘面存活卡牌身价总和较高取胜。`;
     else sub = `${wc}赢下更多战线：红方 ${r.redLines} 条，蓝方 ${r.blueLines} 条。`;
   }
   const lineNames = { r0: 'R1', r1: 'R2', r2: 'R3', c0: 'C1', c1: 'C2', c2: 'C3' };
@@ -1996,10 +2040,12 @@ function renderResultPane() {
   const motto =
     r.decidedBy === 'lines'
       ? '六线定局 · 赢下更多战线的一方胜出'
-      : r.decidedBy === 'total'
-        ? '六线打平 · 盘面身价总和定胜负'
-        : '六线持平 · 身价亦持平，作和';
-  const tbWinner = r.decidedBy === 'total' ? ` · ${colorName(r.winner)}胜` : '';
+      : r.decidedBy === 'points'
+        ? '六线打平 · 盘面存活牌点数和定胜负'
+        : r.decidedBy === 'total'
+          ? '六线打平 · 盘面身价总和定胜负'
+          : '六线持平 · 身价亦持平，作和';
+  const tbWinner = r.decidedBy === 'total' || r.decidedBy === 'points' ? ` · ${colorName(r.winner)}胜` : '';
   const personaQuote =
     r.winner === 'draw'
       ? activePersona.drawLine
@@ -2020,7 +2066,7 @@ function renderResultPane() {
     `<div class="rs-side blue"><strong>${r.blueLines}</strong><span>蓝方战线</span></div>` +
     `</div>` +
     `<div class="result-lines">${linesHtml}</div>` +
-    `<div class="result-tiebreak"><span>盘面存活卡牌身价总和（每张牌取横/竖较高身价计一次）</span><b>红方 ${r.redTotal} · 蓝方 ${r.blueTotal}${tbWinner}</b></div>` +
+    `<div class="result-tiebreak"><span>${esc(tiebreakLabel)}</span><b>红方 ${r.redTotal} · 蓝方 ${r.blueTotal}${tbWinner}</b></div>` +
     `<blockquote class="result-quote"><p>「${esc(personaQuote)}」</p><cite>— ${esc(activePersona.name)} · ${esc(activePersona.title)}</cite></blockquote>` +
     `<div class="result-actions">` +
     `<button type="button" class="btn btn-primary" data-result-action="again"><span class="btn-main">再来一局</span></button>` +
@@ -2059,8 +2105,9 @@ function showTitle() {
 /* 开始新局                                                              */
 /* ------------------------------------------------------------------ */
 
-async function startMatch({ side = chosenSide, cards = null, rng = null, opponent = chosenOpponent } = {}) {
-  const useDeck = [...(cards || deck)];
+async function startMatch({ side = chosenSide, cards = null, rng = null, opponent = chosenOpponent, variant = null } = {}) {
+  const isWhite = (variant || (whiteMode ? 'white' : 'classic')) === 'white';
+  const useDeck = isWhite ? [...WHITE_DECK] : [...(cards || deck)];
   if (!validateDeck(useDeck).ok) {
     toast('需要恰好八张不重复的风物，才能落座开牌。');
     return;
@@ -2073,7 +2120,8 @@ async function startMatch({ side = chosenSide, cards = null, rng = null, opponen
   chosenSide = humanColor;
   chosenOpponent = persona.id;
   activePersona = persona;
-  deck = [...useDeck];
+  whiteMode = isWhite;
+  if (!isWhite) deck = [...useDeck];
   savePreferences();
 
   busy = true;
@@ -2097,12 +2145,16 @@ async function startMatch({ side = chosenSide, cards = null, rng = null, opponen
   dom.screenResult.hidden = true;
   dom.app.classList.remove('mode-title');
   dom.app.classList.add('mode-game');
+  dom.app.classList.toggle('white-mode', isWhite);
   setupOrigin = null;
 
   const actualRng = rng || Math.random;
   let newState;
   try {
-    newState = createGame(useDeck, [...persona.deck], { rng: actualRng });
+    newState = createGame(isWhite ? [...WHITE_DECK] : useDeck, isWhite ? [...WHITE_DECK] : [...persona.deck], {
+      rng: actualRng,
+      variant: isWhite ? 'white' : 'classic',
+    });
   } catch (err) {
     console.error(err);
     busy = false;
@@ -2125,7 +2177,9 @@ async function startMatch({ side = chosenSide, cards = null, rng = null, opponen
   refreshGuidance();
   addLog(
     'gold',
-    `牌局开始 · 对手【${persona.name} · ${persona.title}】${state.clamp.available ? '；蓝方持有黄铜微调夹。' : '。'}`,
+    isWhite
+      ? `白牌试验 · 双方各持 1–8 数字牌 · 对手【${persona.name}】`
+      : `牌局开始 · 对手【${persona.name} · ${persona.title}】${state.clamp.available ? '；蓝方持有黄铜微调夹。' : '。'}`,
   );
   showPersonaLine(persona.startLine, 3800);
   sfx.turn();
@@ -2150,7 +2204,7 @@ function handleResultAction(action) {
   if (busy) return;
   if (action === 'again') {
     dom.screenResult.hidden = true;
-    startMatch({ side: humanColor, cards: [...deck] });
+    startMatch({ side: humanColor, cards: [...deck], variant: whiteMode ? 'white' : 'classic' });
   } else if (action === 'adjust') {
     openSetup('result');
   } else if (action === 'title') {
@@ -2276,6 +2330,13 @@ function bindGlobalEvents() {
       }
     });
   }
+  dom.whiteToggle?.addEventListener('change', () => {
+    whiteMode = Boolean(dom.whiteToggle.checked);
+    sfx.ensure();
+    sfx.select();
+    updateSetupUI();
+    savePreferences();
+  });
   dom.opponentList.addEventListener('change', (e) => {
     const radio = e.target.closest('input[name="opponent"]');
     if (!radio || !radio.checked) return;
@@ -2296,7 +2357,7 @@ function bindGlobalEvents() {
     const cards = [...deck];
     dom.screenSetup.hidden = true;
     setupOrigin = null;
-    startMatch({ side, cards, opponent: chosenOpponent });
+    startMatch({ side, cards, opponent: chosenOpponent, variant: whiteMode ? 'white' : 'classic' });
   });
   dom.btnSetupClose.addEventListener('click', () => closeSetup());
   dom.setupVeil.addEventListener('click', () => closeSetup());
@@ -2516,6 +2577,7 @@ async function debugLoadState(newState, { human = 'red', logs = [], opponent = n
     activePersona = getPersona(opponent);
   }
   state = structuredClone(newState);
+  whiteMode = state.variant === 'white';
   viewState = state;
   currentStats = computeAllLines(state);
   logEntries = [...logs];
@@ -2528,6 +2590,7 @@ async function debugLoadState(newState, { human = 'red', logs = [], opponent = n
   dom.screenResult.hidden = true;
   dom.app.classList.remove('mode-title');
   dom.app.classList.add('mode-game');
+  dom.app.classList.toggle('white-mode', whiteMode);
   table.resetBoard();
   table.clearGhost();
   renderLog();

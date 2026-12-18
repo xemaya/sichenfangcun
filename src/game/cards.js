@@ -287,7 +287,35 @@ export const CARDS = [
   },
 ];
 
-export const CARD_BY_ID = Object.fromEntries(CARDS.map((card) => [card.id, card]));
+/**
+ * 白牌试验：只有数字，没有异能、铜嘴、动作与稀有度。
+ * 用来验证最基础的「六线检压 + 裁最高 + 九格终局」是否成立。
+ */
+export const WHITE_CARDS = Array.from({ length: 8 }, (_, i) => {
+  const n = i + 1;
+  return {
+    id: `w${n}`,
+    name: `白牌 ${n}`,
+    shortName: `白牌 ${n}`,
+    rarity: '普通',
+    rarityKey: 'common',
+    base: n,
+    action: 'boost',
+    faceValue: String(n),
+    ports: [],
+    tags: ['白牌'],
+    keyword: '数字',
+    plain: true,
+    effect: '白牌试验：没有异能，只有点数。',
+    effectShort: '没有异能，只有点数。',
+    role: '白牌试验',
+    flavor: '',
+  };
+});
+
+export const WHITE_DECK = WHITE_CARDS.map((c) => c.id);
+
+export const CARD_BY_ID = Object.fromEntries([...CARDS, ...WHITE_CARDS].map((card) => [card.id, card]));
 
 export const RECOMMENDED_DECK = ['01', '02', '03', '05', '06', '08', '13', '14'];
 export const AI_RECOMMENDED_DECK = ['04', '07', '09', '10', '11', '12', '15', '08'];
