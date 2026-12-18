@@ -303,7 +303,7 @@ function rulesMarkup() {
   return `
     <div class="rules-hero rules-hero--compact">
       <div class="rules-quote">
-        <span class="rq-small">《四四戏》核心规则书 v1.5 · 一屏读完</span>
+        <span class="rq-small">《四四戏》核心规则书 v1.6 · 一屏读完</span>
         <h3>九格落满，点数定局。</h3>
         <p>一张牌只看三处：<b>左上气压</b>、<b>右上动作</b>、<b>四边铜嘴</b>。铜嘴朝哪边，落子就影响哪边——不用再选目标。九格落满后，只比双方存活牌的点数和。</p>
       </div>
@@ -1806,7 +1806,7 @@ async function presentResult(ep) {
 
   renderResultPane();
   dom.screenResult.hidden = false;
-  dom.screenResult.scrollTop = 0;
+  dom.resultPane.scrollTop = 0;
   busy = false;
   updateChrome();
   refreshGuidance();
@@ -1814,6 +1814,7 @@ async function presentResult(ep) {
   setTimeout(() => {
     const btn = $('[data-result-action="again"]', dom.resultPane);
     btn?.focus({ preventScroll: true });
+    dom.resultPane.scrollTop = 0;
   }, 80);
 }
 
@@ -2108,7 +2109,8 @@ function renderResultPane() {
     `<button type="button" class="btn btn-primary" data-result-action="again"><span class="btn-main">再来一局</span></button>` +
     `<button type="button" class="btn btn-ghost" data-result-action="adjust">调整牌组</button>` +
     `<button type="button" class="btn btn-text" data-result-action="title">回到封面</button>` +
-    `</div>`;
+    `</div>` +
+    `<p class="result-footnote">牌桌仍然可查看：悬停任意牌面，可读它的点数与效果。</p>`;
 }
 
 function showTitle() {

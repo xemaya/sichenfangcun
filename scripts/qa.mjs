@@ -100,7 +100,7 @@ try {
   await page.click('#btn-rules');
   await page.waitForSelector('#screen-rules:not([hidden])');
   assert.equal(await page.locator('#rules-pane .rule-step').count(), 3);
-  assert.match(await page.locator('#rules-pane').innerText(), /核心规则书 v1\.5/);
+  assert.match(await page.locator('#rules-pane').innerText(), /核心规则书 v1\.6/);
   assert.equal(await page.locator('#rules-pane .rule-step').count(), 3);
   assert.equal(await page.locator('#rules-pane .rule-action').count(), 5);
   assert.equal(await page.locator('#rules-pane .rule-notes').count(), 1);
