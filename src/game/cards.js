@@ -19,9 +19,9 @@ export const RARITIES = {
 
 /** 三种动词的图标、颜色与文案。main.js 用 action 字段查这张表。 */
 export const BOILER_ACTIONS = {
-  rotate: { label: '拨向', en: 'ROTATE', glyph: '↻', color: '#e7b56d', border: 'rgba(231,181,109,.8)', bg: '#3a2a17' },
-  value: { label: '校码', en: 'VALUE', glyph: '±', color: '#f0c987', border: 'rgba(240,201,135,.8)', bg: '#332715' },
-  valve: { label: '调阀', en: 'VALVE', glyph: '⚙', color: '#e79a5d', border: 'rgba(231,154,93,.8)', bg: '#3a2417' },
+  rotate: { label: '拨向', en: 'SWAP', glyph: '⇄', color: '#79d6ca', border: 'rgba(121,214,202,.85)', bg: '#153433' },
+  value: { label: '校码', en: 'VALUE', glyph: '±', color: '#f2c46d', border: 'rgba(242,196,109,.85)', bg: '#382510' },
+  valve: { label: '调阀', en: 'VALVE', glyph: '⚙', color: '#f08758', border: 'rgba(240,135,88,.85)', bg: '#3e1b13' },
   none: { label: '白牌', en: 'WHITE', glyph: '·', color: '#a58d6d', border: 'rgba(165,141,109,.6)', bg: '#241d15' },
 };
 
@@ -32,11 +32,27 @@ function dirsFromString(s) {
   return [...s].map((ch) => ({ U: 'up', R: 'right', D: 'down', L: 'left' })[ch]).filter(Boolean);
 }
 
+function buildEffectText(verb, mag, dirList) {
+  if (verb === 'rotate') {
+    return '拨向（横⇄纵）：喷嘴指向的相邻存活牌，横行与纵列两数互换（不转牌、不重触发技能）。';
+  }
+  if (verb === 'value') {
+    return `校码（牌 ${mag}）：喷嘴指向的相邻存活牌，横行与纵列两数永久各 ${mag}（最低为 0）。`;
+  }
+  if (verb === 'valve') {
+    const hasH = dirList.includes('left') || dirList.includes('right');
+    const hasV = dirList.includes('up') || dirList.includes('down');
+    const scope = hasH && hasV ? '所在横行与纵列' : hasH ? '所在横行' : '所在纵列';
+    return `调阀（限 ${mag}）：贯通导压管使${scope}压力表的过载红线 ${mag}。`;
+  }
+  return '';
+}
+
 function card(id, name, row, col, verb, n, dirs, rarityKey, flavor) {
   const rarity = RARITIES[rarityKey]?.label || '普通';
   const dirList = dirsFromString(dirs);
   const action = BOILER_ACTIONS[verb];
-  const mag = verb === 'rotate' ? '90°' : `${n > 0 ? '+' : '−'}${Math.abs(n)}`;
+  const mag = verb === 'rotate' ? '横⇄纵' : `${n > 0 ? '+' : '−'}${Math.abs(n)}`;
   return {
     id,
     name,
@@ -55,7 +71,7 @@ function card(id, name, row, col, verb, n, dirs, rarityKey, flavor) {
     keyword: action.label,
     faceValue: `${row}/${col}`,
     effectShort: `${action.label} ${mag} · ${PORT_SYMBOL[dirList[0]] || ''}`,
-    effect: `${action.label} ${mag}：铜嘴指向的牌/线。`,
+    effect: buildEffectText(verb, mag, dirList),
     flavor: flavor || '',
     tags: [action.label],
   };

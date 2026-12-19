@@ -351,7 +351,7 @@ function applyVerb(work, inst, cell, events) {
       const before = { row: target.row, col: target.col };
       [target.row, target.col] = [target.col, target.row];
       target.swapped = !target.swapped;
-      events.push({ type: 'rotate', cell, targetCell, cardId: target.cardId, before, after: { row: target.row, col: target.col } });
+      events.push({ type: 'rotate', direction: dir, cell, targetCell, cardId: target.cardId, before, after: { row: target.row, col: target.col } });
     }
     return;
   }
@@ -367,6 +367,7 @@ function applyVerb(work, inst, cell, events) {
       target.col = Math.max(0, target.col + delta);
       events.push({
         type: delta >= 0 ? 'inject' : 'steal',
+        direction: dir,
         cell,
         targetCell,
         cardId: target.cardId,

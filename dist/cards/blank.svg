@@ -16,37 +16,31 @@
   <path d="M28 26 H198 L210 38 L224 26 H452 V654 H268 L254 640 L240 654 H28 V364 L40 348 L28 332 Z" fill="url(#voidPaper)" stroke="#5c4e3e" stroke-width="2.4"/>
   <rect x="28" y="26" width="424" height="628" fill="url(#voidSpeck)"/>
 
-  <!-- 蒸汽裁刀斜切压痕与残断齿轮印 -->
   <line x1="42" y1="54" x2="438" y2="626" stroke="#473c30" stroke-width="4" opacity=".42"/>
   <line x1="42" y1="54" x2="438" y2="626" stroke="#efe3cd" stroke-width="1.2" stroke-dasharray="7 6" opacity=".45"/>
-  <g transform="translate(240 326)" opacity=".36" stroke="#41362a" fill="none">
-    <path d="M107.3 -12.2 L122.9 -7.7 L122.9 7.7 L107.3 12.2 L105.8 21.6 L119.3 30.6 L114.5 45.3 L98.3 44.8 L94.0 53.2 L104.0 66.0 L94.9 78.5 L79.7 72.9 L72.9 79.7 L78.5 94.9 L66.0 104.0 L53.2 94.0 L44.8 98.3 L45.3 114.5 L30.6 119.3 L21.6 105.8 L12.2 107.3 L7.7 122.9 L-7.7 122.9 L-12.2 107.3 L-21.6 105.8 L-30.6 119.3 L-45.3 114.5 L-44.8 98.3 L-53.2 94.0 L-66.0 104.0 L-78.5 94.9 L-72.9 79.7 L-79.7 72.9 L-94.9 78.5 L-104.0 66.0 L-94.0 53.2 L-98.3 44.8 L-114.5 45.3 L-119.3 30.6 L-105.8 21.6 L-107.3 12.2 L-122.9 7.7 L-122.9 -7.7 L-107.3 -12.2 L-105.8 -21.6 L-119.3 -30.6 L-114.5 -45.3 L-98.3 -44.8 L-94.0 -53.2 L-104.0 -66.0 L-94.9 -78.5 L-79.7 -72.9 L-72.9 -79.7 L-78.5 -94.9 L-66.0 -104.0 L-53.2 -94.0 L-44.8 -98.3 L-45.3 -114.5 L-30.6 -119.3 L-21.6 -105.8 L-12.2 -107.3 L-7.7 -122.9 L7.7 -122.9 L12.2 -107.3 L21.6 -105.8 L30.6 -119.3 L45.3 -114.5 L44.8 -98.3 L53.2 -94.0 L66.0 -104.0 L78.5 -94.9 L72.9 -79.7 L79.7 -72.9 L94.9 -78.5 L104.0 -66.0 L94.0 -53.2 L98.3 -44.8 L114.5 -45.3 L119.3 -30.6 L105.8 -21.6 Z" stroke-width="2.4"/>
-    <circle r="84" stroke-width="1.6" stroke-dasharray="6 6"/>
-    <line x1="-68" y1="-68" x2="68" y2="68" stroke-width="5"/>
-    <line x1="68" y1="-68" x2="-68" y2="68" stroke-width="5"/>
+  <g transform="translate(226 320)" opacity=".36" stroke="#41362a" fill="none">
+    <path d="M101.3 -11.5 L116.1 -7.3 L116.1 7.3 L101.3 11.5 L99.9 20.4 L112.6 28.9 L108.1 42.8 L92.8 42.3 L88.8 50.3 L98.2 62.3 L89.6 74.1 L75.2 68.9 L68.9 75.2 L74.1 89.6 L62.3 98.2 L50.3 88.8 L42.3 92.8 L42.8 108.1 L28.9 112.6 L20.4 99.9 L11.5 101.3 L7.3 116.1 L-7.3 116.1 L-11.5 101.3 L-20.4 99.9 L-28.9 112.6 L-42.8 108.1 L-42.3 92.8 L-50.3 88.8 L-62.3 98.2 L-74.1 89.6 L-68.9 75.2 L-75.2 68.9 L-89.6 74.1 L-98.2 62.3 L-88.8 50.3 L-92.8 42.3 L-108.1 42.8 L-112.6 28.9 L-99.9 20.4 L-101.3 11.5 L-116.1 7.3 L-116.1 -7.3 L-101.3 -11.5 L-99.9 -20.4 L-112.6 -28.9 L-108.1 -42.8 L-92.8 -42.3 L-88.8 -50.3 L-98.2 -62.3 L-89.6 -74.1 L-75.2 -68.9 L-68.9 -75.2 L-74.1 -89.6 L-62.3 -98.2 L-50.3 -88.8 L-42.3 -92.8 L-42.8 -108.1 L-28.9 -112.6 L-20.4 -99.9 L-11.5 -101.3 L-7.3 -116.1 L7.3 -116.1 L11.5 -101.3 L20.4 -99.9 L28.9 -112.6 L42.8 -108.1 L42.3 -92.8 L50.3 -88.8 L62.3 -98.2 L74.1 -89.6 L68.9 -75.2 L75.2 -68.9 L89.6 -74.1 L98.2 -62.3 L88.8 -50.3 L92.8 -42.3 L108.1 -42.8 L112.6 -28.9 L99.9 -20.4 Z" stroke-width="2.4"/>
+    <circle r="78" stroke-width="1.6" stroke-dasharray="6 6"/>
+    <line x1="-64" y1="-64" x2="64" y2="64" stroke-width="5"/>
+    <line x1="64" y1="-64" x2="-64" y2="64" stroke-width="5"/>
   </g>
 
-  <!-- 中心裁讫钢印 -->
-  <g transform="translate(240 326) rotate(-7)">
-    <circle r="76" fill="#312921" fill-opacity=".9" stroke="#6e5e4b" stroke-width="2.6"/>
-    <circle r="67" fill="none" stroke="#b5a38a" stroke-width="1.1" stroke-dasharray="5 4"/>
-    <text x="2.5" y="-1.4" text-anchor="middle" font-family="'Songti SC', 'STSong', 'Noto Serif CJK SC', 'Source Han Serif SC', 'SimSun', serif" font-weight="900" font-size="24" fill="#dfd2bc" letter-spacing="4">裁讫废纸</text>
-    <text x="0" y="22.4" text-anchor="middle" font-family="Baskerville, 'Palatino Linotype', 'Book Antiqua', Georgia, 'Times New Roman', serif" font-weight="700" font-size="12.5" fill="#b4a289" letter-spacing="2.2">0 / 0 · VOID</text>
+  <g transform="translate(226 320) rotate(-7)">
+    <circle r="72" fill="#312921" fill-opacity=".9" stroke="#6e5e4b" stroke-width="2.6"/>
+    <circle r="63" fill="none" stroke="#b5a38a" stroke-width="1.1" stroke-dasharray="5 4"/>
+    <text x="2.5" y="-1.7" text-anchor="middle" font-family="'Songti SC', 'STSong', 'Noto Serif CJK SC', 'Source Han Serif SC', 'SimSun', serif" font-weight="900" font-size="23" fill="#dfd2bc" letter-spacing="4">裁讫废纸</text>
+    <text x="0" y="21.2" text-anchor="middle" font-family="Baskerville, 'Palatino Linotype', 'Book Antiqua', Georgia, 'Times New Roman', serif" font-weight="700" font-size="12" fill="#b4a289" letter-spacing="2.2">0 / 0 · VOID</text>
   </g>
 
-  <!-- 归零双盘 -->
+  <!-- 右缘与底缘归零侧翼标 -->
   <g>
-    <circle cx="394" cy="90" r="42" fill="#17130f" opacity=".36"/>
-    <circle cx="394" cy="86" r="41" fill="#2c251e" stroke="#6d5d4a" stroke-width="2.8"/>
-    <line x1="368" y1="112" x2="420" y2="60" stroke="#8c7962" stroke-width="2" opacity=".6"/>
-    <text x="394" y="104.2" text-anchor="middle" font-family="Baskerville, 'Palatino Linotype', 'Book Antiqua', Georgia, 'Times New Roman', serif" font-weight="700" font-size="52" fill="#bfb09a">0</text>
+    <path d="M374 307 H446 L457 340 L446 373 H374 L364 363 V317 Z" fill="#2c251e" stroke="#6d5d4a" stroke-width="2.6"/>
+    <text x="406" y="356.1" text-anchor="middle" font-family="Baskerville, 'Palatino Linotype', 'Book Antiqua', Georgia, 'Times New Roman', serif" font-weight="700" font-size="46" fill="#bfb09a">0</text>
 
-    <circle cx="86" cy="556" r="42" fill="#17130f" opacity=".36"/>
-    <circle cx="86" cy="552" r="41" fill="#2c251e" stroke="#6d5d4a" stroke-width="2.8"/>
-    <line x1="60" y1="578" x2="112" y2="526" stroke="#8c7962" stroke-width="2" opacity=".6"/>
-    <text x="86" y="570.2" text-anchor="middle" font-family="Baskerville, 'Palatino Linotype', 'Book Antiqua', Georgia, 'Times New Roman', serif" font-weight="700" font-size="52" fill="#bfb09a">0</text>
+    <path d="M217 564 H263 L273 574 V646 L240 657 L207 646 V574 Z" fill="#2c251e" stroke="#6d5d4a" stroke-width="2.6"/>
+    <text x="240" y="622.1" text-anchor="middle" font-family="Baskerville, 'Palatino Linotype', 'Book Antiqua', Georgia, 'Times New Roman', serif" font-weight="700" font-size="46" fill="#bfb09a">0</text>
   </g>
 
-  <path d="M159 590 H321 L329 598 V618 L321 626 H159 L151 618 V598 Z" fill="#2c251e" stroke="#6d5d4a" stroke-width="2"/>
-  <text x="242.5" y="613.8" text-anchor="middle" font-family="'Songti SC', 'STSong', 'Noto Serif CJK SC', 'Source Han Serif SC', 'SimSun', serif" font-weight="800" font-size="16" fill="#cfc1ab" letter-spacing="5">空白废纸</text>
+  <path d="M47 598 H173 L181 606 V626 L173 634 H47 L39 626 V606 Z" fill="#2c251e" stroke="#6d5d4a" stroke-width="2"/>
+  <text x="112.5" y="622.6" text-anchor="middle" font-family="'Songti SC', 'STSong', 'Noto Serif CJK SC', 'Source Han Serif SC', 'SimSun', serif" font-weight="800" font-size="15.5" fill="#cfc1ab" letter-spacing="4">空白废纸</text>
 </svg>

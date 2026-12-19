@@ -24,8 +24,8 @@ const DEG = Math.PI / 180;
 export const TABLE_GEO = Object.freeze({
   cellX: 2.0,
   cellZ: 2.12,
-  cardW: 1.27,
-  cardH: 1.80,
+  cardW: 1.38,
+  cardH: 1.95,
   slotW: 1.86,
   slotD: 2.02,
   boardW: 6.40,
@@ -33,15 +33,15 @@ export const TABLE_GEO = Object.freeze({
   boardY: 0.10,
   boardTop: 0.21,
   cardY: 0.236,
-  rowGaugeX: 4.30,
-  colGaugeZ: 4.10,
+  rowGaugeX: 4.22,
+  colGaugeZ: 3.86,
   gaugeMax: 28,
 });
 
 const CAMERA = {
   fov: 35,
   elevation: 62 * DEG,
-  coverage: 9.2,
+  coverage: 8.3,
   // v1.1 把手牌坞加高后，把整张桌子往上抬一点，给压力表与表下标签留出呼吸位。
   target: new THREE.Vector3(0, 0.16, 0.45),
   // 左手牌栏让牌桌变窄之后，不再因为宽高比而过度拉远镜头。
