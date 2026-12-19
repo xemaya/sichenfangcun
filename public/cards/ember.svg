@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="1020" viewBox="0 0 480 680">
+  <defs>
+    <radialGradient id="e" cx=".5" cy=".42" r=".75"><stop offset="0" stop-color="#4a2a13"/><stop offset=".55" stop-color="#21140c"/><stop offset="1" stop-color="#0d0906"/></radialGradient>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e8c27d"/><stop offset=".5" stop-color="#9b6a35"/><stop offset="1" stop-color="#e3b875"/></linearGradient>
+  </defs>
+  <rect width="480" height="680" rx="22" fill="#100b07"/>
+  <rect x="6" y="6" width="468" height="668" rx="18" fill="#1a110b" stroke="url(#g)" stroke-width="2.5"/>
+  <rect x="24" y="24" width="432" height="632" rx="14" fill="url(#e)" stroke="#6f4a26" stroke-width="1.4"/>
+  <g opacity=".32" stroke="#c9924d" fill="none"><circle cx="240" cy="300" r="130" stroke-width="1.2"/><circle cx="240" cy="300" r="96" stroke-width="1" stroke-dasharray="3 8"/><circle cx="240" cy="300" r="62" stroke-width="1.4"/></g>
+  <text x="240" y="292" text-anchor="middle" font-family="'Songti SC','STSong',serif" font-weight="900" font-size="84" fill="#e7b874" letter-spacing="6">余烬</text>
+  <text x="240" y="370" text-anchor="middle" font-family="Baskerville, Georgia, serif" font-weight="700" font-size="52" fill="#f4d39a">+3</text>
+  <text x="240" y="430" text-anchor="middle" font-family="'Songti SC','STSong',serif" font-size="22" fill="#b78e5e" letter-spacing="4">0 压 · 3 分</text>
+  <rect x="80" y="560" width="320" height="42" rx="6" fill="rgba(12,8,5,.7)" stroke="#8a6033" stroke-width="1.2"/>
+  <text x="240" y="588" text-anchor="middle" font-family="'Songti SC','STSong',serif" font-size="20" fill="#d6ae7a" letter-spacing="5">余烬 · 仍归原主</text>
+</svg>

@@ -7476,3 +7476,125 @@ kbd {
   font-size: 9px;
   color: #d6b276;
 }
+
+/* 素版伙伴选择 */
+#screen-plain {
+  z-index: 240;
+  background: radial-gradient(ellipse at 50% 38%, rgba(30, 22, 14, 0.62), rgba(4, 3, 2, 0.9));
+  backdrop-filter: blur(4px);
+}
+
+.plain-panel {
+  width: min(1040px, calc(100vw - 48px));
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+  padding: 26px 28px 22px;
+  position: relative;
+}
+
+.plain-head h2 {
+  margin: 7px 0 6px;
+  font-family: var(--serif);
+  font-size: 30px;
+  color: #f0d5a4;
+  letter-spacing: 0.08em;
+}
+
+.plain-kicker {
+  font-family: var(--latin);
+  font-size: 9px;
+  letter-spacing: 0.22em;
+  color: #b38a54;
+}
+
+.plain-head p {
+  margin: 0 0 18px;
+  font-size: 12px;
+  line-height: 1.7;
+  color: #b49a79;
+}
+
+.plain-companion-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.plain-comp {
+  appearance: none;
+  padding: 0;
+  border: 1px solid rgba(190, 151, 92, 0.38);
+  border-radius: 4px;
+  background: rgba(13, 9, 6, 0.72);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  transition: border-color 0.2s, transform 0.2s, box-shadow 0.2s;
+}
+
+.plain-comp img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.plain-comp-info {
+  padding: 7px 8px 8px;
+}
+
+.plain-comp-info strong {
+  display: block;
+  font-family: var(--serif);
+  font-size: 13px;
+  color: #e7c996;
+}
+
+.plain-comp-info small {
+  display: block;
+  margin-top: 3px;
+  font-size: 9px;
+  line-height: 1.45;
+  color: #9e886b;
+}
+
+.plain-comp.is-selected {
+  border-color: #f2cc87;
+  box-shadow: 0 0 0 1px rgba(242, 204, 135, 0.55), 0 10px 24px rgba(0, 0, 0, 0.35);
+  transform: translateY(-3px);
+}
+
+.plain-comp.is-selected::after {
+  content: "已入组";
+  display: block;
+  padding: 3px 8px;
+  background: rgba(180, 129, 62, 0.32);
+  font-family: var(--serif);
+  font-size: 9px;
+  color: #ffe3b1;
+  text-align: center;
+}
+
+.plain-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(191, 151, 91, 0.25);
+}
+
+#plain-pick-count {
+  font-size: 11px;
+  color: #bda37e;
+  letter-spacing: 0.08em;
+}
+
+#btn-plain-start {
+  min-width: 210px;
+}
+
+@media (max-width: 900px) {
+  .plain-companion-grid { grid-template-columns: repeat(3, 1fr); }
+}

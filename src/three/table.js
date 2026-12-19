@@ -6,7 +6,7 @@
  */
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { CARDS, WHITE_CARDS, PLAIN_CARDS, CARD_BY_ID, BOILER_ACTIONS } from '../game/cards.js';
+import { CARDS, WHITE_CARDS, PLAIN_CARDS, COMPANION_CARDS, CARD_BY_ID, BOILER_ACTIONS } from '../game/cards.js';
 import {
   LINE_IDS,
   LINE_META,
@@ -782,7 +782,7 @@ function drawTacticalCardCanvas(canvas, cardImages, inst, scoreMode = 'max', opt
 
   if (inst.blank) {
     const ash = Number(inst.ashValue ?? inst.row) || 0;
-    const baseImg = cardImages[ash > 0 ? 'blank_ash' : 'blank'];
+    const baseImg = cardImages[inst.ember ? 'ember' : ash > 0 ? 'blank_ash' : 'blank'];
     if (baseImg) ctx.drawImage(baseImg, 0, 0, W, H);
     if (ash > 0 && ash !== 3) {
       ctx.save();
@@ -1182,7 +1182,7 @@ export class TableScene {
 
   async _loadTextures() {
     const whiteIds = WHITE_CARDS.map((c) => c.id);
-    const ids = [...CARDS.map((c) => c.id), ...whiteIds, ...PLAIN_CARDS.map((c) => c.id), 'blank', 'blank_ash', 'back'];
+    const ids = [...CARDS.map((c) => c.id), ...whiteIds, ...PLAIN_CARDS.map((c) => c.id), ...COMPANION_CARDS.map((c) => c.id), 'blank', 'blank_ash', 'ember', 'back'];
     this.cardImages = {};
     const entries = await Promise.all(
       ids.map(async (id) => {

@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CARDS, WHITE_DECK, RECOMMENDED_DECK, AI_RECOMMENDED_DECK, PLAIN_DECK, getCard, validateDeck } from '../src/game/cards.js';
+import { CARDS, WHITE_DECK, RECOMMENDED_DECK, AI_RECOMMENDED_DECK, PLAIN_DECK, buildPlainDeck, getCard, validateDeck } from '../src/game/cards.js';
 import { getMatchRule } from '../src/game/match-rules.js';
 import { aiNextAction } from '../src/game/ai.js';
 import {
   BASE_THRESHOLD,
   LINE_IDS,
+  cardPoints,
   computeAllLines,
   computeFinalScores,
   computeLineData,
@@ -540,4 +541,86 @@ test('素版：AI 能走完整局，九格落满且镇盘不计分', () => {
   assert.equal(s.result.handSize, 4);
   const neutral = s.board.find((x) => x && x.neutral && !x.blank);
   assert.equal(neutral, undefined);
+});
+
+
+/* ------------------------------------------------------------------ */
+/* Phase 2：五小只伙伴词条                                              */
+/* ------------------------------------------------------------------ */
+
+function plainBoard(overrides = [], hand = ['p9', 'p2', 'p3', 'p4'], threshold = 14) {
+  const s = createGame(buildPlainDeck([]), buildPlainDeck([]), { rng: makeRng(3), variant: 'plain' });
+  s.board = Array(9).fill(null);
+  s.turn = 'blue';
+  s.hands.blue = [...hand];
+  s.hands.red = ['p2', 'p3', 'p4', 'p5'];
+  s.decks.blue = ['p5', 'p6', 'p7', 'p8'].slice(0, 4);
+  s.decks.red = [];
+  s.thresholds.r1 = threshold;
+  for (const [cell, cardId, owner, extra] of overrides) {
+    s.board[cell] = makeStub(cardId, owner, extra);
+  }
+  return s;
+}
+function makeStub(cardId, owner, extra = {}) {
+  const c = getCard(cardId);
+  return {
+    uid: `${owner}-${cardId}-t`,
+    cardId,
+    owner,
+    row: c.value ?? c.row,
+    col: c.value ?? c.col,
+    verb: 'none',
+    trait: c.trait || null,
+    traitLabel: c.traitLabel || null,
+    shieldUsed: false,
+    chainUsed: false,
+    ember: false,
+    blank: false,
+    ...extra,
+  };
+}
+
+test('伙伴：青羽存活按 6 分算，压力仍按 3', () => {
+  const s = plainBoard([[4, 'c_gem', 'blue']]);
+  assert.equal(cardPoints(s, 4), 6);
+  assert.equal(computeLineData(s, 'r1').total, 3);
+  assert.deepEqual(livePoints(s), { red: 0, blue: 6, total: 6 });
+});
+
+test('伙伴：克莱普西被裁后压力 0、终局 3 分且归原主', () => {
+  const s = plainBoard([[4, 'c_ember', 'blue']], ['p2', 'p3', 'p4', 'p5'], 10);
+  s.board[3] = makeStub('p2', 'blue');
+  const r = playCard(s, { cardId: 'p3', cell: 5 });
+  assert.equal(r.state.board[4].ember, true);
+  assert.equal(r.state.board[4].blank, true);
+  assert.equal(r.state.board[4].owner, 'blue');
+  assert.equal(cardPoints(r.state, 4), 3);
+  assert.equal(computeLineData(r.state, 'r1').total, 5);
+  assert.ok(livePoints(r.state).blue >= 3);
+});
+
+test('伙伴：奥斯特首次免爆，护盾消耗后牌仍存活', () => {
+  const s = plainBoard([[4, 'c_shield', 'blue']], ['p2', 'p3', 'p4', 'p5'], 7);
+  s.board[3] = makeStub('p2', 'blue');
+  const r = playCard(s, { cardId: 'p3', cell: 5 });
+  assert.equal(r.state.board[4].blank, false);
+  assert.equal(r.state.board[4].shieldUsed, true);
+  assert.equal(r.state.board[4].owner, 'blue');
+});
+
+test('伙伴：维斯塔落子触发逆爆时改裁最小牌', () => {
+  const s = plainBoard([[3, 'p3', 'blue'], [5, 'p4', 'blue']], ['c_vista', 'p2', 'p3', 'p4'], 14);
+  const r = playCard(s, { cardId: 'c_vista', cell: 4 });
+  assert.equal(r.state.board[3].blank, true);
+  assert.equal(r.state.board[4].blank, false);
+  assert.equal(r.state.board[5].blank, false);
+});
+
+test('伙伴：诺蒙被裁时连坐同线次大的存活牌', () => {
+  const s = plainBoard([[4, 'c_chain', 'blue'], [3, 'p3', 'blue'], [5, 'p2', 'blue']], ['p9', 'p2', 'p3', 'p4'], 9);
+  const r = playCard(s, { cardId: 'p9', cell: 7 });
+  assert.equal(r.state.board[4].blank, true);
+  assert.equal(r.state.board[3].blank, true);
+  assert.equal(r.state.board[4].chainUsed, true);
 });

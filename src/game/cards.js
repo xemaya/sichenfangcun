@@ -166,7 +166,6 @@ export const PLAIN_CARDS = Array.from({ length: 8 }, (_, i) => {
 export const PLAIN_DECK = PLAIN_CARDS.map((c) => c.id);
 export const PLAIN_CARD_BY_ID = Object.fromEntries(PLAIN_CARDS.map((c) => [c.id, c]));
 
-export const CARD_BY_ID = Object.fromEntries([...CARDS, ...WHITE_CARDS, ...PLAIN_CARDS].map((c) => [c.id, c]));
 export const RECOMMENDED_DECK = ['04', '07', '14', '02', '06', '08', '05', '10'];
 export const AI_RECOMMENDED_DECK = ['15', '07', '09', '03', '08', '13', '01', '12'];
 export const WHITE_DECK = WHITE_CARDS.map((c) => c.id);
@@ -187,3 +186,65 @@ export function validateDeck(deck) {
   }
   return { ok: true };
 }
+
+/** Phase 2：五小只伙伴牌。数值与普通素牌相同，只多一个词条。 */
+export const COMPANIONS = {
+  vista: { id: 'c_vista', name: '维斯塔', value: 8, trait: 'reverse', traitLabel: '逆爆', artNo: '07', flavor: '紫爪一落，线就反过来咬人。' },
+  gem: { id: 'c_gem', name: '青羽', value: 3, trait: 'gem', traitLabel: '宝钻', artNo: '02', flavor: '小归小，活到最后就翻倍。' },
+  ember: { id: 'c_ember', name: '克莱普西', value: 9, trait: 'ember', traitLabel: '余烬', artNo: '08', flavor: '烧成灰，也要留三点火。' },
+  shield: { id: 'c_shield', name: '奥斯特', value: 6, trait: 'shield', traitLabel: '护盾', artNo: '05', flavor: '第一次裂，盾替你挡。' },
+  chain: { id: 'c_chain', name: '诺蒙', value: 5, trait: 'chain', traitLabel: '连坐', artNo: '04', flavor: '我掉下去，也得拉一个。' },
+};
+
+export const COMPANION_CARDS = Object.entries(COMPANIONS).map(([key, c]) => ({
+  id: c.id,
+  name: c.name,
+  shortName: c.name,
+  rarity: '普通',
+  rarityKey: 'common',
+  value: c.value,
+  row: c.value,
+  col: c.value,
+  base: c.value,
+  alt: c.value,
+  verb: 'none',
+  action: 'none',
+  n: 0,
+  dirs: [],
+  ports: [],
+  keyword: c.traitLabel,
+  trait: c.trait,
+  traitLabel: c.traitLabel,
+  artNo: c.artNo,
+  faceValue: String(c.value),
+  effectShort: `${c.traitLabel} · 单数字 ${c.value}`,
+  effect: c.trait === 'reverse'
+    ? '逆爆：由这张牌落子触发过载时，该线改为裁掉最小存活牌。'
+    : c.trait === 'gem'
+      ? '宝钻：算压力按 3 算；活到终局按 6 分算。'
+      : c.trait === 'ember'
+        ? '余烬：被裁时压力归 0，但终局仍计 3 分。'
+        : c.trait === 'shield'
+          ? '护盾：第一次将被裁时免爆一次。'
+          : '连坐：被裁时，同线次大的存活牌一起被裁。',
+  flavor: c.flavor,
+  plain: true,
+  tags: ['素牌', c.traitLabel],
+}));
+
+export const COMPANION_LIST = Object.values(COMPANIONS);
+export const COMPANION_IDS = COMPANION_LIST.map((c) => c.id);
+
+export function buildPlainDeck(companionIds = []) {
+  const chosen = new Map();
+  for (const id of companionIds) {
+    const c = COMPANION_CARDS.find((x) => x.id === id || x.trait === id);
+    if (c) chosen.set(c.value, c.id);
+  }
+  return Array.from({ length: 8 }, (_, i) => {
+    const value = i + 2;
+    return chosen.get(value) || `p${value}`;
+  });
+}
+
+export const CARD_BY_ID = Object.fromEntries([...CARDS, ...WHITE_CARDS, ...PLAIN_CARDS, ...COMPANION_CARDS].map((c) => [c.id, c]));

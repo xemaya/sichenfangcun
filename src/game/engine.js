@@ -278,11 +278,14 @@ export function cardFaceValue(inst) {
 }
 
 export function cardPoints(state, cell, inst = state.board[cell]) {
+  if (!inst) return 0;
+  if (inst.ember) return 3;
   if (!isActive(inst)) return 0;
   if (inst.neutral) return 0;
   const row = Number(inst.row) || 0;
   const col = Number(inst.col) || 0;
-  return state?.scoreMode === 'min' ? Math.min(row, col) : Math.max(row, col);
+  const base = state?.scoreMode === 'min' ? Math.min(row, col) : Math.max(row, col);
+  return inst.trait === 'gem' ? base * 2 : base;
 }
 
 export function livePoints(state) {
@@ -290,7 +293,7 @@ export function livePoints(state) {
   let blue = 0;
   for (let cell = 0; cell < 9; cell += 1) {
     const inst = state.board[cell];
-    if (!isActive(inst)) continue;
+    if (!inst) continue;
     const p = cardPoints(state, cell, inst);
     if (inst.owner === 'red') red += p;
     else if (inst.owner === 'blue') blue += p;
@@ -361,6 +364,11 @@ function makeInst(cardId, owner, overrides = {}) {
     col: card.col,
     verb: card.verb,
     n: card.n,
+    trait: card.trait || null,
+    traitLabel: card.traitLabel || null,
+    shieldUsed: false,
+    chainUsed: false,
+    ember: false,
     swapped: false,
     rotation: 0,
     blank: false,
@@ -442,11 +450,13 @@ function linesOfCell(cell) {
  * - 同批先全部翻面，再统一向四邻存活牌 +1/+1 溅射。
  * - 溅射可能抬高相邻线，触发下一轮连爆；无存活牌可裁的线直接 stalled。
  */
-function settleBursts(work) {
+function settleBursts(work, triggerCell = null) {
   const rounds = [];
   const stalled = new Set();
+  const reverseLines = new Set();
   let focus = new Set();
   let guard = 0;
+  const triggerTrait = work.plain && triggerCell != null ? work.board[triggerCell]?.trait : null;
   while (guard < 80) {
     guard += 1;
     const lines = Object.fromEntries(LINE_IDS.map((lid) => [lid, computeLineData(work, lid)]));
@@ -456,35 +466,99 @@ function settleBursts(work) {
     const lid = (preferred.length ? preferred : overloaded)[0];
     const d = lines[lid];
     const candidates = d.cards.filter((c) => !c.blank);
-    // 安全锁 B：整线只剩死灰，超压也停机。
     if (!candidates.length) {
       stalled.add(lid);
       focus.delete(lid);
       continue;
     }
-    let maxValue = 0;
-    for (const c of candidates) maxValue = Math.max(maxValue, c.value);
-    const selected = candidates.filter((c) => c.value === maxValue);
-    const cutCells = selected.map((c) => c.cell);
-    const cutCards = selected.map((c) => ({ cell: c.cell, cardId: c.cardId, owner: c.owner, value: c.value }));
 
-    // Step 2：先全翻面，锁定 4/4；同批互不吃溅射。
+    // 逆爆：只有「这张牌落子触发」的线才改裁最小；它先躺在桌上被别的牌引爆，仍按最大。
+    const reverse = Boolean(
+      work.plain &&
+      triggerTrait === 'reverse' &&
+      triggerCell != null &&
+      !reverseLines.has(lid) &&
+      linesOfCell(triggerCell).includes(lid),
+    );
+    if (reverse) reverseLines.add(lid);
+    let value = reverse ? Infinity : -Infinity;
+    for (const c of candidates) value = reverse ? Math.min(value, c.value) : Math.max(value, c.value);
+    let selected = candidates.filter((c) => c.value === value);
+
+    // 护盾：若本次将被裁的牌里有首次护盾，盾吸收这次爆裂，整线本次不再裁。
+    const shielded = [];
+    if (work.plain) {
+      selected = selected.filter((c) => {
+        const inst = work.board[c.cell];
+        if (inst?.trait === 'shield' && !inst.shieldUsed) {
+          inst.shieldUsed = true;
+          inst.shielded = true;
+          shielded.push({ cell: c.cell, cardId: c.cardId, owner: c.owner });
+          return false;
+        }
+        return true;
+      });
+    }
+    if (work.plain && shielded.length && selected.length === 0) {
+      const events = [
+        { type: 'burst', line: lid, cutCells: [], cutCards: [], shielded, splashed: [], pressure: d.total, threshold: d.threshold, round: rounds.length + 1 },
+        ...shielded.map((x) => ({ type: 'shield', ...x, line: lid })),
+      ];
+      rounds.push({ line: lid, cutCells: [], shielded, splashed: [], pressure: d.total, events, state: clone(work) });
+      stalled.add(lid);
+      focus.delete(lid);
+      continue;
+    }
+
+    // 连坐：被裁的诺蒙会拉同线次大的存活牌一起下去；护盾仍可挡。
+    const chainHits = [];
+    if (work.plain) {
+      const already = new Set(selected.map((c) => c.cell));
+      let guardChain = 0;
+      for (let idx = 0; idx < selected.length && guardChain < 6; idx += 1) {
+        const inst = work.board[selected[idx].cell];
+        if (inst?.trait !== 'chain' || inst.chainUsed) continue;
+        inst.chainUsed = true;
+        const next = candidates
+          .filter((c) => !already.has(c.cell) && !selected.some((s) => s.cell === c.cell))
+          .sort((a, b) => b.value - a.value)[0];
+        if (!next) continue;
+        const nextInst = work.board[next.cell];
+        if (nextInst?.trait === 'shield' && !nextInst.shieldUsed) {
+          nextInst.shieldUsed = true;
+          nextInst.shielded = true;
+          shielded.push({ cell: next.cell, cardId: next.cardId, owner: next.owner, chainedBy: selected[idx].cell });
+          continue;
+        }
+        already.add(next.cell);
+        selected.push(next);
+        chainHits.push({ fromCell: selected[idx].cell, cell: next.cell, cardId: next.cardId, owner: next.owner, value: next.value });
+        guardChain += 1;
+      }
+    }
+
+    const cutCells = selected.map((c) => c.cell);
+    const cutCards = selected.map((c) => ({ cell: c.cell, cardId: c.cardId, owner: c.owner, value: c.value, trait: work.board[c.cell]?.trait || null }));
+
+    // 先整批结算：普通牌 0/0，余烬牌保留主人计 3 分，压力归 0。
     for (const c of cutCards) {
       const inst = work.board[c.cell];
+      const ember = inst.trait === 'ember';
       inst.blank = true;
-      inst.ash = true;
-      inst.owner = null;
-      const ashValue = Number(work.ashPressure ?? ASH_PRESSURE);
+      inst.ash = !ember;
+      inst.ember = ember;
+      if (!ember) inst.owner = null;
+      const ashValue = ember ? 0 : Number(work.ashPressure ?? ASH_PRESSURE);
       inst.ashValue = ashValue;
       inst.row = ashValue;
       inst.col = ashValue;
       inst.rotation = 0;
     }
 
-    // Step 3：统一十字溅射，只打仍存活的牌。
+    // 死灰局仍保留十字溅射；素版没有死灰/溅射。
     const splashed = [];
     const splashMode = work.splashMode || 'all';
-    const shouldSplash = splashMode !== 'none' && (splashMode !== 'first' || rounds.length === 0);
+    const shouldSplash = !work.plain && splashMode !== 'none' && (splashMode !== 'first' || rounds.length === 0);
     if (shouldSplash) {
       for (const cell of cutCells) {
         for (const targetCell of neighborCells(cell, ORTH)) {
@@ -503,22 +577,36 @@ function settleBursts(work) {
         line: lid,
         cutCells,
         cutCards,
+        shielded,
+        chainHits,
         splashed,
         pressure: d.total,
         threshold: d.threshold,
         round: rounds.length + 1,
+        reverse,
       },
     ];
     for (const c of cutCards) {
-      events.push({ type: 'cut', cell: c.cell, cardId: c.cardId, owner: c.owner, line: lid, value: c.value, ash: true });
+      events.push({
+        type: 'cut',
+        cell: c.cell,
+        cardId: c.cardId,
+        owner: c.owner,
+        line: lid,
+        value: c.value,
+        trait: c.trait,
+        ash: !work.board[c.cell]?.ember,
+        ember: Boolean(work.board[c.cell]?.ember),
+      });
     }
-    for (const s of splashed) events.push({ type: 'splash', ...s });
+    for (const x of shielded) events.push({ type: 'shield', ...x, line: lid });
+    for (const x of chainHits) events.push({ type: 'chain', ...x, line: lid });
+    for (const x of splashed) events.push({ type: 'splash', ...x });
 
-    // 下一轮优先检查爆裂线 + 溅射受波及的行/列。
     focus = new Set();
     for (const cell of cutCells) for (const l of linesOfCell(cell)) focus.add(l);
-    for (const s of splashed) for (const l of linesOfCell(s.targetCell)) focus.add(l);
-    rounds.push({ line: lid, cutCells, splashed, pressure: d.total, events, state: clone(work) });
+    for (const x of splashed) for (const l of linesOfCell(x.targetCell)) focus.add(l);
+    rounds.push({ line: lid, cutCells, shielded, splashed, pressure: d.total, events, state: clone(work) });
   }
   return { rounds, stalled: [...stalled] };
 }
@@ -556,7 +644,7 @@ export function playCard(state, action, options = {}) {
   const verbEvents = [];
   applyVerb(work, work.board[cell], cell, verbEvents);
   const onPlayState = clone(work);
-  const { rounds } = settleBursts(work);
+  const { rounds } = settleBursts(work, cell);
 
   const steps = [
     { kind: 'place', state: placeState, cell, events: [] },

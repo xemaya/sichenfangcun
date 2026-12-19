@@ -42,7 +42,7 @@ import {
   playCard,
 } from './game/engine.js';
 import { MATCH_RULES, MATCH_RULE_IDS, DEFAULT_MATCH_RULE, getMatchRule } from './game/match-rules.js';
-import { PLAIN_DECK } from './game/cards.js';
+import { PLAIN_DECK, COMPANION_CARDS, buildPlainDeck } from './game/cards.js';
 import { aiNextAction } from './game/ai.js';
 import { TableScene } from './three/table.js';
 import { Sfx } from './audio.js';
@@ -123,6 +123,11 @@ const dom = {
   screenResult: $('#screen-result'),
   btnStart: $('#btn-start'),
   btnPlain: $('#btn-plain'),
+  screenPlain: $('#screen-plain'),
+  plainCompanionGrid: $('#plain-companion-grid'),
+  plainPickCount: $('#plain-pick-count'),
+  btnPlainStart: $('#btn-plain-start'),
+  btnPlainClose: $('#btn-plain-close'),
   btnCodexTitle: $('#btn-codex-title'),
   btnRulesTitle: $('#btn-rules-title'),
   btnSetupClose: $('#btn-setup-close'),
@@ -188,6 +193,8 @@ let deck = [...RECOMMENDED_DECK];
 let chosenSide = 'blue';
 let whiteMode = false;
 let matchRuleId = DEFAULT_MATCH_RULE;
+let plainPlayerCompanions = ['c_vista', 'c_gem'];
+let plainAICompanions = [];
 let chosenOpponent = DEFAULT_PERSONA_ID;
 let activePersona = getPersona(DEFAULT_PERSONA_ID);
 let setupOrigin = null; // 'title' | 'result'
@@ -299,6 +306,68 @@ function buildMatchRuleOptions() {
   });
 }
 
+function pickAICompanions() {
+  const pool = COMPANION_CARDS.map((c) => c.id);
+  for (let i = pool.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return pool.slice(0, 2);
+}
+
+function buildPlainCompanionGrid() {
+  if (!dom.plainCompanionGrid) return;
+  dom.plainCompanionGrid.innerHTML = COMPANION_CARDS.map((c) =>
+    `<button type="button" class="plain-comp" data-companion-id="${c.id}" aria-pressed="false">` +
+      `<img src="cards/${c.id}.svg" alt="${esc(c.name)} 伙伴牌" draggable="false">` +
+      `<span class="plain-comp-info"><strong>${esc(c.name)} · ${c.value}</strong><small>${esc(c.traitLabel)}：${esc({ reverse: '引爆清最小', gem: '存活翻倍', ember: '被爆留3分', shield: '首次免爆', chain: '连坐次大' }[c.trait] || '')}</small></span>` +
+    `</button>`,
+  ).join('');
+  dom.plainCompanionGrid.addEventListener('click', (e) => {
+    const btn = e.target.closest('.plain-comp');
+    if (!btn) return;
+    const id = btn.dataset.companionId;
+    const i = plainPlayerCompanions.indexOf(id);
+    if (i >= 0) plainPlayerCompanions.splice(i, 1);
+    else if (plainPlayerCompanions.length >= 2) {
+      toast('最多带 2 只伙伴。先点掉一只，再换。');
+      return;
+    } else plainPlayerCompanions.push(id);
+    sfx.select();
+    updatePlainPicker();
+  });
+}
+
+function updatePlainPicker() {
+  if (!dom.plainCompanionGrid) return;
+  for (const btn of $$('.plain-comp', dom.plainCompanionGrid)) {
+    const on = plainPlayerCompanions.includes(btn.dataset.companionId);
+    btn.classList.toggle('is-selected', on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
+  if (dom.plainPickCount) dom.plainPickCount.textContent = `已选 ${plainPlayerCompanions.length} / 2`;
+}
+
+function openPlainSetup() {
+  if (!dom.screenPlain) return;
+  updatePlainPicker();
+  dom.screenPlain.hidden = false;
+  lastFocusedBeforeOverlay = document.activeElement;
+  setTimeout(() => dom.btnPlainStart?.focus({ preventScroll: true }), 60);
+}
+
+function closePlainSetup() {
+  if (dom.screenPlain) dom.screenPlain.hidden = true;
+  if (lastFocusedBeforeOverlay?.focus) lastFocusedBeforeOverlay.focus({ preventScroll: true });
+  lastFocusedBeforeOverlay = null;
+}
+
+function startPlainFromPicker() {
+  dom.screenPlain.hidden = true;
+  plainAICompanions = pickAICompanions();
+  startMatch({ variant: 'plain', companions: [...plainPlayerCompanions], aiCompanions: [...plainAICompanions] });
+}
+
 const ACTION_HINT = {
   rotate: '横⇄纵 · 邻牌两数互换',
   value: '牌 ±2 · 邻牌两数增减',
@@ -328,7 +397,7 @@ function rulesMarkup() {
   return `
     <div class="rules-hero rules-hero--compact">
       <div class="rules-quote">
-        <span class="rq-small">《四四戏》核心规则书 v4.0 · 一屏读完</span>
+        <span class="rq-small">《四四戏》核心规则书 v4.1 · 一屏读完</span>
         <h3>九格落满，点数定局。</h3>
         <p>每张牌正交直连两块表：<b>右缘暖铜横标加横行（→）</b>、<b>底缘青钢纵标加纵列（↓）</b>，亮金王冠高亮终局主计分值。落子按边缘尖嘴或贯通导压管触发一次；标准局超压裁成 0 点空白废纸，<b>死灰局</b>烧成 3/3 死灰并向四邻溅射。</p>
       </div>
@@ -877,7 +946,7 @@ function refreshGuidance() {
     sig = `selected:${selectedCardId}:${state.turnNo}`;
     if (state.variant === 'plain') {
       hint = '素版：悬停空槽，表盘直接报还差几点爆';
-      text = `【${esc(card.name)} · 单数字 ${card.value}】→ 行/列求和超过 14，裁掉该线最大牌`;
+      text = `【${esc(card.name)} · 单数字 ${card.value}${card.trait ? ` · ${esc(card.traitLabel)}` : ''}】→ 行/列求和超过 14，裁掉该线最大牌`;
     } else if (card.plain) {
       hint = '白牌没有动词；悬停空槽可预演行/列压力变化';
       text = `【白牌 横→${card.row} / ↓纵${card.col}】→ 悬停空槽预演，点击落子`;
@@ -1056,7 +1125,7 @@ function refreshCellClasses() {
 
     let label = `${cellLabel(cell)}，`;
     if (inst) {
-      if (inst.blank) label += `${Number(inst.row) > 0 ? '死灰废纸' : '空白废纸'}，终局 0 分，无法再落子`;
+      if (inst.blank) label += inst.ember ? '余烬牌，压力 0，终局 3 分，无法再落子' : `${Number(inst.row) > 0 ? '死灰废纸' : '空白废纸'}，终局 0 分，无法再落子`;
       else label += `${colorName(inst.owner)}的 ${getCard(inst.cardId).name}`;
     } else {
       label += canPlace ? '空槽，点击落子' : '空槽';
@@ -1146,6 +1215,13 @@ function cardTooltipHtml(cardId, { cell = null, inst = null, snapshot = null } =
   const c = getCard(cardId);
   const action = BOILER_ACTIONS[c.action] || BOILER_ACTIONS.none;
   if (inst?.blank) {
+    if (inst.ember) {
+      return (
+        `<div class="tt-head"><h4 class="tt-name">余烬 · ${esc(c.name)}</h4><span class="tt-rarity">0 压 · 3 分</span></div>` +
+        `<div class="tt-stats"><span>压力 <b>0</b></span><span>终局 <b>3</b> 分</span><span>仍归 ${inst.owner === 'blue' ? '玩家' : '电脑'}</span></div>` +
+        `<p class="tt-effect">克莱普西被裁后没有变成 0 分废纸：压力归 0，终局仍计 3 分。它占住的格子不能再落子。</p>`
+      );
+    }
     const ash = Number(inst.row) || 0;
     const dead = ash > 0;
     return (
@@ -1160,8 +1236,8 @@ function cardTooltipHtml(cardId, { cell = null, inst = null, snapshot = null } =
     const ownerText = inst?.neutral ? '镇盘 · 无主' : inst?.owner === 'red' ? '电脑' : inst?.owner === 'blue' ? '玩家' : '素版';
     return (
       `<div class="tt-head"><h4 class="tt-name">${esc(c.name)}</h4><span class="tt-rarity">${ownerText}</span></div>` +
-      `<div class="tt-stats"><span>单数字 <b>${c.value}</b></span><span>同时计入横行/纵列</span><span>终局 <b>${c.value}</b> 分</span></div>` +
-      `<p class="tt-effect">素版：落子后只做行/列求和；任一线 &gt; 14，就裁掉该线当前最大的存活牌。没有动词、没有加减。</p>` +
+      `<div class="tt-stats"><span>单数字 <b>${c.value}</b></span><span>${c.trait ? c.traitLabel : '普通素牌'}</span><span>终局 <b>${c.trait === 'gem' ? c.value * 2 : c.value}</b> 分</span></div>` +
+      `<p class="tt-effect">${c.trait ? esc(c.effect) : '素版：落子后只做行/列求和；任一线 &gt; 14，就裁掉该线当前最大的存活牌。'}</p>` +
       `<p class="tt-flavor">“大字一张，够看，也够赌。”</p>`
     );
   }
@@ -2204,6 +2280,7 @@ function showTitle() {
   dom.screenTitle.hidden = false;
   dom.screenSetup.hidden = true;
   dom.screenRules.hidden = true;
+  dom.screenPlain.hidden = true;
   dom.screenResult.hidden = true;
   dom.app.classList.remove('mode-game');
   dom.app.classList.remove('plain-mode');
@@ -2223,10 +2300,14 @@ function showTitle() {
 /* 开始新局                                                              */
 /* ------------------------------------------------------------------ */
 
-async function startMatch({ side = 'blue', cards = null, rng = null, opponent = chosenOpponent, variant = null, rule = null } = {}) {
+async function startMatch({ side = 'blue', cards = null, rng = null, opponent = chosenOpponent, variant = null, rule = null, companions = plainPlayerCompanions, aiCompanions = plainAICompanions } = {}) {
   const isPlain = variant === 'plain';
   const isWhite = (variant || (whiteMode ? 'white' : 'classic')) === 'white';
-  const useDeck = isPlain ? [...PLAIN_DECK] : isWhite ? [...WHITE_DECK] : [...(cards || deck)];
+  plainPlayerCompanions = Array.isArray(companions) ? companions.slice(0, 2) : [];
+  plainAICompanions = Array.isArray(aiCompanions) ? aiCompanions.slice(0, 2) : [];
+  const plainBlueDeck = buildPlainDeck(plainPlayerCompanions);
+  const plainRedDeck = buildPlainDeck(plainAICompanions);
+  const useDeck = isPlain ? plainBlueDeck : isWhite ? [...WHITE_DECK] : [...(cards || deck)];
   if (!isPlain && !isWhite && !validateDeck(useDeck).ok) {
     toast('需要恰好八张不重复的风物，才能落座开牌。');
     return;
@@ -2277,8 +2358,8 @@ async function startMatch({ side = 'blue', cards = null, rng = null, opponent = 
   let newState;
   try {
     newState = createGame(
-      isPlain ? [...PLAIN_DECK] : isWhite ? [...WHITE_DECK] : useDeck,
-      isPlain ? [...PLAIN_DECK] : isWhite ? [...WHITE_DECK] : [...persona.deck],
+      isPlain ? plainRedDeck : isWhite ? [...WHITE_DECK] : useDeck,
+      isPlain ? plainBlueDeck : isWhite ? [...WHITE_DECK] : [...persona.deck],
       {
         rng: actualRng,
         variant: isPlain ? 'plain' : isWhite ? 'white' : 'classic',
@@ -2309,9 +2390,11 @@ async function startMatch({ side = 'blue', cards = null, rng = null, opponent = 
   refreshGuidance();
   addLog(
     'gold',
-    isWhite
-      ? `白牌试验 · 双方各持 1–8 数字牌 · 对手【${persona.name}】`
-      : `牌局开始 · ${state.rule?.name || '标准局'} · 对手【${persona.name} · ${persona.title}】。`,
+    isPlain
+      ? `素版开局 · 你带 ${plainPlayerCompanions.map((id) => COMPANION_CARDS.find((c) => c.id === id)?.name || id).join('、') || '无伙伴'} · 电脑带 ${plainAICompanions.map((id) => COMPANION_CARDS.find((c) => c.id === id)?.name || id).join('、') || '无伙伴'}。`
+      : isWhite
+        ? `白牌试验 · 双方各持 1–8 数字牌 · 对手【${persona.name}】`
+        : `牌局开始 · ${state.rule?.name || '标准局'} · 对手【${persona.name} · ${persona.title}】。`,
   );
   showPersonaLine(persona.startLine, 3800);
   sfx.turn();
@@ -2336,7 +2419,7 @@ function handleResultAction(action) {
   if (busy) return;
   if (action === 'again') {
     dom.screenResult.hidden = true;
-    startMatch({ side: humanColor, cards: [...deck], variant: state?.variant === 'plain' ? 'plain' : whiteMode ? 'white' : 'classic' });
+    startMatch({ side: humanColor, cards: [...deck], variant: state?.variant === 'plain' ? 'plain' : whiteMode ? 'white' : 'classic', companions: plainPlayerCompanions, aiCompanions: pickAICompanions() });
   } else if (action === 'adjust') {
     openSetup('result');
   } else if (action === 'title') {
@@ -2348,6 +2431,10 @@ function handleResultAction(action) {
 function closeAnyModal() {
   if (!dom.screenRules.hidden) {
     closeRules();
+    return true;
+  }
+  if (!dom.screenPlain.hidden) {
+    closePlainSetup();
     return true;
   }
   if (!dom.screenSetup.hidden) {
@@ -2424,7 +2511,16 @@ function bindGlobalEvents() {
   dom.btnPlain?.addEventListener('click', () => {
     sfx.ensure();
     sfx.select();
-    startMatch({ variant: 'plain' });
+    openPlainSetup();
+  });
+  dom.btnPlainStart?.addEventListener('click', () => {
+    sfx.ensure();
+    sfx.select();
+    startPlainFromPicker();
+  });
+  dom.btnPlainClose?.addEventListener('click', () => {
+    sfx.turn();
+    closePlainSetup();
   });
   dom.btnCodexTitle.addEventListener('click', () => {
     sfx.ensure();
@@ -2639,6 +2735,7 @@ async function boot() {
   buildDeckGrid();
   buildOpponentOptions();
   buildMatchRuleOptions();
+  buildPlainCompanionGrid();
   buildRulesAndCodex();
   updateSetupUI();
   refreshSoundLabel();
