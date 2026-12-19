@@ -169,7 +169,7 @@ let state = null; // 当前已提交的规则状态
 let viewState = null; // 当前展示的快照（演出中会短暂领先/落后于 state）
 let currentStats = null; // computeAllLines(viewState)
 let humanColor = 'blue';
-let aiColor = 'blue';
+let aiColor = 'red';
 let busy = false;
 let actionEpoch = 0;
 
