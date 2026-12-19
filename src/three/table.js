@@ -914,7 +914,7 @@ function drawTacticalCardCanvas(canvas, cardImages, inst, scoreMode = 'max', opt
     ctx.textBaseline = 'middle';
     ctx.font = '800 17px "Songti SC", "STSong", serif';
     ctx.fillStyle = inst.swapped ? '#8ef0e4' : '#edc074';
-    ctx.fillText(inst.swapped ? '⇄' : '横', rLeft + 26, 495);
+    if (inst.swapped) ctx.fillText('⇄', rLeft + 26, 495);
     ctx.strokeStyle = '#ffd991';
     ctx.lineWidth = 2.6;
     ctx.lineCap = 'round';
@@ -927,7 +927,7 @@ function drawTacticalCardCanvas(canvas, cardImages, inst, scoreMode = 'max', opt
     ctx.stroke();
 
     // 唯一真实大数字
-    const rFont = isRowPrimary ? 94 : 78;
+    const rFont = isRowPrimary ? 112 : 96;
     ctx.font = `700 ${rFont}px Baskerville, "Palatino Linotype", Georgia, serif`;
     ctx.lineWidth = 5;
     ctx.strokeStyle = '#0c0703';
@@ -936,11 +936,6 @@ function drawTacticalCardCanvas(canvas, cardImages, inst, scoreMode = 'max', opt
     ctx.fillStyle = rColor;
     ctx.fillText(String(rv), rNumX + 8, 514);
 
-    if (rowDelta !== 0) {
-      ctx.font = '800 20px Baskerville, Georgia, serif';
-      ctx.fillStyle = rowDelta > 0 ? '#ffe77a' : '#9be5ff';
-      ctx.fillText(`${rowDelta > 0 ? '+' : '−'}${Math.abs(rowDelta)}`, rLeft + 27, 468);
-    }
   }
 
   // ========= 2. 底缘战术纵标 (cx = 360) =========
@@ -1038,10 +1033,10 @@ function drawTacticalCardCanvas(canvas, cardImages, inst, scoreMode = 'max', opt
     ctx.textBaseline = 'middle';
     ctx.font = '800 17px "Songti SC", "STSong", serif';
     ctx.fillStyle = inst.swapped ? '#ffd98e' : '#93dce7';
-    ctx.fillText(inst.swapped ? '⇄' : '纵', 373, cTop + 25);
+    if (inst.swapped) ctx.fillText('⇄', 373, cTop + 25);
 
     // 唯一真实大数字
-    const cFont = isColPrimary ? 94 : 78;
+    const cFont = isColPrimary ? 112 : 96;
     ctx.font = `700 ${cFont}px Baskerville, "Palatino Linotype", Georgia, serif`;
     ctx.lineWidth = 5;
     ctx.strokeStyle = '#050e12';
@@ -1050,11 +1045,6 @@ function drawTacticalCardCanvas(canvas, cardImages, inst, scoreMode = 'max', opt
     ctx.fillStyle = cColor;
     ctx.fillText(String(cv), 360, cNumY + 6);
 
-    if (colDelta !== 0) {
-      ctx.font = '800 20px Baskerville, Georgia, serif';
-      ctx.fillStyle = colDelta > 0 ? '#ffe77a' : '#9be5ff';
-      ctx.fillText(`${colDelta > 0 ? '+' : '−'}${Math.abs(colDelta)}`, 360 - cHalfW + 22, cTop + 25);
-    }
   }
 
   ctx.restore();
@@ -1123,6 +1113,8 @@ export class TableScene {
     this.zoom = 1;
     this.zoomTarget = 1;
     this.gaugesVisible = true;
+    this.cardZoom = 1;
+    this.cardZoomTarget = 1;
     this.shake = 0;
     this.ambientTick = 0;
     this.lastGaugeUiUpdate = 0;
@@ -1875,6 +1867,10 @@ export class TableScene {
     }
   }
 
+  setCardZoom(target = 1) {
+    this.cardZoomTarget = clamp(Number(target) || 1, 1, 1.3);
+  }
+
   _updateCamera(dt) {
     const p = this.pointer;
     p.x = lerp(p.x, p.tx, 1 - Math.exp(-dt * 2.8));
@@ -1992,12 +1988,16 @@ export class TableScene {
     const card = CARD_BY_ID[inst.cardId];
     const root = new THREE.Group();
     root.name = `card-${inst.uid}`;
+    const content = new THREE.Group();
+    content.name = 'card-content';
+    content.scale.set(this.cardZoom, 1, this.cardZoom);
+    root.add(content);
     const ownerRimMat = inst.owner === 'red' ? this.mat.rimRed : this.mat.rimBlue;
     const ownerCornerMat = inst.owner === 'red' ? this.mat.cornerRed : this.mat.cornerBlue;
     const body = new THREE.Mesh(this.geos.cardBody, inst.blank ? this.mat.rimAsh : ownerRimMat);
     body.castShadow = true;
     body.receiveShadow = true;
-    root.add(body);
+    content.add(body);
 
     // 每张桌上的实体牌拥有独立 720x1020 CanvasTexture，实时重绘唯一真实大数字
     const tacticalCanvas = makeCanvas(720, 1020);
@@ -2008,8 +2008,10 @@ export class TableScene {
     tacticalTex.wrapS = tacticalTex.wrapT = THREE.ClampToEdgeWrapping;
     tacticalTex.needsUpdate = true;
 
+    const ownerTint = inst.blank ? 0xffffff : inst.owner === 'red' ? 0xffd4c6 : 0xcfe8ff;
     const topMat = new THREE.MeshStandardMaterial({
       map: tacticalTex,
+      color: ownerTint,
       roughness: 0.58,
       metalness: 0.05,
       envMapIntensity: 0.54,
@@ -2018,14 +2020,14 @@ export class TableScene {
     top.rotation.x = -Math.PI / 2;
     top.position.y = 0.0265;
     top.receiveShadow = true;
-    root.add(top);
+    content.add(top);
 
     const rimMat = inst.blank ? this.mat.rimAsh : inst.owner === 'red' ? this.mat.rimRed : this.mat.rimBlue;
     const rim = new THREE.Mesh(this.geos.cardRim, rimMat);
     rim.rotation.x = -Math.PI / 2;
     rim.position.y = 0.03;
     rim.castShadow = true;
-    root.add(rim);
+    content.add(rim);
 
     const corners = new THREE.Group();
     corners.name = 'owner-corners';
@@ -2038,7 +2040,7 @@ export class TableScene {
       }
     }
     corners.visible = !inst.blank;
-    root.add(corners);
+    content.add(corners);
 
     // 解耦 3D 边缘硬件：对牌动词（校码/拨向）装锋利锥形喷嘴；对线动词（调阀）装双端平口锅炉法兰管箍
     const portsGroup = new THREE.Group();
@@ -2133,12 +2135,13 @@ export class TableScene {
       }
     }
     portsGroup.visible = !inst.blank;
-    root.add(portsGroup);
+    content.add(portsGroup);
     root.userData = {
       ...inst,
       rotation: 0,
       top,
       topMat,
+      content,
       tacticalCanvas,
       tacticalTex,
       canvasSig: this._cardSig(inst, scoreMode),
@@ -2199,6 +2202,7 @@ export class TableScene {
         if (!wasBlank && inst.blank) {
           ud.rim.material = this.mat.rimAsh;
           ud.body.material = this.mat.rimAsh;
+          ud.topMat.color.setHex(0xffffff);
           ud.corners.visible = false;
           ud.portsGroup.visible = false;
           group.rotation.set(0, 0, 0);
@@ -2207,6 +2211,7 @@ export class TableScene {
         } else if (wasBlank && !inst.blank) {
           ud.rim.material = inst.owner === 'red' ? this.mat.rimRed : this.mat.rimBlue;
           ud.body.material = inst.owner === 'red' ? this.mat.rimRed : this.mat.rimBlue;
+          ud.topMat.color.setHex(inst.owner === 'red' ? 0xffd4c6 : 0xcfe8ff);
           ud.corners.visible = true;
           ud.portsGroup.visible = true;
           this._refreshCardCanvas(group, inst, scoreMode);
@@ -2432,6 +2437,7 @@ export class TableScene {
     plane.position.y = 0.06;
     plane.renderOrder = 8;
     root.add(plane);
+    root.scale.set(this.cardZoom, 1, this.cardZoom);
     this.scene.add(root);
     this.ghost = root;
     this.hoverFrame.position.set(x, 0.233, z);
@@ -3322,6 +3328,12 @@ export class TableScene {
     this._lastFrame = now;
     this.time += dt;
     this._updateCamera(dt);
+    this.cardZoom = lerp(this.cardZoom, this.cardZoomTarget, 1 - Math.exp(-dt * 9));
+    for (const g of Object.values(this.cardGroups)) {
+      const content = g?.userData?.content;
+      if (content) content.scale.set(this.cardZoom, 1, this.cardZoom);
+    }
+    if (this.ghost) this.ghost.scale.set(this.cardZoom, 1, this.cardZoom);
     this._updateTweens(dt);
     this._updateGauges(dt);
     this._updateAmbient(dt);

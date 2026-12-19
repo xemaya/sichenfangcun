@@ -10,9 +10,9 @@
     />
     <title>司辰方寸 · 4:44</title>
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
-    <script type="module" crossorigin src="./assets/index-gB9JPV12.js"></script>
+    <script type="module" crossorigin src="./assets/index-CQ_3-Pp6.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/three-CRyeP9rV.js">
-    <link rel="stylesheet" crossorigin href="./assets/index-BNuu9RDI.css">
+    <link rel="stylesheet" crossorigin href="./assets/index-C7kU-Ne3.css">
   </head>
   <body>
     <div id="app" class="is-booting">
@@ -46,22 +46,22 @@
             <span class="plaque-fan left" aria-hidden="true"></span>
             <span class="plaque-fan right" aria-hidden="true"></span>
             <div class="round-inner">
-              <span class="round-small" id="round-label">第 1 手 · 红方落子</span>
+              <span class="round-small" id="round-label">第 1 手 · 你的回合</span>
               <strong class="round-big" id="turn-label">你的回合</strong>
               <span class="round-mini" id="phase-label" hidden></span>
             </div>
           </div>
 
           <div class="tally-wrap">
-            <div class="tally-plate" id="tally" aria-label="实时点数比分">
-              <div class="tally-side red">
-                <span class="tally-role">红</span>
-                <strong id="tally-red">0</strong>
+            <div class="tally-plate" id="tally" aria-label="玩家与对手实时点数">
+              <div class="tally-side player">
+                <span class="tally-role">玩家</span>
+                <strong id="tally-human">0</strong>
               </div>
               <span class="tally-colon" aria-hidden="true">:</span>
-              <div class="tally-side blue">
-                <strong id="tally-blue">0</strong>
-                <span class="tally-role">蓝</span>
+              <div class="tally-side foe">
+                <strong id="tally-ai">0</strong>
+                <span class="tally-role" id="tally-foe-name">雾港守夜人</span>
               </div>
             </div>
             <div class="foe-hand" id="foe-hand" aria-label="对方暗牌">
@@ -148,7 +148,7 @@
             <span class="side-gem red" id="human-side-dot" aria-hidden="true"></span>
             <div class="dock-player-copy">
               <span class="dock-overline sr-only" id="human-role-en">YOUR HAND · RED</span>
-              <strong id="human-role-label">红方 · 先手</strong>
+              <strong id="human-role-label">你 · 蓝方 · 先手</strong>
             </div>
           </div>
           <div class="hand-meta">
@@ -233,7 +233,7 @@
 
           <div class="title-footer">
             <span>九宫格 · 十五张原型风物 · 单局约 45 秒</span>
-            <span>RULEBOOK v3.4 <i>/</i> PROTOTYPE TABLE</span>
+            <span>RULEBOOK v3.5 <i>/</i> PROTOTYPE TABLE</span>
           </div>
         </div>
       </section>
@@ -286,24 +286,13 @@
               </div>
 
               <div class="setup-section">
-                <span class="side-title">你坐哪一边？</span>
-                <div class="side-select" role="radiogroup" aria-label="选择阵营与先后手">
-                  <label class="side-option red">
-                    <input type="radio" name="player-side" value="red" checked />
-                    <span class="side-radio"></span>
-                    <span class="side-option-copy">
-                      <strong>执红 · 先手</strong>
-                      <small>先落五子；对方自带微调夹。</small>
-                    </span>
-                  </label>
-                  <label class="side-option blue">
-                    <input type="radio" name="player-side" value="blue" />
-                    <span class="side-radio"></span>
-                    <span class="side-option-copy">
-                      <strong>执蓝 · 后手</strong>
-                      <small>少落一子；自带一次 <b>±2</b> 铜夹。</small>
-                    </span>
-                  </label>
+                <span class="side-title">你的座位</span>
+                <div class="side-fixed">
+                  <span class="side-gem blue" aria-hidden="true"></span>
+                  <div class="side-option-copy">
+                    <strong>你执蓝 · 先手</strong>
+                    <small>电脑执红 · 后手 · 你落 5 张，电脑落 4 张。</small>
+                  </div>
                 </div>
               </div>
 

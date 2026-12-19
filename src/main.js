@@ -78,8 +78,9 @@ const dom = {
   roundLabel: $('#round-label'),
   turnLabel: $('#turn-label'),
   phaseLabel: $('#phase-label'),
-  tallyRed: $('#tally-red'),
-  tallyBlue: $('#tally-blue'),
+  tallyHuman: $('#tally-human'),
+  tallyAi: $('#tally-ai'),
+  tallyFoeName: $('#tally-foe-name'),
   foeBacks: $('#foe-backs'),
   foeHandLabel: $('#foe-hand-label'),
   personaBubble: $('#persona-bubble'),
@@ -167,7 +168,7 @@ let ready = false;
 let state = null; // 当前已提交的规则状态
 let viewState = null; // 当前展示的快照（演出中会短暂领先/落后于 state）
 let currentStats = null; // computeAllLines(viewState)
-let humanColor = 'red';
+let humanColor = 'blue';
 let aiColor = 'blue';
 let busy = false;
 let actionEpoch = 0;
@@ -182,7 +183,7 @@ let previewTags = new Map();
 let hoverCell = null;
 
 let deck = [...RECOMMENDED_DECK];
-let chosenSide = 'red';
+let chosenSide = 'blue';
 let whiteMode = false;
 let matchRuleId = DEFAULT_MATCH_RULE;
 let chosenOpponent = DEFAULT_PERSONA_ID;
@@ -307,7 +308,7 @@ function rulesMarkup() {
     ['3×3', '九宫格'],
     ['14', '默认红线'],
     ['3', '动词'],
-    ['5 vs 4', '红先手'],
+    ['5 vs 4', '蓝先手'],
   ];
   const factsHtml = facts.map(([v, t]) => `<div class="rules-fact"><b>${v}</b><span>${t}</span></div>`).join('');
   const actions = Object.entries(BOILER_ACTIONS)
@@ -325,7 +326,7 @@ function rulesMarkup() {
   return `
     <div class="rules-hero rules-hero--compact">
       <div class="rules-quote">
-        <span class="rq-small">《四四戏》核心规则书 v3.4 · 一屏读完</span>
+        <span class="rq-small">《四四戏》核心规则书 v3.5 · 一屏读完</span>
         <h3>九格落满，点数定局。</h3>
         <p>每张牌正交直连两块表：<b>右缘暖铜横标加横行（→）</b>、<b>底缘青钢纵标加纵列（↓）</b>，亮金王冠高亮终局主计分值。落子按边缘尖嘴或贯通导压管触发一次；标准局超压裁成 0 点空白废纸，<b>死灰局</b>烧成 3/3 死灰并向四邻溅射。</p>
       </div>
@@ -445,7 +446,7 @@ function updateSetupUI() {
       .join('');
   }
   dom.btnBeginMatch.disabled = whiteMode ? false : !validateDeck(deck).ok;
-  for (const radio of dom.sideRadios) radio.checked = radio.value === chosenSide;
+  chosenSide = 'blue';
   for (const radio of $$('input[name="opponent"]', dom.opponentList)) {
     radio.checked = radio.value === chosenOpponent;
   }
@@ -559,7 +560,7 @@ function loadPreferences() {
     if (!raw) return;
     const p = JSON.parse(raw);
     if (p && validateDeck(p.deck).ok) deck = [...p.deck];
-    if (p && (p.side === 'red' || p.side === 'blue')) chosenSide = p.side;
+    chosenSide = 'blue';
     if (p && isPersonaId(p.opponent)) chosenOpponent = p.opponent;
     if (p && typeof p.whiteMode === 'boolean') whiteMode = p.whiteMode;
     if (p && MATCH_RULES[p.matchRuleId]) matchRuleId = p.matchRuleId;
@@ -759,9 +760,9 @@ function refreshHandState() {
     btn.classList.toggle('is-muted', !canPick && id !== selectedCardId);
     btn.setAttribute('aria-pressed', id === selectedCardId ? 'true' : 'false');
   }
-  dom.humanSideDot.className = `side-gem ${humanColor}`;
-  dom.humanRoleEn.textContent = `YOUR HAND · ${humanColor.toUpperCase()}`;
-  dom.humanRoleLabel.textContent = humanColor === 'red' ? '红方 · 先手' : '蓝方 · 后手';
+  dom.humanSideDot.className = 'side-gem blue';
+  dom.humanRoleEn.textContent = 'YOUR HAND · BLUE';
+  dom.humanRoleLabel.textContent = '你 · 蓝方 · 先手';
 }
 
 function refreshClampWidget() {
@@ -837,6 +838,19 @@ function setPrompt(sig, text = '', actionsHtml = '') {
   dom.promptBar.style.animation = '';
 }
 
+function overloadWarning(pv) {
+  if (!pv) return '';
+  const lines = [...new Set((pv.bursts || []).map((e) => e.line).filter(Boolean))]
+    .map((lid) => LINE_META[lid]?.short || lid.toUpperCase());
+  const names = (pv.cutCells || []).slice(0, 4).map((cell) => {
+    const inst = pv.state.board[cell];
+    return inst ? getCard(inst.cardId).name : cellLabel(cell);
+  });
+  const extra = (pv.cutCells || []).length > names.length ? ` 等 ${pv.cutCells.length} 张` : '';
+  const placed = pv.cutCells.includes(pv.cell);
+  return `⚠ 落子即过载${lines.length ? `（${lines.join('、')}）` : ''}：将裁掉 ${names.join('、')}${extra}${placed ? '，包括这张新牌' : ''}。`;
+}
+
 function refreshGuidance() {
   if (!state) {
     dom.hintText.textContent = '先选一张手牌';
@@ -868,13 +882,20 @@ function refreshGuidance() {
       hint = '悬停空槽可实时预演 3D 管线、邻牌改数与压力表红线';
       text = `【${esc(card.name)} · ${esc(card.keyword)}（${mag}）· ${hwLabel} ${portSymbols(card.ports)}】→ 空槽落子`;
     }
+    if (previewPlay && previewPlay.cutCells.length) {
+      sig = `selected:${selectedCardId}:${state.turnNo}:warn:${previewPlay.cell}:${previewPlay.cutCells.join(',')}`;
+      hint = '⚠ 这次落子会立即触发过载裁剪';
+      text = `<span class="prompt-danger">${esc(overloadWarning(previewPlay))}</span>`;
+    }
     actions = '<button type="button" class="prompt-btn" data-prompt-action="cancel-select">收回</button>';
   } else {
     hint = '先选一张手牌';
   }
 
   dom.hintText.textContent = hint;
+  dom.hintText.classList.toggle('is-danger', Boolean(previewPlay?.cutCells?.length));
   setPrompt(sig, text, actions);
+  dom.promptBar.classList.toggle('is-danger', Boolean(previewPlay?.cutCells?.length));
 }
 
 /* ------------------------------------------------------------------ */
@@ -884,8 +905,9 @@ function refreshGuidance() {
 function refreshTally(snapshot = viewState) {
   if (!snapshot) return;
   const live = livePoints(snapshot);
-  dom.tallyRed.textContent = String(live.red);
-  dom.tallyBlue.textContent = String(live.blue);
+  dom.tallyHuman.textContent = String(live.blue);
+  dom.tallyAi.textContent = String(live.red);
+  if (dom.tallyFoeName) dom.tallyFoeName.textContent = activePersona?.name || '对手';
 }
 
 function refreshWeights() {
@@ -955,11 +977,12 @@ function renderPressureStrip(stats) {
 function updateBoardZoom() {
   if (!table) return;
   const active = Boolean(selectedCardId) && !busy && Boolean(state) && state.status === 'playing' && state.turn === humanColor && state.phase === 'playing';
-  // 只在桌高足够时拉到 1.25×；1280×800 这类矮屏保持原尺寸，避免裁掉底行。
   const vh = window.visualViewport?.height || window.innerHeight;
-  const factor = 1 + 0.25 * Math.max(0, Math.min(1, (vh - 850) / 111));
-  const zoomed = active && factor > 1.001;
-  table.setZoom(active ? factor : 1);
+  const cameraZoom = active && vh >= 950;
+  const cardZoom = active && !cameraZoom;
+  table.setZoom(cameraZoom ? 1.25 : 1);
+  table.setCardZoom(cardZoom ? 1.25 : 1);
+  const zoomed = cameraZoom;
   dom.app.classList.toggle('is-board-zoom', zoomed);
   if (dom.pressureStrip) dom.pressureStrip.hidden = !zoomed;
 }
@@ -1186,7 +1209,8 @@ function compareCutCells(preState, postState) {
   for (let c = 0; c < 9; c++) {
     const before = preState.board[c];
     const after = postState.board[c];
-    if (before && !before.blank && after && after.blank) out.push(c);
+    // 新落下的牌如果当场被裁，preState 里没有它；也必须算进预演裁剪。
+    if (after && after.blank && (!before || !before.blank)) out.push(c);
   }
   return out;
 }
@@ -1253,12 +1277,18 @@ function applyPreviewVisuals() {
   const stats = computeAllLines(pv.state);
   previewCutSet = new Set(pv.cutCells || []);
   previewTags = previewPlay ? buildPreviewTags(previewPlay.events) : new Map();
-  if (previewPlay?.values) {
+  if (previewPlay && previewPlay.cutCells.includes(previewPlay.cell)) {
+    previewTags.set(previewPlay.cell, { text: '落子即裁', tone: 'is-down' });
+  }
+  if (previewPlay?.values && !previewPlay.cutCells.includes(previewPlay.cell)) {
     const { rv, cv } = previewPlay.values;
     previewTags.set(previewPlay.cell, {
       text: `→${rv} ↓${cv}`,
       tone: 'is-axis is-split',
     });
+  }
+  if (previewPlay?.cutCells.includes(previewPlay.cell)) {
+    previewTags.set(previewPlay.cell, { text: '落子即裁', tone: 'is-down' });
   }
   if (previewPlay) {
     table.showPortPreview(previewPlay.cell, previewPlay.cardId, state, previewPlay);
@@ -1282,6 +1312,7 @@ function clearPreviews() {
   if (currentStats) refreshGaugeTickets(currentStats, { preview: false });
   refreshCellClasses();
   refreshGaugeModes();
+  refreshGuidance();
 }
 
 function clearAllModes() {
@@ -1304,6 +1335,7 @@ function setPlayPreview(cardId, cell) {
   }
   const cutCells = compareCutCells(state, res.state);
   const events = (res.events || []).filter((e) => e.type !== 'cut' && e.type !== 'burst');
+  const bursts = (res.events || []).filter((e) => e.type === 'burst');
   const placed = res.state.board[cell];
   const values = placed
     ? {
@@ -1313,9 +1345,10 @@ function setPlayPreview(cardId, cell) {
     : null;
   const sameGhost = previewPlay && previewPlay.cardId === cardId && previewPlay.cell === cell && table && table.ghost;
   if (!sameGhost) table.showGhost(cardId, cell, state.scoreMode);
-  previewPlay = { cardId, cell, state: res.state, cutCells, events, values };
+  previewPlay = { cardId, cell, state: res.state, cutCells, bursts, events, values };
   previewClamp = null;
   applyPreviewVisuals();
+  refreshGuidance();
 }
 
 function setClampPreview(lid) {
@@ -2059,16 +2092,16 @@ function renderResultPane() {
   let sub = '';
   if (r.winner === 'draw') {
     title = '点数持平，茶凉了一半。';
-    sub = `双方存活牌点数完全相同（${r.redTotal} : ${r.blueTotal}），此局作和。`;
+    sub = `双方存活牌点数完全相同（${humanColor === 'blue' ? r.blueTotal : r.redTotal} : ${humanColor === 'blue' ? r.redTotal : r.blueTotal}），此局作和。`;
   } else {
     const humanWon = r.winner === humanColor;
     title = humanWon ? '这一桌，归你了。' : `${activePersona.name}收走了这一局。`;
-    titleCls = humanWon ? 'is-red' : 'is-blue';
-    if (humanWon) titleCls = humanColor === 'red' ? 'is-red' : 'is-blue';
-    else titleCls = aiColor === 'red' ? 'is-red' : 'is-blue';
-    const wc = colorName(r.winner);
+    titleCls = humanWon ? 'is-blue' : 'is-red';
+    const humanPts = humanColor === 'blue' ? r.blueTotal : r.redTotal;
+    const aiPts = humanColor === 'blue' ? r.redTotal : r.blueTotal;
+    const winnerName = humanWon ? '你' : activePersona.name;
     const scoreWord = r.scoreMode === 'min' ? '较低值点数' : '点数';
-    sub = `${wc}以存活牌${scoreWord} ${r.redTotal} : ${r.blueTotal} 取胜。`;
+    sub = `${winnerName}以存活牌${scoreWord} ${humanPts} : ${aiPts} 取胜。`;
   }
   const lineNames = { r0: 'R1', r1: 'R2', r2: 'R3', c0: 'C1', c1: 'C2', c2: 'C3' };
   const linesHtml = LINE_IDS.map((lid) => {
@@ -2076,7 +2109,7 @@ function renderResultPane() {
     const name = LINE_META[lid];
     const lineCls = l.winner ? (l.winner === 'red' ? 'won-red' : 'won-blue') : '';
     const winText = l.winner
-      ? `${colorName(l.winner)} 领先`
+      ? `${l.winner === humanColor ? '你' : '对手'}领先`
       : l.red === 0 && l.blue === 0
         ? l.ash > 0 ? '死灰承压' : '无人得分'
         : '平局';
@@ -2095,6 +2128,10 @@ function renderResultPane() {
       : r.handSize === 4
         ? `${r.ruleName || '空一格'} · 八格落满 · 留一格空位`
         : `${r.ruleName || '标准局'} · 九格落满 · 存活牌点数和定胜负`;
+  const humanTotal = humanColor === 'blue' ? r.blueTotal : r.redTotal;
+  const aiTotal = humanColor === 'blue' ? r.redTotal : r.blueTotal;
+  const humanTotalLines = humanColor === 'blue' ? r.blueLines : r.redLines;
+  const aiTotalLines = humanColor === 'blue' ? r.redLines : r.blueLines;
   const personaQuote =
     r.winner === 'draw'
       ? activePersona.drawLine
@@ -2110,12 +2147,12 @@ function renderResultPane() {
     `<div class="result-motto">${esc(motto)}</div>` +
     `</div>` +
     `<div class="result-scoreboard">` +
-    `<div class="rs-side red"><span>红方点数</span><strong>${r.redTotal}</strong></div>` +
+    `<div class="rs-side player"><span>玩家</span><strong>${humanTotal}</strong></div>` +
     `<span class="rs-colon">:</span>` +
-    `<div class="rs-side blue"><strong>${r.blueTotal}</strong><span>蓝方点数</span></div>` +
+    `<div class="rs-side foe"><strong>${aiTotal}</strong><span>${esc(activePersona.name)}</span></div>` +
     `</div>` +
     `<div class="result-lines">${linesHtml}</div>` +
-    `<div class="result-tiebreak"><span>战线对比（只影响压力表，不决定胜负）</span><b>红方 ${r.redLines} 条 · 蓝方 ${r.blueLines} 条</b></div>` +
+    `<div class="result-tiebreak"><span>战线对比（只影响压力表，不决定胜负）</span><b>你 ${humanTotalLines} 条 · ${esc(activePersona.name)} ${aiTotalLines} 条</b></div>` +
     `<blockquote class="result-quote"><p>「${esc(personaQuote)}」</p><cite>— ${esc(activePersona.name)} · ${esc(activePersona.title)}</cite></blockquote>` +
     `<div class="result-actions">` +
     `<button type="button" class="btn btn-primary" data-result-action="again"><span class="btn-main">再来一局</span></button>` +
@@ -2155,7 +2192,7 @@ function showTitle() {
 /* 开始新局                                                              */
 /* ------------------------------------------------------------------ */
 
-async function startMatch({ side = chosenSide, cards = null, rng = null, opponent = chosenOpponent, variant = null, rule = null } = {}) {
+async function startMatch({ side = 'blue', cards = null, rng = null, opponent = chosenOpponent, variant = null, rule = null } = {}) {
   const isWhite = (variant || (whiteMode ? 'white' : 'classic')) === 'white';
   const useDeck = isWhite ? [...WHITE_DECK] : [...(cards || deck)];
   if (!validateDeck(useDeck).ok) {
@@ -2167,9 +2204,9 @@ async function startMatch({ side = chosenSide, cards = null, rng = null, opponen
   const persona = getPersona(opponent);
   const activeRule = getMatchRule(isWhite ? 'standard' : (rule || matchRuleId));
   if (!isWhite && !rule) matchRuleId = activeRule.id;
-  humanColor = side === 'blue' ? 'blue' : 'red';
-  aiColor = otherColor(humanColor);
-  chosenSide = humanColor;
+  humanColor = 'blue';
+  aiColor = 'red';
+  chosenSide = 'blue';
   chosenOpponent = persona.id;
   activePersona = persona;
   whiteMode = isWhite;
@@ -2209,6 +2246,8 @@ async function startMatch({ side = chosenSide, cards = null, rng = null, opponen
       variant: isWhite ? 'white' : 'classic',
       rule: activeRule,
     });
+    newState.turn = 'blue';
+    newState.turnNo = 0;
   } catch (err) {
     console.error(err);
     busy = false;

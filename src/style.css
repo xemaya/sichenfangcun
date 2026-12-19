@@ -7352,3 +7352,111 @@ kbd {
 .gauge-ticket.danger .g-bar i.g-fill {
   background: linear-gradient(90deg, #a53b29, #ff8157);
 }
+
+/* v3.5：固定玩家蓝 / 电脑红；顶栏显示名字而不是红蓝 */
+.tally-plate {
+  min-width: 300px;
+  background:
+    linear-gradient(90deg, rgba(23, 53, 69, 0.96) 0 42%, rgba(22, 17, 13, 0.97) 42% 58%, rgba(89, 30, 25, 0.96) 58% 100%);
+}
+
+.tally-side.player {
+  justify-content: flex-end;
+}
+
+.tally-side.foe {
+  justify-content: flex-start;
+  min-width: 0;
+}
+
+.tally-side.player .tally-role {
+  color: #a5c6d3;
+}
+
+.tally-side.foe .tally-role {
+  max-width: 92px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: var(--serif);
+  font-size: 10.5px;
+  color: #d9b09a;
+}
+
+.side-fixed {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 9px;
+  border: 1px solid rgba(150, 196, 215, 0.34);
+  background: linear-gradient(90deg, rgba(22, 51, 67, 0.34), rgba(15, 12, 9, 0.3));
+}
+
+.side-fixed .side-gem.blue {
+  flex: none;
+}
+
+.side-fixed .side-option-copy {
+  min-width: 0;
+}
+
+.side-fixed strong {
+  display: block;
+  font-family: var(--serif);
+  font-size: 13px;
+  color: #c7e1ea;
+}
+
+.side-fixed small {
+  display: block;
+  margin-top: 2px;
+  font-size: 9.5px;
+  line-height: 1.45;
+  color: #9f8a70;
+}
+
+.result-scoreboard .rs-side.player span {
+  color: #9fc9d9;
+}
+
+.result-scoreboard .rs-side.foe span {
+  max-width: 130px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #d8aa97;
+}
+
+/* 落子即过载：在点击前把后果说清楚 */
+.prompt-bar.is-danger {
+  border-color: rgba(255, 112, 70, 0.82);
+  background: linear-gradient(180deg, rgba(55, 19, 12, 0.97), rgba(18, 8, 5, 0.97));
+  box-shadow:
+    0 12px 32px rgba(0, 0, 0, 0.6),
+    0 0 26px rgba(255, 82, 42, 0.24),
+    inset 0 1px 0 rgba(255, 188, 146, 0.16);
+}
+
+.prompt-bar.is-danger::before {
+  background: #ff6a42;
+  box-shadow: 0 0 10px rgba(255, 92, 52, 0.8);
+}
+
+.prompt-danger {
+  color: #ffc0a0;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+#hint-text.is-danger {
+  color: #ffad87;
+}
+
+/* 预过载警告：确保在红底上足够醒目 */
+.prompt-bar.is-danger .prompt-danger {
+  display: inline-block;
+  color: #fff2e4;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.55;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
+}

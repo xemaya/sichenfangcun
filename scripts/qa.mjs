@@ -48,13 +48,13 @@ try {
     ['barton', 'qibo', 'watchman'],
   );
 
-  // 开局：红方第一手
+  // 开局：玩家固定执蓝，第一手
   await page.click('#btn-begin-match');
   await page.waitForFunction(
     () => {
       const f = window.__sichen.getFlags();
       const s = window.__sichen.getState();
-      return Boolean(s) && !f.busy && s.status === 'playing' && s.turn === f.humanColor && f.humanColor === 'red';
+      return Boolean(s) && !f.busy && s.status === 'playing' && s.turn === f.humanColor && f.humanColor === 'blue';
     },
     null,
     { timeout: 30000 },
@@ -100,7 +100,7 @@ try {
   await page.click('#btn-rules');
   await page.waitForSelector('#screen-rules:not([hidden])');
   assert.equal(await page.locator('#rules-pane .rule-step').count(), 3);
-  assert.match(await page.locator('#rules-pane').innerText(), /核心规则书 v3\.4/);
+  assert.match(await page.locator('#rules-pane').innerText(), /核心规则书 v3\.5/);
   assert.equal(await page.locator('#rules-pane .rule-step').count(), 3);
   assert.equal(await page.locator('#rules-pane .rule-action').count(), 3);
   assert.equal(await page.locator('#rules-pane .rule-notes').count(), 1);
