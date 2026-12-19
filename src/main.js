@@ -42,6 +42,7 @@ import {
   playCard,
 } from './game/engine.js';
 import { MATCH_RULES, MATCH_RULE_IDS, DEFAULT_MATCH_RULE, getMatchRule } from './game/match-rules.js';
+import { PLAIN_DECK } from './game/cards.js';
 import { aiNextAction } from './game/ai.js';
 import { TableScene } from './three/table.js';
 import { Sfx } from './audio.js';
@@ -121,6 +122,7 @@ const dom = {
   screenRules: $('#screen-rules'),
   screenResult: $('#screen-result'),
   btnStart: $('#btn-start'),
+  btnPlain: $('#btn-plain'),
   btnCodexTitle: $('#btn-codex-title'),
   btnRulesTitle: $('#btn-rules-title'),
   btnSetupClose: $('#btn-setup-close'),
@@ -326,7 +328,7 @@ function rulesMarkup() {
   return `
     <div class="rules-hero rules-hero--compact">
       <div class="rules-quote">
-        <span class="rq-small">《四四戏》核心规则书 v3.5 · 一屏读完</span>
+        <span class="rq-small">《四四戏》核心规则书 v4.0 · 一屏读完</span>
         <h3>九格落满，点数定局。</h3>
         <p>每张牌正交直连两块表：<b>右缘暖铜横标加横行（→）</b>、<b>底缘青钢纵标加纵列（↓）</b>，亮金王冠高亮终局主计分值。落子按边缘尖嘴或贯通导压管触发一次；标准局超压裁成 0 点空白废纸，<b>死灰局</b>烧成 3/3 死灰并向四邻溅射。</p>
       </div>
@@ -873,7 +875,10 @@ function refreshGuidance() {
   } else if (selectedCardId) {
     const card = getCard(selectedCardId);
     sig = `selected:${selectedCardId}:${state.turnNo}`;
-    if (card.plain) {
+    if (state.variant === 'plain') {
+      hint = '素版：悬停空槽，表盘直接报还差几点爆';
+      text = `【${esc(card.name)} · 单数字 ${card.value}】→ 行/列求和超过 14，裁掉该线最大牌`;
+    } else if (card.plain) {
       hint = '白牌没有动词；悬停空槽可预演行/列压力变化';
       text = `【白牌 横→${card.row} / ↓纵${card.col}】→ 悬停空槽预演，点击落子`;
     } else {
@@ -952,8 +957,9 @@ function refreshGaugeTickets(stats, { preview = false } = {}) {
             ? ' is-low'
             : '';
     const fill = Math.max(0, Math.min(1, d.total / Math.max(1, d.threshold)));
+    const plainRemain = state?.variant === 'plain' ? `<span class="g-rem">${d.total > d.threshold ? '爆!' : `余 ${d.threshold - d.total}`}</span>` : '';
     card.innerHTML =
-      `<span class="g-row"><b class="g-name">${d.short}</b><b class="g-total${bump}">${d.total}</b>${deltaChip}<small class="g-th${thCls}">${thText}</small></span>` +
+      `<span class="g-row"><b class="g-name">${d.short}</b><b class="g-total${bump}">${d.total}</b>${deltaChip}<small class="g-th${thCls}">${thText}</small>${plainRemain}</span>` +
       `<span class="g-bar"><i class="g-fill" style="--p:${fill.toFixed(3)}"></i></span>`;
     if (!preview) gaugePrevTotals[lid] = d.total;
     btn.classList.toggle('danger', Boolean(d.overloaded));
@@ -978,8 +984,9 @@ function updateBoardZoom() {
   if (!table) return;
   const active = Boolean(selectedCardId) && !busy && Boolean(state) && state.status === 'playing' && state.turn === humanColor && state.phase === 'playing';
   const vh = window.visualViewport?.height || window.innerHeight;
-  const cameraZoom = active && vh >= 950;
-  const cardZoom = active && !cameraZoom;
+  const plain = state?.variant === 'plain';
+  const cameraZoom = active && !plain && vh >= 950;
+  const cardZoom = active && (plain || !cameraZoom);
   table.setZoom(cameraZoom ? 1.25 : 1);
   table.setCardZoom(cardZoom ? 1.25 : 1);
   const zoomed = cameraZoom;
@@ -1149,6 +1156,15 @@ function cardTooltipHtml(cardId, { cell = null, inst = null, snapshot = null } =
     );
   }
   const mag = c.verb === 'rotate' ? '横⇄纵' : c.verb === 'none' ? '—' : c.verb === 'value' ? `牌 ${signed(c.n)}` : `限 ${signed(c.n)}`;
+  if (c.plain && Number.isFinite(c.value)) {
+    const ownerText = inst?.neutral ? '镇盘 · 无主' : inst?.owner === 'red' ? '电脑' : inst?.owner === 'blue' ? '玩家' : '素版';
+    return (
+      `<div class="tt-head"><h4 class="tt-name">${esc(c.name)}</h4><span class="tt-rarity">${ownerText}</span></div>` +
+      `<div class="tt-stats"><span>单数字 <b>${c.value}</b></span><span>同时计入横行/纵列</span><span>终局 <b>${c.value}</b> 分</span></div>` +
+      `<p class="tt-effect">素版：落子后只做行/列求和；任一线 &gt; 14，就裁掉该线当前最大的存活牌。没有动词、没有加减。</p>` +
+      `<p class="tt-flavor">“大字一张，够看，也够赌。”</p>`
+    );
+  }
   if (c.plain) {
     return (
       `<div class="tt-head"><h4 class="tt-name">${esc(c.name)}</h4><span class="tt-rarity">白牌试验</span></div>` +
@@ -1187,6 +1203,14 @@ function cardZoomHtml(cardId, ctx = {}) {
 function lineTooltipHtml(lid, snapshot = viewState) {
   if (!snapshot) return '';
   const d = computeLineData(snapshot, lid);
+  if (snapshot.variant === 'plain') {
+    const remain = d.threshold - d.total;
+    return (
+      `<div class="tt-head"><h4 class="tt-name">${LINE_META[lid].label}</h4><span class="tt-rarity">气压表</span></div>` +
+      `<div class="tt-stats"><span>当前 <b>${d.total}</b></span><span>阈值 <b>${d.threshold}</b></span><span>${remain >= 0 ? `余 <b>${remain}</b>` : '<b>爆!</b>'}</span></div>` +
+      `<p class="tt-effect">${d.total > d.threshold ? '这条线已过载：裁掉当前最大的存活牌，包括镇盘牌。' : `还差 ${remain} 点爆线；只做加法，没有动词。`}</p>`
+    );
+  }
   const bits = [`红 <span class="tt-red">${d.red}</span>`, `蓝 <span class="tt-blue">${d.blue}</span>`];
   if (d.ash) bits.push(`死灰残压 <b>${d.ash}</b>`);
   const status = d.overloaded
@@ -1280,7 +1304,7 @@ function applyPreviewVisuals() {
   if (previewPlay && previewPlay.cutCells.includes(previewPlay.cell)) {
     previewTags.set(previewPlay.cell, { text: '落子即裁', tone: 'is-down' });
   }
-  if (previewPlay?.values && !previewPlay.cutCells.includes(previewPlay.cell)) {
+  if (previewPlay?.values && !state.plain && !previewPlay.cutCells.includes(previewPlay.cell)) {
     const { rv, cv } = previewPlay.values;
     previewTags.set(previewPlay.cell, {
       text: `→${rv} ↓${cv}`,
@@ -2113,15 +2137,21 @@ function renderResultPane() {
       : l.red === 0 && l.blue === 0
         ? l.ash > 0 ? '死灰承压' : '无人得分'
         : '平局';
+    const humanLine = humanColor === 'blue' ? l.blue : l.red;
+    const aiLine = humanColor === 'blue' ? l.red : l.blue;
+    const leftCls = humanColor === 'blue' ? 'rb' : 'rr';
+    const rightCls = humanColor === 'blue' ? 'rr' : 'rb';
     return (
       `<div class="result-line ${lineCls}">` +
       `<div class="rl-top"><span class="rl-name">${lineNames[lid]}<small>${name.type === 'row' ? '横行' : '纵列'}</small></span>` +
       `<span class="rl-winner ${l.winner || ''}">${winText}</span></div>` +
-      `<div class="rl-score"><span class="rr">${l.red}</span><span class="rmid">:</span><span class="rb">${l.blue}</span>${l.ash ? `<span class="rl-ash">+${l.ash} 灰</span>` : ''}</div></div>`
+      `<div class="rl-score"><span class="${leftCls}">${humanLine}</span><span class="rmid">:</span><span class="${rightCls}">${aiLine}</span>${l.neutral ? `<span class="rl-neutral">+${l.neutral} 镇</span>` : ''}${l.ash ? `<span class="rl-ash">+${l.ash} 灰</span>` : ''}</div></div>`
     );
   }).join('');
 
-  const motto = r.winner === 'draw'
+  const motto = r.variant === 'plain'
+    ? '素版 · 单数字 · 固定 14 · 1 张镇盘牌'
+    : r.winner === 'draw'
     ? '双方点数相同 · 作和'
     : r.scoreMode === 'min'
       ? `${r.ruleName || '低值局'} · 存活牌取较低值 · 点数多者胜`
@@ -2156,7 +2186,7 @@ function renderResultPane() {
     `<blockquote class="result-quote"><p>「${esc(personaQuote)}」</p><cite>— ${esc(activePersona.name)} · ${esc(activePersona.title)}</cite></blockquote>` +
     `<div class="result-actions">` +
     `<button type="button" class="btn btn-primary" data-result-action="again"><span class="btn-main">再来一局</span></button>` +
-    `<button type="button" class="btn btn-ghost" data-result-action="adjust">调整牌组</button>` +
+    (r.variant === 'plain' ? '' : `<button type="button" class="btn btn-ghost" data-result-action="adjust">调整牌组</button>`) +
     `<button type="button" class="btn btn-text" data-result-action="title">回到封面</button>` +
     `</div>` +
     `<p class="result-footnote">牌桌仍然可查看：悬停任意牌面，可读它的点数与效果。</p>`;
@@ -2176,6 +2206,7 @@ function showTitle() {
   dom.screenRules.hidden = true;
   dom.screenResult.hidden = true;
   dom.app.classList.remove('mode-game');
+  dom.app.classList.remove('plain-mode');
   dom.app.classList.add('mode-title');
   setupOrigin = null;
   hoveredHandId = null;
@@ -2193,24 +2224,27 @@ function showTitle() {
 /* ------------------------------------------------------------------ */
 
 async function startMatch({ side = 'blue', cards = null, rng = null, opponent = chosenOpponent, variant = null, rule = null } = {}) {
+  const isPlain = variant === 'plain';
   const isWhite = (variant || (whiteMode ? 'white' : 'classic')) === 'white';
-  const useDeck = isWhite ? [...WHITE_DECK] : [...(cards || deck)];
-  if (!validateDeck(useDeck).ok) {
+  const useDeck = isPlain ? [...PLAIN_DECK] : isWhite ? [...WHITE_DECK] : [...(cards || deck)];
+  if (!isPlain && !isWhite && !validateDeck(useDeck).ok) {
     toast('需要恰好八张不重复的风物，才能落座开牌。');
     return;
   }
   const ep = ++actionEpoch;
   sfx.ensure();
   const persona = getPersona(opponent);
-  const activeRule = getMatchRule(isWhite ? 'standard' : (rule || matchRuleId));
-  if (!isWhite && !rule) matchRuleId = activeRule.id;
+  const activeRule = isPlain
+    ? { id: 'plain', name: '素版', short: '素版', desc: '单数字 · 固定 14 · 1 张镇盘 · 摸 4 打 1', scoreMode: 'max', threshold: 14, handSize: 4, ashPressure: 0, splashMode: 'none' }
+    : getMatchRule(isWhite ? 'standard' : (rule || matchRuleId));
+  if (!isWhite && !isPlain && !rule) matchRuleId = activeRule.id;
   humanColor = 'blue';
   aiColor = 'red';
   chosenSide = 'blue';
   chosenOpponent = persona.id;
   activePersona = persona;
   whiteMode = isWhite;
-  if (!isWhite) deck = [...useDeck];
+  if (!isWhite && !isPlain) deck = [...useDeck];
   savePreferences();
 
   busy = true;
@@ -2236,17 +2270,22 @@ async function startMatch({ side = 'blue', cards = null, rng = null, opponent = 
   dom.app.classList.remove('mode-title');
   dom.app.classList.add('mode-game');
   dom.app.classList.toggle('white-mode', isWhite);
+  dom.app.classList.toggle('plain-mode', isPlain);
   setupOrigin = null;
 
   const actualRng = rng || Math.random;
   let newState;
   try {
-    newState = createGame(isWhite ? [...WHITE_DECK] : useDeck, isWhite ? [...WHITE_DECK] : [...persona.deck], {
-      rng: actualRng,
-      variant: isWhite ? 'white' : 'classic',
-      rule: activeRule,
-    });
-    newState.turn = 'blue';
+    newState = createGame(
+      isPlain ? [...PLAIN_DECK] : isWhite ? [...WHITE_DECK] : useDeck,
+      isPlain ? [...PLAIN_DECK] : isWhite ? [...WHITE_DECK] : [...persona.deck],
+      {
+        rng: actualRng,
+        variant: isPlain ? 'plain' : isWhite ? 'white' : 'classic',
+        rule: activeRule,
+      },
+    );
+    if (newState.variant !== 'plain') newState.turn = 'blue';
     newState.turnNo = 0;
   } catch (err) {
     console.error(err);
@@ -2297,7 +2336,7 @@ function handleResultAction(action) {
   if (busy) return;
   if (action === 'again') {
     dom.screenResult.hidden = true;
-    startMatch({ side: humanColor, cards: [...deck], variant: whiteMode ? 'white' : 'classic' });
+    startMatch({ side: humanColor, cards: [...deck], variant: state?.variant === 'plain' ? 'plain' : whiteMode ? 'white' : 'classic' });
   } else if (action === 'adjust') {
     openSetup('result');
   } else if (action === 'title') {
@@ -2381,6 +2420,11 @@ function bindGlobalEvents() {
     sfx.ensure();
     sfx.select();
     openSetup('title');
+  });
+  dom.btnPlain?.addEventListener('click', () => {
+    sfx.ensure();
+    sfx.select();
+    startMatch({ variant: 'plain' });
   });
   dom.btnCodexTitle.addEventListener('click', () => {
     sfx.ensure();

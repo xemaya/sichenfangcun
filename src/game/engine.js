@@ -80,6 +80,44 @@ export function createGame(redDeck, blueDeck, options = {}) {
   const red = shuffle(redDeck, rng);
   const blue = shuffle(blueDeck, rng);
   const thresholds = Object.fromEntries(LINE_IDS.map((lid) => [lid, Number(rule.threshold) || BASE_THRESHOLD]));
+  if (options.variant === 'plain') {
+    const plainRule = {
+      id: 'plain',
+      name: '素版',
+      short: '素版',
+      desc: '单数字 · 固定 14 · 1 张镇盘 · 摸 4 打 1',
+      scoreMode: 'max',
+      threshold: 14,
+      handSize: 4,
+      ashPressure: 0,
+      splashMode: 'none',
+    };
+    const plainThresholds = Object.fromEntries(LINE_IDS.map((lid) => [lid, 14]));
+    const seedValue = 3 + Math.floor(rng() * 5);
+    const seedCell = Math.floor(rng() * 9);
+    const seed = makeInst(`p${seedValue}`, null, { neutral: true });
+    const board = Array(9).fill(null);
+    board[seedCell] = seed;
+    return {
+      variant: 'plain',
+      plain: true,
+      rule: plainRule,
+      scoreMode: 'max',
+      ashPressure: 0,
+      splashMode: 'none',
+      board,
+      hands: { red: red.slice(0, 4), blue: blue.slice(0, 4) },
+      decks: { red: red.slice(4), blue: blue.slice(4) },
+      turn: rng() < 0.5 ? 'red' : 'blue',
+      turnNo: 0,
+      phase: 'playing',
+      status: 'playing',
+      thresholds: plainThresholds,
+      lines: createEmptyLines(),
+      clamp: { owner: 'blue', available: false, line: null, value: 0 },
+      result: null,
+    };
+  }
   return {
     variant,
     rule: { ...rule, handSize },
@@ -185,6 +223,7 @@ export function computeLineData(state, lid) {
   const cards = [];
   let red = 0;
   let blue = 0;
+  let neutral = 0;
   let ash = 0;
   for (const cell of cells) {
     const inst = state.board[cell];
@@ -194,13 +233,15 @@ export function computeLineData(state, lid) {
       ash += Number(state?.ashPressure ?? ASH_PRESSURE);
     } else if (inst.owner === 'red') {
       red += value;
-    } else {
+    } else if (inst.owner === 'blue') {
       blue += value;
+    } else {
+      neutral += value;
     }
-    cards.push({ cell, uid: inst.uid, cardId: inst.cardId, owner: inst.owner, value, blank: Boolean(inst.blank), ash: Boolean(inst.blank) });
+    cards.push({ cell, uid: inst.uid, cardId: inst.cardId, owner: inst.owner, neutral: Boolean(inst.neutral), value, blank: Boolean(inst.blank), ash: Boolean(inst.blank) });
   }
   const threshold = state.thresholds?.[lid] ?? BASE_THRESHOLD;
-  const total = red + blue + ash;
+  const total = red + blue + neutral + ash;
   return {
     id: lid,
     type: meta.type,
@@ -211,6 +252,7 @@ export function computeLineData(state, lid) {
     cards,
     red,
     blue,
+    neutral,
     ash,
     spark: 0,
     clamp: 0,
@@ -237,6 +279,7 @@ export function cardFaceValue(inst) {
 
 export function cardPoints(state, cell, inst = state.board[cell]) {
   if (!isActive(inst)) return 0;
+  if (inst.neutral) return 0;
   const row = Number(inst.row) || 0;
   const col = Number(inst.col) || 0;
   return state?.scoreMode === 'min' ? Math.min(row, col) : Math.max(row, col);
@@ -250,7 +293,7 @@ export function livePoints(state) {
     if (!isActive(inst)) continue;
     const p = cardPoints(state, cell, inst);
     if (inst.owner === 'red') red += p;
-    else blue += p;
+    else if (inst.owner === 'blue') blue += p;
   }
   return { red, blue, total: red + blue };
 }
@@ -268,7 +311,7 @@ export function liveTally(state) {
 }
 
 export function computeFinalScores(state) {
-  const variant = state.variant === 'white' ? 'white' : 'classic';
+  const variant = state.variant === 'white' ? 'white' : state.variant === 'plain' ? 'plain' : 'classic';
   const points = livePoints(state);
   const lines = {};
   let redLines = 0;
@@ -523,6 +566,9 @@ export function playCard(state, action, options = {}) {
     steps.push({ kind: 'burst', state: round.state, events: round.events });
   }
 
+  if (work.plain && work.decks[actor].length) {
+    work.hands[actor].push(work.decks[actor].shift());
+  }
   work.turn = otherColor(actor);
   finishInPlace(work);
   return {

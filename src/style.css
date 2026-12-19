@@ -7460,3 +7460,19 @@ kbd {
   line-height: 1.55;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65);
 }
+
+/* 素版：压力读数余量与镇盘牌 */
+.g-rem {
+  margin-left: auto;
+  padding-left: 5px;
+  font-family: var(--latin);
+  font-size: 9px;
+  color: #e4bd7e;
+  white-space: nowrap;
+}
+
+.result-line .rl-neutral {
+  margin-left: 4px;
+  font-size: 9px;
+  color: #d6b276;
+}

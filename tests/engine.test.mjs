@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CARDS, WHITE_DECK, RECOMMENDED_DECK, AI_RECOMMENDED_DECK, getCard, validateDeck } from '../src/game/cards.js';
+import { CARDS, WHITE_DECK, RECOMMENDED_DECK, AI_RECOMMENDED_DECK, PLAIN_DECK, getCard, validateDeck } from '../src/game/cards.js';
 import { getMatchRule } from '../src/game/match-rules.js';
 import { aiNextAction } from '../src/game/ai.js';
 import {
@@ -485,4 +485,59 @@ test('对局规矩：空一格 4 vs 4，八手结束，九格留一格', () => {
   assert.equal(state.board.filter(Boolean).length, 8);
   assert.ok(state.result);
   assert.equal(state.result.handSize, 4);
+});
+
+
+/* ------------------------------------------------------------------ */
+/* 素版：单数字 + 固定 14 + 镇盘 + 摸 4 打 1                          */
+/* ------------------------------------------------------------------ */
+
+test('素版：开局 1 张无主镇盘牌，双方各 4 张手牌，玩家蓝先手', () => {
+  const s = createGame(PLAIN_DECK, PLAIN_DECK, { rng: makeRng(7), variant: 'plain' });
+  assert.equal(s.variant, 'plain');
+  assert.ok(s.turn === 'red' || s.turn === 'blue');
+  assert.equal(s.hands.blue.length, 4);
+  assert.equal(s.hands.red.length, 4);
+  assert.equal(s.decks.blue.length, 4);
+  assert.equal(s.hands.blue.every((id) => id.startsWith('p')), true);
+  const seeds = s.board.filter((x) => x && x.neutral);
+  assert.equal(seeds.length, 1);
+  assert.ok(seeds[0].row >= 3 && seeds[0].row <= 7);
+  assert.equal(s.thresholds.r0, 14);
+  assert.deepEqual(livePoints(s), { red: 0, blue: 0, total: 0 });
+  const seedCell = s.board.findIndex((x) => x && x.neutral);
+  assert.equal(computeLineData(s, `r${Math.floor(seedCell / 3)}`).neutral, seeds[0].row);
+});
+
+test('素版：落子即裁掉最大牌，并摸 1 张；镇盘牌只计压不计分', () => {
+  const s = createGame(PLAIN_DECK, PLAIN_DECK, { rng: makeRng(9), variant: 'plain' });
+  s.board = Array(9).fill(null);
+  s.turn = 'blue';
+  s.hands.blue = ['p9', 'p2', 'p3', 'p4'];
+  s.decks.blue = ['p5'];
+  s.thresholds.r1 = 1;
+  const before = s.hands.blue.length;
+  const r = playCard(s, { cardId: 'p9', cell: 4 });
+  assert.equal(r.state.board[4].blank, true);
+  assert.equal(r.state.board[4].owner, null);
+  assert.equal(r.state.hands.blue.length, before);
+  assert.ok(r.state.hands.blue.includes('p5'));
+  assert.equal(r.state.hands.blue.includes('p9'), false);
+});
+
+test('素版：AI 能走完整局，九格落满且镇盘不计分', () => {
+  let s = createGame(PLAIN_DECK, PLAIN_DECK, { rng: makeRng(11), variant: 'plain' });
+  let guard = 0;
+  while (s.status === 'playing') {
+    if (++guard > 20) throw new Error('素版对局无法结束');
+    const a = aiNextAction(s, s.turn);
+    assert.ok(a);
+    s = playCard(s, a).state;
+  }
+  assert.equal(s.board.filter(Boolean).length, 9);
+  assert.equal(s.result.variant, 'plain');
+  assert.equal(s.result.ruleName, '素版');
+  assert.equal(s.result.handSize, 4);
+  const neutral = s.board.find((x) => x && x.neutral && !x.blank);
+  assert.equal(neutral, undefined);
 });

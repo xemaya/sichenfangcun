@@ -133,7 +133,40 @@ export const WHITE_CARDS = WHITE_FACES.map(([hi, lo], i) => {
   };
 });
 
-export const CARD_BY_ID = Object.fromEntries([...CARDS, ...WHITE_CARDS].map((c) => [c.id, c]));
+
+/** 素版：只有单数字 2–9，没有动词/双轴/铜嘴。 */
+export const PLAIN_CARDS = Array.from({ length: 8 }, (_, i) => {
+  const value = i + 2;
+  return {
+    id: `p${value}`,
+    name: `素牌 ${value}`,
+    shortName: `素牌 ${value}`,
+    rarity: '普通',
+    rarityKey: 'common',
+    value,
+    row: value,
+    col: value,
+    base: value,
+    alt: value,
+    verb: 'none',
+    action: 'none',
+    n: 0,
+    dirs: [],
+    ports: [],
+    keyword: '素牌',
+    faceValue: String(value),
+    effectShort: `单数字 ${value}`,
+    effect: '素版：只有单数字；落子后按所在行、列求和，超过 14 就裁掉最大牌。',
+    flavor: '',
+    plain: true,
+    tags: ['素牌'],
+  };
+});
+
+export const PLAIN_DECK = PLAIN_CARDS.map((c) => c.id);
+export const PLAIN_CARD_BY_ID = Object.fromEntries(PLAIN_CARDS.map((c) => [c.id, c]));
+
+export const CARD_BY_ID = Object.fromEntries([...CARDS, ...WHITE_CARDS, ...PLAIN_CARDS].map((c) => [c.id, c]));
 export const RECOMMENDED_DECK = ['04', '07', '14', '02', '06', '08', '05', '10'];
 export const AI_RECOMMENDED_DECK = ['15', '07', '09', '03', '08', '13', '01', '12'];
 export const WHITE_DECK = WHITE_CARDS.map((c) => c.id);

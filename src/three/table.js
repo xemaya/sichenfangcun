@@ -6,7 +6,7 @@
  */
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { CARDS, WHITE_CARDS, CARD_BY_ID, BOILER_ACTIONS } from '../game/cards.js';
+import { CARDS, WHITE_CARDS, PLAIN_CARDS, CARD_BY_ID, BOILER_ACTIONS } from '../game/cards.js';
 import {
   LINE_IDS,
   LINE_META,
@@ -811,10 +811,32 @@ function drawTacticalCardCanvas(canvas, cardImages, inst, scoreMode = 'max', opt
     return;
   }
 
+  const card = CARD_BY_ID[inst.cardId];
+  if (card?.plain) {
+    const plainImg = cardImages[inst.cardId];
+    if (plainImg) ctx.drawImage(plainImg, 0, 0, W, H);
+    if (inst.neutral) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(18,13,8,0.9)';
+      ctx.strokeStyle = '#c49a58';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(40, 828, 216, 48, 8);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#f0d2a0';
+      ctx.font = '700 25px "Songti SC", "STSong", serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('镇盘 · 无主', 148, 853);
+      ctx.restore();
+    }
+    return;
+  }
+
   const baseImg = cardImages[inst.cardId];
   if (baseImg) ctx.drawImage(baseImg, 0, 0, W, H);
 
-  const card = CARD_BY_ID[inst.cardId];
   const rv = Number(inst.row) || 0;
   const cv = Number(inst.col) || 0;
   const baseRow = inst.swapped ? (card?.col ?? rv) : (card?.row ?? rv);
@@ -1160,7 +1182,7 @@ export class TableScene {
 
   async _loadTextures() {
     const whiteIds = WHITE_CARDS.map((c) => c.id);
-    const ids = [...CARDS.map((c) => c.id), ...whiteIds, 'blank', 'blank_ash', 'back'];
+    const ids = [...CARDS.map((c) => c.id), ...whiteIds, ...PLAIN_CARDS.map((c) => c.id), 'blank', 'blank_ash', 'back'];
     this.cardImages = {};
     const entries = await Promise.all(
       ids.map(async (id) => {
@@ -1216,8 +1238,10 @@ export class TableScene {
       rimRed: new THREE.MeshStandardMaterial({ color: 0xb63c2b, metalness: 0.46, roughness: 0.32, emissive: 0x5e0d07, emissiveIntensity: 0.7 }),
       rimBlue: new THREE.MeshStandardMaterial({ color: 0x26698f, metalness: 0.46, roughness: 0.32, emissive: 0x062b43, emissiveIntensity: 0.7 }),
       rimAsh: new THREE.MeshStandardMaterial({ color: 0x665b4e, metalness: 0.08, roughness: 0.92, emissive: 0x000000, emissiveIntensity: 0 }),
+      rimNeutral: new THREE.MeshStandardMaterial({ color: 0x9b8258, metalness: 0.55, roughness: 0.48, emissive: 0x1e160a, emissiveIntensity: 0.25 }),
       cornerRed: new THREE.MeshStandardMaterial({ color: 0xe6a277, metalness: 0.9, roughness: 0.3, emissive: 0x38170b, emissiveIntensity: 0.3 }),
       cornerBlue: new THREE.MeshStandardMaterial({ color: 0x9ac8df, metalness: 0.9, roughness: 0.27, emissive: 0x071e2d, emissiveIntensity: 0.3 }),
+      cornerNeutral: new THREE.MeshStandardMaterial({ color: 0xcbb887, metalness: 0.76, roughness: 0.36, emissive: 0x251c0c, emissiveIntensity: 0.2 }),
       ledRed: new THREE.MeshStandardMaterial({ color: 0x8f2418, metalness: 0.25, roughness: 0.22, emissive: 0xff4e2e, emissiveIntensity: 1.45 }),
       ledBlue: new THREE.MeshStandardMaterial({ color: 0x164762, metalness: 0.25, roughness: 0.22, emissive: 0x51b5ff, emissiveIntensity: 1.45 }),
       ledOff: new THREE.MeshStandardMaterial({ color: 0x4a3b2b, metalness: 0.45, roughness: 0.38, emissive: 0x000000, emissiveIntensity: 0 }),
@@ -1992,8 +2016,9 @@ export class TableScene {
     content.name = 'card-content';
     content.scale.set(this.cardZoom, 1, this.cardZoom);
     root.add(content);
-    const ownerRimMat = inst.owner === 'red' ? this.mat.rimRed : this.mat.rimBlue;
-    const ownerCornerMat = inst.owner === 'red' ? this.mat.cornerRed : this.mat.cornerBlue;
+    const neutral = Boolean(inst.neutral);
+    const ownerRimMat = neutral ? this.mat.rimNeutral : inst.owner === 'red' ? this.mat.rimRed : this.mat.rimBlue;
+    const ownerCornerMat = neutral ? this.mat.cornerNeutral : inst.owner === 'red' ? this.mat.cornerRed : this.mat.cornerBlue;
     const body = new THREE.Mesh(this.geos.cardBody, inst.blank ? this.mat.rimAsh : ownerRimMat);
     body.castShadow = true;
     body.receiveShadow = true;
@@ -2008,7 +2033,7 @@ export class TableScene {
     tacticalTex.wrapS = tacticalTex.wrapT = THREE.ClampToEdgeWrapping;
     tacticalTex.needsUpdate = true;
 
-    const ownerTint = inst.blank ? 0xffffff : inst.owner === 'red' ? 0xffd4c6 : 0xcfe8ff;
+    const ownerTint = inst.blank || neutral ? 0xffffff : inst.owner === 'red' ? 0xffd4c6 : 0xcfe8ff;
     const topMat = new THREE.MeshStandardMaterial({
       map: tacticalTex,
       color: ownerTint,
@@ -2022,7 +2047,7 @@ export class TableScene {
     top.receiveShadow = true;
     content.add(top);
 
-    const rimMat = inst.blank ? this.mat.rimAsh : inst.owner === 'red' ? this.mat.rimRed : this.mat.rimBlue;
+    const rimMat = inst.blank ? this.mat.rimAsh : neutral ? this.mat.rimNeutral : inst.owner === 'red' ? this.mat.rimRed : this.mat.rimBlue;
     const rim = new THREE.Mesh(this.geos.cardRim, rimMat);
     rim.rotation.x = -Math.PI / 2;
     rim.position.y = 0.03;
@@ -2039,7 +2064,7 @@ export class TableScene {
         corners.add(cap);
       }
     }
-    corners.visible = !inst.blank;
+    corners.visible = !inst.blank && !neutral;
     content.add(corners);
 
     // 解耦 3D 边缘硬件：对牌动词（校码/拨向）装锋利锥形喷嘴；对线动词（调阀）装双端平口锅炉法兰管箍
@@ -2209,9 +2234,10 @@ export class TableScene {
           this._refreshCardCanvas(group, inst, scoreMode);
           if (animate) promises.push(this._animateBlankCard(group, cell));
         } else if (wasBlank && !inst.blank) {
-          ud.rim.material = inst.owner === 'red' ? this.mat.rimRed : this.mat.rimBlue;
-          ud.body.material = inst.owner === 'red' ? this.mat.rimRed : this.mat.rimBlue;
-          ud.topMat.color.setHex(inst.owner === 'red' ? 0xffd4c6 : 0xcfe8ff);
+          const neutralOwner = Boolean(inst.neutral);
+          ud.rim.material = neutralOwner ? this.mat.rimNeutral : inst.owner === 'red' ? this.mat.rimRed : this.mat.rimBlue;
+          ud.body.material = neutralOwner ? this.mat.rimNeutral : inst.owner === 'red' ? this.mat.rimRed : this.mat.rimBlue;
+          ud.topMat.color.setHex(neutralOwner ? 0xffffff : inst.owner === 'red' ? 0xffd4c6 : 0xcfe8ff);
           ud.corners.visible = true;
           ud.portsGroup.visible = true;
           this._refreshCardCanvas(group, inst, scoreMode);
