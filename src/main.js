@@ -71,6 +71,7 @@ const dom = {
   cellLayer: $('#cell-layer'),
   weightLayer: $('#weight-layer'),
   gaugeLayer: $('#gauge-layer'),
+  pressureStrip: $('#pressure-strip'),
   floatLayer: $('#float-layer'),
   flashLayer: $('#flash-layer'),
   roundPlaque: $('.round-plaque'),
@@ -296,9 +297,9 @@ function buildMatchRuleOptions() {
 }
 
 const ACTION_HINT = {
-  rotate: '相邻牌两数互换',
-  value: '相邻牌两数 ±2',
-  valve: '行/列红线 ±2',
+  rotate: '横⇄纵 · 邻牌两数互换',
+  value: '牌 ±2 · 邻牌两数增减',
+  valve: '限 ±2 · 整线红线推拉',
 };
 
 function rulesMarkup() {
@@ -324,9 +325,9 @@ function rulesMarkup() {
   return `
     <div class="rules-hero rules-hero--compact">
       <div class="rules-quote">
-        <span class="rq-small">《四四戏》核心规则书 v3.3 · 一屏读完</span>
+        <span class="rq-small">《四四戏》核心规则书 v3.4 · 一屏读完</span>
         <h3>九格落满，点数定局。</h3>
-        <p>每张牌只看两处：<b>右上表盘加横行</b>、<b>左下表盘加纵列</b>。落子时按左上动词钮与四边铜嘴方向触发一次；标准局裁成 0 点空白废纸，<b>死灰局</b>才烧成 3/3 死灰并向四邻溅射。</p>
+        <p>每张牌正交直连两块表：<b>右缘暖铜横标加横行（→）</b>、<b>底缘青钢纵标加纵列（↓）</b>，亮金王冠高亮终局主计分值。落子按边缘尖嘴或贯通导压管触发一次；标准局超压裁成 0 点空白废纸，<b>死灰局</b>烧成 3/3 死灰并向四邻溅射。</p>
       </div>
       <div class="rules-facts">${factsHtml}</div>
     </div>
@@ -334,25 +335,25 @@ function rulesMarkup() {
     <div class="rule-steps">
       <div class="rule-step">
         <span class="step-no">1</span>
-        <div><h4>拍牌</h4><p>选一张手牌落进空槽：右上表盘加本行，左下表盘加本列；左上动词钮按<b>铜嘴方向</b>触发一次。不需要落子后再选目标。</p></div>
+        <div><h4>拍牌</h4><p>选一张手牌落入空槽：右缘横标加本行，底缘纵标加本列；<b>锋利尖嘴</b>打相邻牌（校码/拨向），<b>平口法兰管</b>改整条行/列红线（调阀）。</p></div>
       </div>
       <div class="rule-step">
         <span class="step-no">2</span>
-        <div><h4>检压</h4><p>六条战线实时求和。任意一线 <b>总压力 &gt; 红线</b>，把该线<b>点数最高的存活牌</b>裁成 0 点空白废纸；若本局是<b>死灰局</b>，则改为 3/3 死灰并向四邻溅射 +1/+1，可级联。</p></div>
+        <div><h4>检压</h4><p>六条战线实时求和。任意一线 <b>总压力 &gt; 红线</b>，把该线<b>当前轴值最高的存活牌</b>裁成 0 点空白废纸；若本局是<b>死灰局</b>，则改为 3/3 死灰并向四邻溅射 +1/+1，可级联。</p></div>
       </div>
       <div class="rule-step">
         <span class="step-no">3</span>
-        <div><h4>终局</h4><p>九格填满，每张存活牌取<b>右上/左下较高者</b>，双方相加；点数多者胜，相同作和。</p></div>
+        <div><h4>终局</h4><p>九格填满，每张存活牌取<b>王冠高亮的主计分值（max(横, 纵)）</b>，双方相加；点数多者胜，相同作和。</p></div>
       </div>
     </div>
 
-    <div class="rule-actions-title">三个动词 · 认图标就够</div>
+    <div class="rule-actions-title">三个动词 · 尖嘴打邻牌，法兰管拧整线</div>
     <div class="rule-actions">${actions}</div>
 
     <div class="rule-notes">
       <span><b>14</b> 默认红线；超过才爆，等于安全。</span>
       <span><b>标准局</b>：空白废纸 0 点；<b>死灰局</b>：3/3 残压、终局 0 分、绝缘。</span>
-      <span><b>拨向只换两个数字</b>；铜嘴与技能不重新触发。</span>
+      <span><b>拨向（横⇄纵）</b>只交换右缘与底缘两数；卡体不旋转、技能不重触发。</span>
     </div>
 
     <div class="rule-presets">
@@ -361,7 +362,7 @@ function rulesMarkup() {
         return `<span><b>${esc(r.name)}</b>${esc(r.desc)}</span>`;
       }).join('')}
     </div>
-    <p class="rule-footnote">更细的结算口径：标准局裁成 0 点空白废纸；死灰局裁成 3/3 死灰，先整批翻面，再向四邻存活牌溅射 +1/+1，随后重算并级联。死灰不受拨向/校码/溅射影响；整线只剩死灰时停机。终局只比存活牌 max(右上, 左下) 之和；低值局改取 min。</p>
+    <p class="rule-footnote">更细的结算口径：标准局裁成 0 点空白废纸；死灰局裁成 3/3 死灰，先整批翻面，再向四邻存活牌溅射 +1/+1，随后重算并级联。死灰不受拨向/校码/溅射影响；整线只剩死灰时停机。终局只比存活牌 max(横, 纵) 之和；低值局改取 min。</p>
   `;
 }
 
@@ -376,15 +377,15 @@ function codexMarkup() {
     (c) =>
       `<div class="codex-card" data-card-id="${c.id}" tabindex="0" role="group" aria-label="${esc(c.name)}，${esc(c.rarity)}，横 ${c.row} / 纵 ${c.col}。${esc(c.effect)}">` +
       `<img src="cards/${c.id}.svg" alt="${esc(c.name)} 卡面" draggable="false" />` +
-      `<div class="codex-caption"><strong>${esc(c.name)}</strong><span>${c.row}/${c.col} · ${esc(c.keyword)}</span></div></div>`,
+      `<div class="codex-caption"><strong>${esc(c.name)}</strong><span>→${c.row} ↓${c.col} · ${esc(c.keyword)}</span></div></div>`,
   ).join('');
   return `
     <div class="codex-head">
-      <div><h3>十五张风物牌 · 铜版晒纸定稿</h3><p>悬停或聚焦任意卡面，可展开双轴表盘、动词钮、蒸汽铜嘴与风物小传。每张牌只有一个动词；稀有卡可以严格更强。</p></div>
+      <div><h3>十五张风物牌 · 正交双轨铜版定稿</h3><p>右缘暖铜横标直指横行表，底缘青钢纵标直指纵列表；射流尖嘴专打邻牌，贯通法兰铜管专改整线红线。</p></div>
       ${legend}
     </div>
     <div class="codex-grid">${cardsHtml}</div>
-    <p class="codex-footnote">构筑限制：每套卡组恰好 8 张，同名限带 1 张；开局抽 5 张起手，本局不再补牌。右上表盘只加横行，左下表盘只加纵列；左上八角钮是动词，四边铜嘴决定目标；终局每张存活牌取较高值相加。</p>
+    <p class="codex-footnote">构筑限制：每套卡组恰好 8 张，同名限带 1 张；开局抽 5 张起手，本局不再补牌。右缘横标只加横行，底缘纵标只加纵列；王冠星芒标示终局主计分值。</p>
   `;
 }
 
@@ -859,12 +860,13 @@ function refreshGuidance() {
     const card = getCard(selectedCardId);
     sig = `selected:${selectedCardId}:${state.turnNo}`;
     if (card.plain) {
-      hint = '白牌没有动词；选空槽落下';
-      text = `【白牌 横 ${card.row} / 纵 ${card.col}】→ 空槽落子`;
+      hint = '白牌没有动词；悬停空槽可预演行/列压力变化';
+      text = `【白牌 横→${card.row} / ↓纵${card.col}】→ 悬停空槽预演，点击落子`;
     } else {
-      const mag = card.verb === 'rotate' ? '90°' : signed(card.n);
-      hint = '选一个空槽，落子即按铜嘴方向触发一次动词';
-      text = `【${esc(card.name)} · ${esc(card.keyword)} ${mag} · 铜嘴 ${portSymbols(card.ports)}】→ 空槽落子`;
+      const mag = card.verb === 'rotate' ? '横⇄纵' : card.verb === 'value' ? `牌 ${signed(card.n)}` : `限 ${signed(card.n)}`;
+      const hwLabel = card.verb === 'valve' ? '导压管' : '喷嘴';
+      hint = '悬停空槽可实时预演 3D 管线、邻牌改数与压力表红线';
+      text = `【${esc(card.name)} · ${esc(card.keyword)}（${mag}）· ${hwLabel} ${portSymbols(card.ports)}】→ 空槽落子`;
     }
     actions = '<button type="button" class="prompt-btn" data-prompt-action="cancel-select">收回</button>';
   } else {
@@ -876,7 +878,7 @@ function refreshGuidance() {
 }
 
 /* ------------------------------------------------------------------ */
-/* 棋盘快照渲染：权重、压力表票据、实时比分                               */
+/* 棋盘快照渲染：压力表票据、实时比分（3D 牌面自身已实时重绘唯一大数字）  */
 /* ------------------------------------------------------------------ */
 
 function refreshTally(snapshot = viewState) {
@@ -886,34 +888,11 @@ function refreshTally(snapshot = viewState) {
   dom.tallyBlue.textContent = String(live.blue);
 }
 
-function refreshWeights(snapshot = viewState) {
-  if (!snapshot) return;
+function refreshWeights() {
+  // 3D 实体卡面右缘与底缘已实时重绘大号战术双标，隐藏旧悬浮小胶囊彻底消除新旧数字打架
   for (let cell = 0; cell < 9; cell++) {
     const wrap = overlay.weights[cell];
-    const chip = wrap.firstElementChild;
-    const inst = snapshot.board[cell];
-    if (!inst) {
-      wrap.hidden = true;
-      continue;
-    }
-    wrap.hidden = false;
-    if (inst.blank) {
-      chip.className = 'weight-chip is-ash';
-      chip.innerHTML = `<span class="ash-mark">${inst.row}·${inst.col}</span>`;
-      continue;
-    }
-    const rv = cardValueInLine(snapshot, cell, inst, `r${cellRow(cell)}`);
-    const cv = cardValueInLine(snapshot, cell, inst, `c${cellCol(cell)}`);
-    let html = '';
-    if (rv === cv) {
-      html += `<b>${rv}</b>`;
-    } else {
-      html +=
-        `<span class="w-axis w-row" title="横行身价">→<b>${rv}</b></span>` +
-        `<span class="w-axis w-col" title="纵列身价">↓<b>${cv}</b></span>`;
-    }
-    chip.className = `weight-chip is-${inst.owner}`;
-    chip.innerHTML = html;
+    if (wrap) wrap.hidden = true;
   }
 }
 
@@ -930,22 +909,59 @@ function refreshGaugeTickets(stats, { preview = false } = {}) {
     const prev = gaugePrevTotals[lid];
     const delta = typeof prev === 'number' ? d.total - prev : 0;
     const bump = delta > 0 ? ' is-up' : delta < 0 ? ' is-down' : '';
-    // 预演时直接贴在读数后面：R2 14 (+4) / 红线 14
     const base = currentStats?.[lid];
     const previewDelta = preview && base ? d.total - base.total : 0;
+    const thDelta = preview && base ? d.threshold - base.threshold : 0;
     const deltaChip = previewDelta
       ? `<span class="g-delta${d.overloaded ? ' is-danger' : ''}">${previewDelta > 0 ? '+' : '−'}${Math.abs(previewDelta)}</span>`
       : '';
+    const thText = d.weld
+      ? '焊'
+      : thDelta !== 0
+        ? `/ ${base.threshold}→${d.threshold}`
+        : `/ ${d.threshold}`;
+    const thCls = thDelta < 0
+      ? ' is-low is-shift'
+      : thDelta > 0
+        ? ' is-high is-shift'
+        : d.threshold > 14
+          ? ' is-high'
+          : d.threshold < 14
+            ? ' is-low'
+            : '';
+    const fill = Math.max(0, Math.min(1, d.total / Math.max(1, d.threshold)));
     card.innerHTML =
-      `<span class="g-row"><b class="g-name">${d.short}</b><b class="g-total${bump}">${d.total}</b>${deltaChip}<small class="g-th${d.threshold > 14 ? ' is-high' : d.threshold < 14 ? ' is-low' : ''}">${d.weld ? '焊' : `/ ${d.threshold}`}</small></span>` +
-      `<span class="g-bar"><i class="gr" style="--n:${d.red}"></i><i class="gb" style="--n:${d.blue}"></i><i class="ga" style="--n:${d.ash || 0}"></i></span>`;
-    gaugePrevTotals[lid] = d.total;
+      `<span class="g-row"><b class="g-name">${d.short}</b><b class="g-total${bump}">${d.total}</b>${deltaChip}<small class="g-th${thCls}">${thText}</small></span>` +
+      `<span class="g-bar"><i class="g-fill" style="--p:${fill.toFixed(3)}"></i></span>`;
+    if (!preview) gaugePrevTotals[lid] = d.total;
     btn.classList.toggle('danger', Boolean(d.overloaded));
     btn.classList.toggle('is-weld', Boolean(d.weld));
     btn.classList.toggle('is-preview', Boolean(preview));
+    btn.classList.toggle('is-th-preview', Boolean(thDelta !== 0));
     btn.classList.toggle('is-near', !d.weld && !d.overloaded && d.total >= d.threshold - 3);
   }
+  renderPressureStrip(stats);
   refreshGaugeModes();
+}
+
+function renderPressureStrip(stats) {
+  if (!dom.pressureStrip || !stats) return;
+  dom.pressureStrip.innerHTML = LINE_IDS.map((lid) => {
+    const d = stats[lid];
+    return `<span class="ps-item${d.overloaded ? ' is-danger' : ''}"><b>${d.short}</b>${d.total}<i>/</i>${d.threshold}</span>`;
+  }).join('');
+}
+
+function updateBoardZoom() {
+  if (!table) return;
+  const active = Boolean(selectedCardId) && !busy && Boolean(state) && state.status === 'playing' && state.turn === humanColor && state.phase === 'playing';
+  // 只在桌高足够时拉到 1.25×；1280×800 这类矮屏保持原尺寸，避免裁掉底行。
+  const vh = window.visualViewport?.height || window.innerHeight;
+  const factor = 1 + 0.25 * Math.max(0, Math.min(1, (vh - 850) / 111));
+  const zoomed = active && factor > 1.001;
+  table.setZoom(active ? factor : 1);
+  dom.app.classList.toggle('is-board-zoom', zoomed);
+  if (dom.pressureStrip) dom.pressureStrip.hidden = !zoomed;
 }
 
 function refreshGaugeModes() {
@@ -1017,6 +1033,7 @@ function refreshCellClasses() {
     }
     btn.setAttribute('aria-label', label);
   }
+  updateBoardZoom();
 }
 
 /* ------------------------------------------------------------------ */
@@ -1108,27 +1125,29 @@ function cardTooltipHtml(cardId, { cell = null, inst = null, snapshot = null } =
       `<p class="tt-flavor">“烧尽的纸，也会压住管道。”</p>`
     );
   }
-  const mag = c.verb === 'rotate' ? '90°' : c.verb === 'none' ? '—' : signed(c.n);
+  const mag = c.verb === 'rotate' ? '横⇄纵' : c.verb === 'none' ? '—' : c.verb === 'value' ? `牌 ${signed(c.n)}` : `限 ${signed(c.n)}`;
   if (c.plain) {
     return (
       `<div class="tt-head"><h4 class="tt-name">${esc(c.name)}</h4><span class="tt-rarity">白牌试验</span></div>` +
-      `<div class="tt-stats"><span>横行 <b>${c.row}</b></span><span>纵列 <b>${c.col}</b></span><span>没有动词</span></div>` +
-      `<p class="tt-effect">白牌只有两个数字：右上加横行，左下加纵列。可以被拨向交换。</p>`
+      `<div class="tt-stats"><span>横→ <b>${c.row}</b></span><span>↓纵 <b>${c.col}</b></span><span>没有动词</span></div>` +
+      `<p class="tt-effect">白牌只有两个数字：右缘横标加横行，底缘纵标加纵列。可以被拨向互换。</p>`
     );
   }
   const rv = inst && snapshot ? cardValueInLine(snapshot, cell, inst, `r${cellRow(cell)}`) : c.row;
   const cv = inst && snapshot ? cardValueInLine(snapshot, cell, inst, `c${cellCol(cell)}`) : c.col;
+  const hwName = c.verb === 'valve' ? '导压管' : '喷嘴';
   let cellLine = '';
   if (inst && snapshot) {
     if (inst.blank) {
       cellLine = `<div class="tt-line">此格现在是【空白废纸】· 0 点 · 仍占据格位，不能再落子。</div>`;
     } else {
-      cellLine = `<div class="tt-line">${cellLabel(cell)} · 横行 <b>${rv}</b> · 纵列 <b>${cv}</b></div>`;
+      const scoreVal = snapshot.scoreMode === 'min' ? Math.min(rv, cv) : Math.max(rv, cv);
+      cellLine = `<div class="tt-line">${cellLabel(cell)} 实时读数 · 横→ <b>${rv}</b> · ↓纵 <b>${cv}</b> · 主计分 <b>${scoreVal}</b></div>`;
     }
   }
   return (
     `<div class="tt-head"><h4 class="tt-name">${esc(c.name)}</h4><span class="tt-rarity ${c.rarityKey}">${esc(c.rarity)} · No.${c.id}</span></div>` +
-    `<div class="tt-stats"><span>横行 <b>${c.row}</b></span><span>纵列 <b>${c.col}</b></span><span>动词 <b>${esc(action.label)}</b> ${esc(mag)}</span><span>铜嘴 <b>${portSymbols(c.ports)}</b></span></div>` +
+    `<div class="tt-stats"><span>基础横→ <b>${c.row}</b></span><span>基础↓纵 <b>${c.col}</b></span><span>动词 <b>${esc(action.label)}</b> ${esc(mag)}</span><span>${hwName} <b>${portSymbols(c.ports)}</b></span></div>` +
     `<p class="tt-effect">${esc(c.effect)}</p>` +
     `<p class="tt-flavor">“${esc(c.flavor)}”</p>` +
     cellLine
@@ -1154,12 +1173,12 @@ function lineTooltipHtml(lid, snapshot = viewState) {
     `<div class="tt-head"><h4 class="tt-name">${LINE_META[lid].label}</h4><span class="tt-rarity">压力表</span></div>` +
     `<div class="tt-stats">${bits.map((b) => `<span>${b}</span>`).join('')}<span>Σ 总压力 <b>${d.total}</b> / 红线 <b>${d.threshold}</b></span></div>` +
     `<p class="tt-effect">${status}</p>` +
-    `<div class="tt-line">若压力 <b>&gt;</b> 红线：当场裁剪该线当前点数最高的存活牌；并列最高者全部裁剪。</div>`
+    `<div class="tt-line">若压力 <b>&gt;</b> 红线：当场裁剪该线当前轴值最高的存活牌；并列最高者全部裁剪。</div>`
   );
 }
 
 /* ------------------------------------------------------------------ */
-/* 预览：落子预演 / 铜夹预演                                             */
+/* 预览：落子 3D 管线预演 / 铜夹预演                                     */
 /* ------------------------------------------------------------------ */
 
 function compareCutCells(preState, postState) {
@@ -1172,7 +1191,7 @@ function compareCutCells(preState, postState) {
   return out;
 }
 
-/** 把预演出的落子异能事件，翻译成棋盘上的短标签。 */
+/** 把预演出的落子异能事件，翻译成棋盘上的前后变化短标签。 */
 function buildPreviewTags(events = []) {
   const tags = new Map();
   const put = (cell, text, tone) => {
@@ -1193,32 +1212,28 @@ function buildPreviewTags(events = []) {
       continue;
     }
     switch (ev.type) {
-      case 'inject':
-        put(ev.targetCell, `+${Math.abs(ev.amount ?? 2)}`, 'is-up');
+      case 'inject': {
+        const amt = Math.abs(ev.amount ?? 2);
+        const afterStr = ev.after ? ` →${ev.after.row} ↓${ev.after.col}` : '';
+        put(ev.targetCell, `+${amt}${afterStr}`, 'is-up');
         break;
-      case 'shield':
-        put(ev.targetCell, '❖ 栓', 'is-mark');
+      }
+      case 'steal': {
+        const amt = Math.abs(ev.amount ?? 2);
+        const afterStr = ev.after ? ` →${ev.after.row} ↓${ev.after.col}` : '';
+        put(ev.targetCell, `−${amt}${afterStr}`, 'is-down');
         break;
-      case 'steal':
-        put(ev.targetCell, `−${Math.abs(ev.amount ?? 2)}`, 'is-down');
+      }
+      case 'rotate': {
+        const afterStr = ev.after ? ` →${ev.after.row} ↓${ev.after.col}` : '';
+        put(ev.targetCell, `⇄${afterStr}`, 'is-mark');
         break;
-      case 'rotate':
-        put(ev.targetCell, '↻ 90°', 'is-mark');
-        break;
-      case 'whirl':
-        for (const t of ev.targets || []) put(t.cell, '↻ 90°', 'is-mark');
-        break;
-      case 'reclaim':
-        put(ev.cell, `+${ev.gain}`, 'is-up');
-        break;
-      case 'boundary':
-        put(ev.cell, '+2 · 栓', 'is-up');
-        break;
+      }
       default:
         break;
     }
   }
-  for (const [cell, n] of splashCount) put(cell, `+${n} / +${n}`, 'is-up');
+  for (const [cell, n] of splashCount) put(cell, `溅射 +${n}/+${n}`, 'is-up');
   return tags;
 }
 
@@ -1241,9 +1256,12 @@ function applyPreviewVisuals() {
   if (previewPlay?.values) {
     const { rv, cv } = previewPlay.values;
     previewTags.set(previewPlay.cell, {
-      text: rv === cv ? `${rv}` : `→${rv} ↓${cv}`,
-      tone: rv === cv ? 'is-axis' : 'is-axis is-split',
+      text: `→${rv} ↓${cv}`,
+      tone: 'is-axis is-split',
     });
+  }
+  if (previewPlay) {
+    table.showPortPreview(previewPlay.cell, previewPlay.cardId, state, previewPlay);
   }
   table.setGaugeData(stats);
   refreshGaugeTickets(stats, { preview: true });
@@ -1273,11 +1291,11 @@ function clearAllModes() {
   hoverCell = null;
   clearPreviews();
   hideTooltip();
+  updateBoardZoom();
 }
 
 function setPlayPreview(cardId, cell) {
   if (busy || !state || state.status !== 'playing' || state.turn !== humanColor) return;
-  const card = getCard(cardId);
   let res;
   try {
     res = playCard(state, { cardId, cell });
@@ -1294,7 +1312,7 @@ function setPlayPreview(cardId, cell) {
       }
     : null;
   const sameGhost = previewPlay && previewPlay.cardId === cardId && previewPlay.cell === cell && table && table.ghost;
-  if (!sameGhost) table.showGhost(cardId, cell, 0);
+  if (!sameGhost) table.showGhost(cardId, cell, state.scoreMode);
   previewPlay = { cardId, cell, state: res.state, cutCells, events, values };
   previewClamp = null;
   applyPreviewVisuals();
@@ -1571,39 +1589,28 @@ function spawnEventFloats(step) {
   if (!table || !step.events) return;
   for (const ev of step.events) {
     switch (ev.type) {
-      case 'shield':
-        spawnFloatAtCell('❖ 防爆栓', ev.targetCell, 'teal');
-        break;
-      case 'boundary':
-        spawnFloatAtCell('▲ 边界 +2', ev.cell, '', -28);
-        spawnFloatAtCell('❖ 防爆栓', ev.cell, 'teal', -2);
-        break;
       case 'inject':
-        spawnFloatAtCell(`± +${Math.abs(ev.amount ?? 2)}`, ev.targetCell, '');
+        spawnFloatAtCell(`牌 +${Math.abs(ev.amount ?? 2)}`, ev.targetCell, '');
         break;
       case 'steal':
-        spawnFloatAtCell(`± −${Math.abs(ev.amount ?? 2)}`, ev.targetCell, 'danger');
+        spawnFloatAtCell(`牌 −${Math.abs(ev.amount ?? 2)}`, ev.targetCell, 'teal');
         break;
       case 'alarm':
-        spawnFloatAtGauge(`红线 ${ev.value >= 0 ? '+' : '−'}${Math.abs(ev.value)}`, ev.line, ev.value >= 0 ? 'teal' : 'danger');
+        spawnFloatAtGauge(
+          `红线 ${ev.value >= 0 ? '+' : '−'}${Math.abs(ev.value)} (${ev.after})`,
+          ev.line,
+          ev.value >= 0 ? 'teal' : 'danger',
+        );
         break;
       case 'splash':
-        spawnFloatAtCell('+1 / +1', ev.targetCell, '', -14);
+        spawnFloatAtCell('溅射 +1/+1', ev.targetCell, '', -14);
         break;
       case 'rotate':
-        spawnFloatAtCell(ev.baseGain ? '↻ 90° · +1' : '↻ 90°', ev.targetCell, '');
-        break;
-      case 'whirl':
-        spawnFloatAtCell('↻ 群转 90°', ev.cell, 'teal');
-        break;
-      case 'alarm':
-        spawnFloatAtGauge('⚙ 红线 −2', ev.line, 'danger');
-        break;
-      case 'spark':
-        spawnFloatAtGauge('▲ 虚火 +3', ev.line, 'danger');
-        break;
-      case 'reclaim':
-        spawnFloatAtCell(`▼ +${ev.gain}`, ev.cell, '');
+        spawnFloatAtCell(
+          ev.after ? `横⇄纵 →${ev.after.row} ↓${ev.after.col}` : '横⇄纵',
+          ev.targetCell,
+          'teal',
+        );
         break;
       case 'weld':
         for (const lid of ev.lines) spawnFloatAtGauge('❖ 已焊死', lid, 'teal');
@@ -1612,9 +1619,7 @@ function spawnEventFloats(step) {
         spawnFloatAtGauge(ev.value > 0 ? '+2 增压' : '−2 泄压', ev.line, ev.value > 0 ? 'danger' : 'teal');
         break;
       case 'burst': {
-        for (const cell of ev.cutCells || []) spawnFloatAtCell('裁成废纸', cell, 'danger', -8);
-        for (const cell of ev.shieldCells || []) spawnFloatAtCell('❖ 栓碎裂', cell, 'teal', -8);
-        for (const b of ev.buffed || []) spawnFloatAtCell(`余压 +${b.amount}`, b.cell, '', -26);
+        for (const cell of ev.cutCells || []) spawnFloatAtCell('过载裁剪', cell, 'danger', -8);
         break;
       }
       default:
@@ -1637,10 +1642,12 @@ async function applySnapshotToBoard(snapshot, { entryCell = null, animate = true
   refreshGaugeModes();
 }
 
+/** 落子三拍物理演出：第一拍落槽蓄压 → 第二拍物理传动形变/飞牌换标 → 第三拍推针检压与过载爆表 */
 async function animateSteps(steps, ep, actor) {
   for (const step of steps) {
     if (ep !== actionEpoch) return false;
     if (step.kind === 'place') {
+      // 第一拍：落格咬合 + 端口蓄压点亮
       await table.syncBoard(step.state, { entryCell: step.cell, animate: true });
       if (ep !== actionEpoch) return false;
       viewState = step.state;
@@ -1650,9 +1657,31 @@ async function animateSteps(steps, ep, actor) {
       refreshTally(step.state);
       refreshCellClasses();
       refreshGaugeModes();
-      if (!(await waitAnimation(70, ep))) return false;
+      if (!(await waitAnimation(60, ep))) return false;
     } else if (step.kind === 'onPlay') {
-      await table.syncBoard(step.state, { animate: true });
+      // 第二拍：先播放物理传动（射流涨缩 / 3D 飞牌换标 / 整线导压扫红线），到位瞬间再把全局状态与指针推到位
+      const playedInst = step.state.board[step.cell];
+      const playedCard = playedInst ? getCard(playedInst.cardId) : null;
+      const act = playedCard ? BOILER_ACTIONS[playedCard.action] : null;
+      appendStepLogs(step, actor);
+      if (step.events.length > 0) {
+        applyEventSfx(step.events);
+        spawnEventFloats(step);
+        if (act && playedCard.verb !== 'none') {
+          const mag =
+            playedCard.verb === 'rotate'
+              ? '横⇄纵'
+              : playedCard.verb === 'value'
+                ? `牌 ${signed(playedCard.n)}`
+                : `限 ${signed(playedCard.n)}`;
+          const cool = playedCard.verb === 'rotate' || (playedCard.verb === 'valve' && playedCard.n > 0);
+          showBanner(`${act.en} · ON PLAY`, `${act.glyph} ${act.label} · ${mag}`, cool ? 'tone-teal' : 'tone-danger');
+          triggerFlash(cool ? 'teal' : 'warm');
+        }
+      }
+      await table.playVerbTransmission(step.cell, playedCard, step.events, step.state);
+      if (ep !== actionEpoch) return false;
+      await table.syncBoard(step.state, { animate: false });
       if (ep !== actionEpoch) return false;
       viewState = step.state;
       currentStats = computeAllLines(step.state);
@@ -1661,21 +1690,7 @@ async function animateSteps(steps, ep, actor) {
       refreshTally(step.state);
       refreshCellClasses();
       refreshGaugeModes();
-      appendStepLogs(step, actor);
-      applyEventSfx(step.events);
-      spawnEventFloats(step);
-      const playedInst = viewState.board[step.cell];
-      const playedCard = playedInst ? getCard(playedInst.cardId) : null;
-      const act = playedCard ? BOILER_ACTIONS[playedCard.action] : null;
-      if (act && playedCard.verb !== 'none') {
-        const mag = playedCard.verb === 'rotate' ? '90°' : signed(playedCard.n);
-        const cool = playedCard.verb === 'rotate';
-        showBanner(`${act.en} · ON PLAY`, `${act.glyph} ${act.label} ${mag}`.trim(), cool ? 'tone-teal' : 'tone-danger');
-        triggerFlash(cool ? 'teal' : 'warm');
-      }
-      await table.playEvents(step.events);
-      if (ep !== actionEpoch) return false;
-      if (!(await waitAnimation(75, ep))) return false;
+      if (step.events.length > 0 && !(await waitAnimation(70, ep))) return false;
     } else if (step.kind === 'weld') {
       await table.syncBoard(step.state, { animate: true });
       if (ep !== actionEpoch) return false;
@@ -1694,6 +1709,7 @@ async function animateSteps(steps, ep, actor) {
       if (ep !== actionEpoch) return false;
       if (!(await waitAnimation(140, ep))) return false;
     } else if (step.kind === 'burst') {
+      // 第三拍：过载红线爆表裁剪与死灰十字溅射
       const ev = step.events[0];
       appendStepLogs(step, actor);
       spawnEventFloats(step);
@@ -1715,7 +1731,7 @@ async function animateSteps(steps, ep, actor) {
       if (ep !== actionEpoch) return false;
       if (ev.splashed?.length) table.playSplash(ev.splashed);
       if (ev.cutCells?.length) sfx.cut();
-      if (!(await waitAnimation(190, ep))) return false;
+      if (!(await waitAnimation(180, ep))) return false;
     } else if (step.kind === 'clamp') {
       await table.syncBoard(step.state, { animate: true });
       if (ep !== actionEpoch) return false;

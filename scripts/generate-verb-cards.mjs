@@ -357,11 +357,11 @@ function lineThroughPipesSvg(ports, vt) {
 
 function rowEdgeTabSvg(value, isPrimary) {
   const cy = 340;
-  const xRight = 446;
-  const xLeft = isPrimary ? 344 : 356;
+  const xRight = 434;
+  const xLeft = isPrimary ? 334 : 346;
   const halfH = isPrimary ? 40 : 34;
-  const nose = 13;
-  const numX = isPrimary ? 397 : 402;
+  const nose = 12;
+  const numX = isPrimary ? 386 : 391;
   const fontSize = isPrimary ? 56 : 46;
 
   const crownHalo = isPrimary
@@ -377,7 +377,7 @@ function rowEdgeTabSvg(value, isPrimary) {
     <path d="${rowShuttlePath(xLeft + 5, cy, xRight - 3, halfH - 5, 8, nose - 3)}" fill="url(#rowDialFace)" stroke="${isPrimary ? '#f7c978' : '#c69854'}" stroke-width="1.3" stroke-linejoin="round"/>
     ${crownHalo}
     <!-- 右端实心指向箭头尖 -->
-    <path d="M${xRight - 5} ${cy - 11} L${xRight + 7} ${cy} L${xRight - 5} ${cy + 11} Z" fill="#ffd891"/>
+    <path d="M${xRight - 5} ${cy - 10.5} L${xRight + 6.5} ${cy} L${xRight - 5} ${cy + 10.5} Z" fill="#ffd891"/>
     <!-- 左肩微型轴向刻字「横→」 -->
     <text x="${xLeft + 17}" y="${cjkBaseY(cy - 9, 10.5)}" text-anchor="middle" font-family="${SERIF_CJK}" font-weight="800" font-size="10.5" fill="#eab96e" opacity=".92">横</text>
     <path d="M${xLeft + 11} ${cy + 8} H${xLeft + 22} M${xLeft + 18.5} ${cy + 4.5} L${xLeft + 23} ${cy + 8} L${xLeft + 18.5} ${cy + 11.5}" fill="none" stroke="#ffd891" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
@@ -389,11 +389,11 @@ function rowEdgeTabSvg(value, isPrimary) {
 
 function colEdgeTabSvg(value, isPrimary) {
   const cx = 240;
-  const yBot = 646;
-  const yTop = isPrimary ? 548 : 560;
+  const yBot = 634;
+  const yTop = isPrimary ? 538 : 550;
   const halfW = isPrimary ? 41 : 35;
-  const nose = 13;
-  const numY = isPrimary ? 604 : 609;
+  const nose = 12;
+  const numY = isPrimary ? 593 : 598;
   const fontSize = isPrimary ? 56 : 46;
 
   const crownHalo = isPrimary
@@ -409,7 +409,7 @@ function colEdgeTabSvg(value, isPrimary) {
     <path d="${colPlumbPath(cx, yTop + 5, yBot - 3, halfW - 5, 8, nose - 3)}" fill="url(#colDialFace)" stroke="${isPrimary ? '#9ce5ee' : '#5fa6b2'}" stroke-width="1.3" stroke-linejoin="round"/>
     ${crownHalo}
     <!-- 底端实心指向箭头尖 -->
-    <path d="M${cx - 11} ${yBot - 5} L${cx} ${yBot + 7} L${cx + 11} ${yBot - 5} Z" fill="#a8eef6"/>
+    <path d="M${cx - 10.5} ${yBot - 5} L${cx} ${yBot + 6.5} L${cx + 10.5} ${yBot - 5} Z" fill="#a8eef6"/>
     <!-- 顶肩微型轴向刻字「↓纵」 -->
     <path d="M${cx - 10} ${yTop + 11} V${yTop + 21} M${cx - 13.5} ${yTop + 17.5} L${cx - 10} ${yTop + 22} L${cx - 6.5} ${yTop + 17.5}" fill="none" stroke="#a8eef6" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
     <text x="${cx + 8}" y="${cjkBaseY(yTop + 16, 10.5)}" text-anchor="middle" font-family="${SERIF_CJK}" font-weight="800" font-size="10.5" fill="#8fd7e2" opacity=".94">纵</text>
@@ -726,11 +726,11 @@ function buildBlankOrAshSvg(value = 0) {
 
   <!-- 右缘与底缘归零侧翼标 -->
   <g>
-    <path d="${rowShuttlePath(364, 340, 446, 33, 10, 11)}" fill="#2c251e" stroke="#6d5d4a" stroke-width="2.6"/>
-    <text x="406" y="${numBaseY(340, 46)}" text-anchor="middle" font-family="${SERIF_NUM}" font-weight="700" font-size="46" fill="#bfb09a">0</text>
+    <path d="${rowShuttlePath(354, 340, 434, 33, 10, 11)}" fill="#2c251e" stroke="#6d5d4a" stroke-width="2.6"/>
+    <text x="395" y="${numBaseY(340, 46)}" text-anchor="middle" font-family="${SERIF_NUM}" font-weight="700" font-size="46" fill="#bfb09a">0</text>
 
-    <path d="${colPlumbPath(240, 564, 646, 33, 10, 11)}" fill="#2c251e" stroke="#6d5d4a" stroke-width="2.6"/>
-    <text x="240" y="${numBaseY(606, 46)}" text-anchor="middle" font-family="${SERIF_NUM}" font-weight="700" font-size="46" fill="#bfb09a">0</text>
+    <path d="${colPlumbPath(240, 554, 634, 33, 10, 11)}" fill="#2c251e" stroke="#6d5d4a" stroke-width="2.6"/>
+    <text x="240" y="${numBaseY(596, 46)}" text-anchor="middle" font-family="${SERIF_NUM}" font-weight="700" font-size="46" fill="#bfb09a">0</text>
   </g>
 
   <path d="${octPath(110, 616, 142, 36, 8)}" fill="#2c251e" stroke="#6d5d4a" stroke-width="2"/>
@@ -781,13 +781,13 @@ function buildBlankOrAshSvg(value = 0) {
 
   <!-- 右缘与底缘锁死残压侧翼标 3 / 3 -->
   <g>
-    <path d="${rowShuttlePath(356, 340, 446, 35, 10, 12)}" fill="#18120e" stroke="#966e4e" stroke-width="3"/>
-    <path d="${rowShuttlePath(361, 340, 442, 30, 8, 9)}" fill="none" stroke="#e47747" stroke-width="1.2" stroke-dasharray="4 4" opacity=".8"/>
-    <text x="403" y="${numBaseY(340, 48)}" text-anchor="middle" font-family="${SERIF_NUM}" font-weight="700" font-size="48" fill="#e6c7a4">${big}</text>
+    <path d="${rowShuttlePath(346, 340, 434, 35, 10, 12)}" fill="#18120e" stroke="#966e4e" stroke-width="3"/>
+    <path d="${rowShuttlePath(351, 340, 430, 30, 8, 9)}" fill="none" stroke="#e47747" stroke-width="1.2" stroke-dasharray="4 4" opacity=".8"/>
+    <text x="392" y="${numBaseY(340, 48)}" text-anchor="middle" font-family="${SERIF_NUM}" font-weight="700" font-size="48" fill="#e6c7a4">${big}</text>
 
-    <path d="${colPlumbPath(240, 558, 646, 35, 10, 12)}" fill="#18120e" stroke="#966e4e" stroke-width="3"/>
-    <path d="${colPlumbPath(240, 563, 642, 30, 8, 9)}" fill="none" stroke="#e47747" stroke-width="1.2" stroke-dasharray="4 4" opacity=".8"/>
-    <text x="240" y="${numBaseY(604, 48)}" text-anchor="middle" font-family="${SERIF_NUM}" font-weight="700" font-size="48" fill="#e6c7a4">${big}</text>
+    <path d="${colPlumbPath(240, 548, 634, 35, 10, 12)}" fill="#18120e" stroke="#966e4e" stroke-width="3"/>
+    <path d="${colPlumbPath(240, 553, 630, 30, 8, 9)}" fill="none" stroke="#e47747" stroke-width="1.2" stroke-dasharray="4 4" opacity=".8"/>
+    <text x="240" y="${numBaseY(594, 48)}" text-anchor="middle" font-family="${SERIF_NUM}" font-weight="700" font-size="48" fill="#e6c7a4">${big}</text>
   </g>
 
   <path d="${octPath(110, 616, 144, 38, 8)}" fill="#19130f" stroke="#85654b" stroke-width="2"/>

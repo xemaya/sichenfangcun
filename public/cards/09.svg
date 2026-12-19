@@ -147,36 +147,36 @@
   <!-- 6. 正交侧翼双标：右缘横标 (cy=340, →) + 底缘纵标 (cx=240, ↓) -->
   <g class="axis-tab-row">
     <!-- 投影 -->
-    <path d="M366 309.5 H447 L461 345 L447 380.5 H366 L354 368.5 V321.5 Z" fill="#070402" opacity=".56"/>
+    <path d="M356 309.5 H435 L448 345 L435 380.5 H356 L344 368.5 V321.5 Z" fill="#070402" opacity=".56"/>
     <!-- 铸造暖铜梭形外壳 -->
-    <path d="M367 306 H446 L459 340 L446 374 H367 L356 363 V317 Z" fill="#160e07" stroke="url(#brassBright)" stroke-width="2.8" stroke-linejoin="round"/>
-    <path d="M369 311 H443 L453 340 L443 369 H369 L361 361 V319 Z" fill="url(#rowDialFace)" stroke="#c69854" stroke-width="1.3" stroke-linejoin="round"/>
+    <path d="M357 306 H434 L446 340 L434 374 H357 L346 363 V317 Z" fill="#160e07" stroke="url(#brassBright)" stroke-width="2.8" stroke-linejoin="round"/>
+    <path d="M359 311 H431 L440 340 L431 369 H359 L351 361 V319 Z" fill="url(#rowDialFace)" stroke="#c69854" stroke-width="1.3" stroke-linejoin="round"/>
     
     <!-- 右端实心指向箭头尖 -->
-    <path d="M441 329 L453 340 L441 351 Z" fill="#ffd891"/>
+    <path d="M429 329.5 L440.5 340 L429 350.5 Z" fill="#ffd891"/>
     <!-- 左肩微型轴向刻字「横→」 -->
-    <text x="373" y="334.8" text-anchor="middle" font-family="'Songti SC', 'STSong', 'Noto Serif CJK SC', 'Source Han Serif SC', 'SimSun', serif" font-weight="800" font-size="10.5" fill="#eab96e" opacity=".92">横</text>
-    <path d="M367 348 H378 M374.5 344.5 L379 348 L374.5 351.5" fill="none" stroke="#ffd891" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
-    <line x1="385" y1="316" x2="385" y2="364" stroke="#e6b467" stroke-width="1" opacity=".38"/>
+    <text x="363" y="334.8" text-anchor="middle" font-family="'Songti SC', 'STSong', 'Noto Serif CJK SC', 'Source Han Serif SC', 'SimSun', serif" font-weight="800" font-size="10.5" fill="#eab96e" opacity=".92">横</text>
+    <path d="M357 348 H368 M364.5 344.5 L369 348 L364.5 351.5" fill="none" stroke="#ffd891" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+    <line x1="375" y1="316" x2="375" y2="364" stroke="#e6b467" stroke-width="1" opacity=".38"/>
     <!-- 横行点数大字 -->
-    <text x="409" y="356.1" text-anchor="middle" font-family="Baskerville, 'Palatino Linotype', 'Book Antiqua', Georgia, 'Times New Roman', serif" font-weight="700" font-size="46" fill="#ecd9b4" stroke="#0d0804" stroke-width="2" paint-order="stroke">2</text>
+    <text x="398" y="356.1" text-anchor="middle" font-family="Baskerville, 'Palatino Linotype', 'Book Antiqua', Georgia, 'Times New Roman', serif" font-weight="700" font-size="46" fill="#ecd9b4" stroke="#0d0804" stroke-width="2" paint-order="stroke">2</text>
   </g>
   <g class="axis-tab-col">
     <!-- 投影 -->
-    <path d="M209.5 547 H270.5 L282.5 559 V651 L240 665 L197.5 651 V559 Z" fill="#070402" opacity=".56"/>
+    <path d="M209.5 537 H270.5 L282.5 549 V639 L240 652 L197.5 639 V549 Z" fill="#070402" opacity=".56"/>
     <!-- 铸造青钢钟摆外壳 -->
-    <path d="M210 548 H270 L281 559 V646 L240 659 L199 646 V559 Z" fill="#0b1518" stroke="url(#tealBrass)" stroke-width="3.8" stroke-linejoin="round"/>
-    <path d="M212 553 H268 L276 561 V643 L240 653 L204 643 V561 Z" fill="url(#colDialFace)" stroke="#9ce5ee" stroke-width="1.3" stroke-linejoin="round"/>
-    <path d="M208 544 H272 L285 557 V648 L240 663 L195 648 V557 Z" fill="none" stroke="#ffe7a8" stroke-width="1.8" opacity=".88"/>
-       <path d="M282.5 598.5 L288 604 L282.5 609.5 L277 604 Z" fill="#ffe6a3" stroke="#0c1518" stroke-width="1.2"/>
+    <path d="M210 538 H270 L281 549 V634 L240 646 L199 634 V549 Z" fill="#0b1518" stroke="url(#tealBrass)" stroke-width="3.8" stroke-linejoin="round"/>
+    <path d="M212 543 H268 L276 551 V631 L240 640 L204 631 V551 Z" fill="url(#colDialFace)" stroke="#9ce5ee" stroke-width="1.3" stroke-linejoin="round"/>
+    <path d="M208 534 H272 L285 547 V636 L240 650 L195 636 V547 Z" fill="none" stroke="#ffe7a8" stroke-width="1.8" opacity=".88"/>
+       <path d="M282.5 587.5 L288 593 L282.5 598.5 L277 593 Z" fill="#ffe6a3" stroke="#0c1518" stroke-width="1.2"/>
     <!-- 底端实心指向箭头尖 -->
-    <path d="M229 641 L240 653 L251 641 Z" fill="#a8eef6"/>
+    <path d="M229.5 629 L240 640.5 L250.5 629 Z" fill="#a8eef6"/>
     <!-- 顶肩微型轴向刻字「↓纵」 -->
-    <path d="M230 559 V569 M226.5 565.5 L230 570 L233.5 565.5" fill="none" stroke="#a8eef6" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
-    <text x="248" y="567.8" text-anchor="middle" font-family="'Songti SC', 'STSong', 'Noto Serif CJK SC', 'Source Han Serif SC', 'SimSun', serif" font-weight="800" font-size="10.5" fill="#8fd7e2" opacity=".94">纵</text>
-    <line x1="209" y1="575" x2="271" y2="575" stroke="#79c8d4" stroke-width="1" opacity=".36"/>
+    <path d="M230 549 V559 M226.5 555.5 L230 560 L233.5 555.5" fill="none" stroke="#a8eef6" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="248" y="557.8" text-anchor="middle" font-family="'Songti SC', 'STSong', 'Noto Serif CJK SC', 'Source Han Serif SC', 'SimSun', serif" font-weight="800" font-size="10.5" fill="#8fd7e2" opacity=".94">纵</text>
+    <line x1="209" y1="565" x2="271" y2="565" stroke="#79c8d4" stroke-width="1" opacity=".36"/>
     <!-- 纵列点数大字 -->
-    <text x="240" y="626.6" text-anchor="middle" font-family="Baskerville, 'Palatino Linotype', 'Book Antiqua', Georgia, 'Times New Roman', serif" font-weight="700" font-size="56" fill="#f2fcfe" stroke="#061014" stroke-width="2" paint-order="stroke">7</text>
+    <text x="240" y="615.6" text-anchor="middle" font-family="Baskerville, 'Palatino Linotype', 'Book Antiqua', Georgia, 'Times New Roman', serif" font-weight="700" font-size="56" fill="#f2fcfe" stroke="#061014" stroke-width="2" paint-order="stroke">7</text>
   </g>
 
   <!-- 7. 左下风物铭牌与右下微刻编号 -->

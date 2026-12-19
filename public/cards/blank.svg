@@ -34,11 +34,11 @@
 
   <!-- 右缘与底缘归零侧翼标 -->
   <g>
-    <path d="M374 307 H446 L457 340 L446 373 H374 L364 363 V317 Z" fill="#2c251e" stroke="#6d5d4a" stroke-width="2.6"/>
-    <text x="406" y="356.1" text-anchor="middle" font-family="Baskerville, 'Palatino Linotype', 'Book Antiqua', Georgia, 'Times New Roman', serif" font-weight="700" font-size="46" fill="#bfb09a">0</text>
+    <path d="M364 307 H434 L445 340 L434 373 H364 L354 363 V317 Z" fill="#2c251e" stroke="#6d5d4a" stroke-width="2.6"/>
+    <text x="395" y="356.1" text-anchor="middle" font-family="Baskerville, 'Palatino Linotype', 'Book Antiqua', Georgia, 'Times New Roman', serif" font-weight="700" font-size="46" fill="#bfb09a">0</text>
 
-    <path d="M217 564 H263 L273 574 V646 L240 657 L207 646 V574 Z" fill="#2c251e" stroke="#6d5d4a" stroke-width="2.6"/>
-    <text x="240" y="622.1" text-anchor="middle" font-family="Baskerville, 'Palatino Linotype', 'Book Antiqua', Georgia, 'Times New Roman', serif" font-weight="700" font-size="46" fill="#bfb09a">0</text>
+    <path d="M217 554 H263 L273 564 V634 L240 645 L207 634 V564 Z" fill="#2c251e" stroke="#6d5d4a" stroke-width="2.6"/>
+    <text x="240" y="612.1" text-anchor="middle" font-family="Baskerville, 'Palatino Linotype', 'Book Antiqua', Georgia, 'Times New Roman', serif" font-weight="700" font-size="46" fill="#bfb09a">0</text>
   </g>
 
   <path d="M47 598 H173 L181 606 V626 L173 634 H47 L39 626 V606 Z" fill="#2c251e" stroke="#6d5d4a" stroke-width="2"/>

@@ -41,13 +41,13 @@
 
   <!-- 右缘与底缘锁死残压侧翼标 3 / 3 -->
   <g>
-    <path d="M366 305 H446 L458 340 L446 375 H366 L356 365 V315 Z" fill="#18120e" stroke="#966e4e" stroke-width="3"/>
-    <path d="M369 310 H442 L451 340 L442 370 H369 L361 362 V318 Z" fill="none" stroke="#e47747" stroke-width="1.2" stroke-dasharray="4 4" opacity=".8"/>
-    <text x="403" y="356.8" text-anchor="middle" font-family="Baskerville, 'Palatino Linotype', 'Book Antiqua', Georgia, 'Times New Roman', serif" font-weight="700" font-size="48" fill="#e6c7a4">3</text>
+    <path d="M356 305 H434 L446 340 L434 375 H356 L346 365 V315 Z" fill="#18120e" stroke="#966e4e" stroke-width="3"/>
+    <path d="M359 310 H430 L439 340 L430 370 H359 L351 362 V318 Z" fill="none" stroke="#e47747" stroke-width="1.2" stroke-dasharray="4 4" opacity=".8"/>
+    <text x="392" y="356.8" text-anchor="middle" font-family="Baskerville, 'Palatino Linotype', 'Book Antiqua', Georgia, 'Times New Roman', serif" font-weight="700" font-size="48" fill="#e6c7a4">3</text>
 
-    <path d="M215 558 H265 L275 568 V646 L240 658 L205 646 V568 Z" fill="#18120e" stroke="#966e4e" stroke-width="3"/>
-    <path d="M218 563 H262 L270 571 V642 L240 651 L210 642 V571 Z" fill="none" stroke="#e47747" stroke-width="1.2" stroke-dasharray="4 4" opacity=".8"/>
-    <text x="240" y="620.8" text-anchor="middle" font-family="Baskerville, 'Palatino Linotype', 'Book Antiqua', Georgia, 'Times New Roman', serif" font-weight="700" font-size="48" fill="#e6c7a4">3</text>
+    <path d="M215 548 H265 L275 558 V634 L240 646 L205 634 V558 Z" fill="#18120e" stroke="#966e4e" stroke-width="3"/>
+    <path d="M218 553 H262 L270 561 V630 L240 639 L210 630 V561 Z" fill="none" stroke="#e47747" stroke-width="1.2" stroke-dasharray="4 4" opacity=".8"/>
+    <text x="240" y="610.8" text-anchor="middle" font-family="Baskerville, 'Palatino Linotype', 'Book Antiqua', Georgia, 'Times New Roman', serif" font-weight="700" font-size="48" fill="#e6c7a4">3</text>
   </g>
 
   <path d="M46 597 H174 L182 605 V627 L174 635 H46 L38 627 V605 Z" fill="#19130f" stroke="#85654b" stroke-width="2"/>

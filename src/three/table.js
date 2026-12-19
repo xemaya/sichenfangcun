@@ -734,6 +734,366 @@ function loadImage(src) {
 }
 
 /* ------------------------------------------------------------------ */
+/* 3D 战术卡面动态重绘（右缘横标 + 底缘纵标唯一真实大数字 + 飞牌槽）    */
+/* ------------------------------------------------------------------ */
+
+function rowShuttlePath2D(ctx, xLeft, cy, xRight, halfH, cut = 16, nose = 19) {
+  const y0 = cy - halfH;
+  const y1 = cy + halfH;
+  ctx.beginPath();
+  ctx.moveTo(xLeft + cut, y0);
+  ctx.lineTo(xRight, y0);
+  ctx.lineTo(xRight + nose, cy);
+  ctx.lineTo(xRight, y1);
+  ctx.lineTo(xLeft + cut, y1);
+  ctx.lineTo(xLeft, y1 - cut);
+  ctx.lineTo(xLeft, y0 + cut);
+  ctx.closePath();
+}
+
+function colPlumbPath2D(ctx, cx, yTop, yBot, halfW, cut = 16, nose = 19) {
+  const x0 = cx - halfW;
+  const x1 = cx + halfW;
+  ctx.beginPath();
+  ctx.moveTo(x0 + cut, yTop);
+  ctx.lineTo(x1 - cut, yTop);
+  ctx.lineTo(x1, yTop + cut);
+  ctx.lineTo(x1, yBot);
+  ctx.lineTo(cx, yBot + nose);
+  ctx.lineTo(x0, yBot);
+  ctx.lineTo(x0, yTop + cut);
+  ctx.closePath();
+}
+
+function drawDiamond2D(ctx, cx, cy, r) {
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - r);
+  ctx.lineTo(cx + r, cy);
+  ctx.lineTo(cx, cy + r);
+  ctx.lineTo(cx - r, cy);
+  ctx.closePath();
+}
+
+function drawTacticalCardCanvas(canvas, cardImages, inst, scoreMode = 'max', opts = {}) {
+  const ctx = canvas.getContext('2d');
+  const W = 720;
+  const H = 1020;
+  ctx.clearRect(0, 0, W, H);
+
+  if (inst.blank) {
+    const ash = Number(inst.ashValue ?? inst.row) || 0;
+    const baseImg = cardImages[ash > 0 ? 'blank_ash' : 'blank'];
+    if (baseImg) ctx.drawImage(baseImg, 0, 0, W, H);
+    if (ash > 0 && ash !== 3) {
+      ctx.save();
+      rowShuttlePath2D(ctx, 514, 510, 651, 54, 15, 18);
+      ctx.fillStyle = '#18120e';
+      ctx.fill();
+      ctx.strokeStyle = '#966e4e';
+      ctx.lineWidth = 4.5;
+      ctx.stroke();
+      ctx.font = '700 72px Baskerville, Georgia, serif';
+      ctx.fillStyle = '#e6c7a4';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(ash), 586, 512);
+
+      colPlumbPath2D(ctx, 360, 818, 951, 54, 15, 18);
+      ctx.fillStyle = '#18120e';
+      ctx.fill();
+      ctx.strokeStyle = '#966e4e';
+      ctx.lineWidth = 4.5;
+      ctx.stroke();
+      ctx.fillStyle = '#e6c7a4';
+      ctx.fillText(String(ash), 360, 892);
+      ctx.restore();
+    }
+    return;
+  }
+
+  const baseImg = cardImages[inst.cardId];
+  if (baseImg) ctx.drawImage(baseImg, 0, 0, W, H);
+
+  const card = CARD_BY_ID[inst.cardId];
+  const rv = Number(inst.row) || 0;
+  const cv = Number(inst.col) || 0;
+  const baseRow = inst.swapped ? (card?.col ?? rv) : (card?.row ?? rv);
+  const baseCol = inst.swapped ? (card?.row ?? cv) : (card?.col ?? cv);
+  const rowDelta = rv - baseRow;
+  const colDelta = cv - baseCol;
+  const isRowPrimary = scoreMode === 'min' ? rv <= cv : rv >= cv;
+  const isColPrimary = scoreMode === 'min' ? cv <= rv : cv >= rv;
+  const recessed = Boolean(opts.recessed);
+
+  ctx.save();
+  ctx.lineJoin = 'round';
+
+  // ========= 1. 右缘战术横标 (cy = 510) =========
+  // 先铺暗铜遮蔽底座，100% 盖住底图 SVG 静态横标与王冠星芒
+  rowShuttlePath2D(ctx, 480, 510, 654, 71, 18, 20);
+  ctx.fillStyle = '#120b06';
+  ctx.fill();
+
+  if (recessed) {
+    rowShuttlePath2D(ctx, 488, 510, 650, 63, 15, 17);
+    ctx.fillStyle = '#0a0603';
+    ctx.fill();
+    ctx.strokeStyle = '#6f512b';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(232,186,112,0.25)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(525, 510);
+    ctx.lineTo(628, 510);
+    ctx.moveTo(576, 472);
+    ctx.lineTo(576, 548);
+    ctx.stroke();
+  } else {
+    const rLeft = isRowPrimary ? 474 : 488;
+    const rRight = 654;
+    const rHalfH = isRowPrimary ? 70 : 61;
+    const rNose = 20;
+    const rNumX = isRowPrimary ? 572 : 579;
+
+    // 投影
+    rowShuttlePath2D(ctx, rLeft - 3, 517, rRight + 2, rHalfH + 2, 18, rNose + 1);
+    ctx.fillStyle = 'rgba(5,3,1,0.62)';
+    ctx.fill();
+
+    // 铸铜外壳
+    const brassGrad = ctx.createLinearGradient(rLeft, 510 - rHalfH, rRight, 510 + rHalfH);
+    brassGrad.addColorStop(0, '#fcf0c8');
+    brassGrad.addColorStop(0.32, '#dfb36c');
+    brassGrad.addColorStop(0.62, '#9a6d36');
+    brassGrad.addColorStop(1, '#f5dba3');
+    rowShuttlePath2D(ctx, rLeft, 510, rRight, rHalfH, 17, rNose);
+    ctx.fillStyle = '#170e07';
+    ctx.fill();
+    ctx.strokeStyle = brassGrad;
+    ctx.lineWidth = isRowPrimary ? 6 : 4.4;
+    ctx.stroke();
+
+    // 内盘面
+    const rFace = ctx.createRadialGradient(rNumX - 18, 492, 8, rNumX, 510, 96);
+    rFace.addColorStop(0, rowDelta > 0 ? '#543512' : rowDelta < 0 ? '#1c354a' : '#3f2713');
+    rFace.addColorStop(0.62, '#211308');
+    rFace.addColorStop(1, '#100904');
+    rowShuttlePath2D(ctx, rLeft + 8, 510, rRight - 5, rHalfH - 8, 13, rNose - 5);
+    ctx.fillStyle = rFace;
+    ctx.fill();
+    ctx.strokeStyle = inst.swapped ? '#7fe5d8' : isRowPrimary ? '#f9cf7e' : '#c69854';
+    ctx.lineWidth = inst.swapped ? 2.6 : 2;
+    ctx.stroke();
+
+    // 主计分值王冠外环与星芒
+    if (isRowPrimary) {
+      rowShuttlePath2D(ctx, rLeft - 6, 510, rRight + 3, rHalfH + 6, 20, rNose + 3);
+      ctx.strokeStyle = 'rgba(255,233,168,0.92)';
+      ctx.lineWidth = 2.6;
+      ctx.stroke();
+      drawDiamond2D(ctx, rNumX, 510 - rHalfH - 9, 8);
+      ctx.fillStyle = '#ffe8a4';
+      ctx.fill();
+      ctx.strokeStyle = '#1a1006';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+    }
+
+    // 右端指向三角鼻
+    ctx.beginPath();
+    ctx.moveTo(rRight - 7, 494);
+    ctx.lineTo(rRight + 11, 510);
+    ctx.lineTo(rRight - 7, 526);
+    ctx.closePath();
+    ctx.fillStyle = '#ffd991';
+    ctx.fill();
+
+    // 左肩「横 →」或互换标记
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '800 17px "Songti SC", "STSong", serif';
+    ctx.fillStyle = inst.swapped ? '#8ef0e4' : '#edc074';
+    ctx.fillText(inst.swapped ? '⇄' : '横', rLeft + 26, 495);
+    ctx.strokeStyle = '#ffd991';
+    ctx.lineWidth = 2.6;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(rLeft + 16, 523);
+    ctx.lineTo(rLeft + 34, 523);
+    ctx.moveTo(rLeft + 28, 517);
+    ctx.lineTo(rLeft + 35, 523);
+    ctx.lineTo(rLeft + 28, 529);
+    ctx.stroke();
+
+    // 唯一真实大数字
+    const rFont = isRowPrimary ? 94 : 78;
+    ctx.font = `700 ${rFont}px Baskerville, "Palatino Linotype", Georgia, serif`;
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = '#0c0703';
+    const rColor = rowDelta > 0 ? '#ffe77a' : rowDelta < 0 ? '#9be5ff' : isRowPrimary ? '#fff7e0' : '#ebd8b5';
+    ctx.strokeText(String(rv), rNumX + 8, 514);
+    ctx.fillStyle = rColor;
+    ctx.fillText(String(rv), rNumX + 8, 514);
+
+    if (rowDelta !== 0) {
+      ctx.font = '800 20px Baskerville, Georgia, serif';
+      ctx.fillStyle = rowDelta > 0 ? '#ffe77a' : '#9be5ff';
+      ctx.fillText(`${rowDelta > 0 ? '+' : '−'}${Math.abs(rowDelta)}`, rLeft + 27, 468);
+    }
+  }
+
+  // ========= 2. 底缘战术纵标 (cx = 360) =========
+  colPlumbPath2D(ctx, 360, 792, 954, 72, 18, 20);
+  ctx.fillStyle = '#091215';
+  ctx.fill();
+
+  if (recessed) {
+    colPlumbPath2D(ctx, 360, 802, 950, 63, 15, 17);
+    ctx.fillStyle = '#050b0e';
+    ctx.fill();
+    ctx.strokeStyle = '#3b6d77';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(156,229,238,0.25)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(322, 878);
+    ctx.lineTo(398, 878);
+    ctx.moveTo(360, 830);
+    ctx.lineTo(360, 926);
+    ctx.stroke();
+  } else {
+    const cTop = isColPrimary ? 788 : 802;
+    const cBot = 954;
+    const cHalfW = isColPrimary ? 71 : 61;
+    const cNose = 20;
+    const cNumY = isColPrimary ? 887 : 893;
+
+    // 投影
+    colPlumbPath2D(ctx, 360, cTop - 2, cBot + 7, cHalfW + 2, 18, cNose + 1);
+    ctx.fillStyle = 'rgba(4,7,9,0.62)';
+    ctx.fill();
+
+    // 青钢外壳
+    const steelGrad = ctx.createLinearGradient(360 - cHalfW, cTop, 360 + cHalfW, cBot);
+    steelGrad.addColorStop(0, '#dbf3f5');
+    steelGrad.addColorStop(0.32, '#7ac0ca');
+    steelGrad.addColorStop(0.65, '#3b727c');
+    steelGrad.addColorStop(1, '#c3e9ec');
+    colPlumbPath2D(ctx, 360, cTop, cBot, cHalfW, 17, cNose);
+    ctx.fillStyle = '#0b1518';
+    ctx.fill();
+    ctx.strokeStyle = steelGrad;
+    ctx.lineWidth = isColPrimary ? 6 : 4.4;
+    ctx.stroke();
+
+    // 内盘面
+    const cFace = ctx.createRadialGradient(344, cNumY - 18, 8, 360, cNumY, 96);
+    cFace.addColorStop(0, colDelta > 0 ? '#4a3816' : colDelta < 0 ? '#183c56' : '#1b3e48');
+    cFace.addColorStop(0.62, '#0f2329');
+    cFace.addColorStop(1, '#071216');
+    colPlumbPath2D(ctx, 360, cTop + 8, cBot - 5, cHalfW - 8, 13, cNose - 5);
+    ctx.fillStyle = cFace;
+    ctx.fill();
+    ctx.strokeStyle = inst.swapped ? '#f5cb7c' : isColPrimary ? '#a2ebf4' : '#5fa6b2';
+    ctx.lineWidth = inst.swapped ? 2.6 : 2;
+    ctx.stroke();
+
+    // 主计分值王冠外环与星芒
+    if (isColPrimary) {
+      colPlumbPath2D(ctx, 360, cTop - 6, cBot + 3, cHalfW + 6, 20, cNose + 3);
+      ctx.strokeStyle = 'rgba(255,233,168,0.92)';
+      ctx.lineWidth = 2.6;
+      ctx.stroke();
+      drawDiamond2D(ctx, 360 + cHalfW + 9, cNumY, 8);
+      ctx.fillStyle = '#ffe8a4';
+      ctx.fill();
+      ctx.strokeStyle = '#0b1518';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+    }
+
+    // 底端指向三角鼻
+    ctx.beginPath();
+    ctx.moveTo(344, cBot - 7);
+    ctx.lineTo(360, cBot + 11);
+    ctx.lineTo(376, cBot - 7);
+    ctx.closePath();
+    ctx.fillStyle = '#aaf0f8';
+    ctx.fill();
+
+    // 顶肩「↓ 纵」或互换标记
+    ctx.strokeStyle = '#aaf0f8';
+    ctx.lineWidth = 2.6;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(343, cTop + 16);
+    ctx.lineTo(343, cTop + 32);
+    ctx.moveTo(337, cTop + 26);
+    ctx.lineTo(343, cTop + 33);
+    ctx.lineTo(349, cTop + 26);
+    ctx.stroke();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '800 17px "Songti SC", "STSong", serif';
+    ctx.fillStyle = inst.swapped ? '#ffd98e' : '#93dce7';
+    ctx.fillText(inst.swapped ? '⇄' : '纵', 373, cTop + 25);
+
+    // 唯一真实大数字
+    const cFont = isColPrimary ? 94 : 78;
+    ctx.font = `700 ${cFont}px Baskerville, "Palatino Linotype", Georgia, serif`;
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = '#050e12';
+    const cColor = colDelta > 0 ? '#ffe77a' : colDelta < 0 ? '#9be5ff' : isColPrimary ? '#f3fdff' : '#cbe5ea';
+    ctx.strokeText(String(cv), 360, cNumY + 6);
+    ctx.fillStyle = cColor;
+    ctx.fillText(String(cv), 360, cNumY + 6);
+
+    if (colDelta !== 0) {
+      ctx.font = '800 20px Baskerville, Georgia, serif';
+      ctx.fillStyle = colDelta > 0 ? '#ffe77a' : '#9be5ff';
+      ctx.fillText(`${colDelta > 0 ? '+' : '−'}${Math.abs(colDelta)}`, 360 - cHalfW + 22, cTop + 25);
+    }
+  }
+
+  ctx.restore();
+}
+
+function makeFlyingTokenTexture(value, axisType = 'row') {
+  const S = 192;
+  const c = makeCanvas(S, S);
+  const ctx = c.getContext('2d');
+  const isRow = axisType === 'row';
+  ctx.save();
+  ctx.translate(S / 2, S / 2);
+  ctx.beginPath();
+  ctx.arc(0, 0, 74, 0, TAU);
+  ctx.fillStyle = isRow ? '#2b1a0b' : '#0f272e';
+  ctx.fill();
+  ctx.lineWidth = 8;
+  ctx.strokeStyle = isRow ? '#ffd88a' : '#95edf7';
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(0, 0, 62, 0, TAU);
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = isRow ? '#d69c4e' : '#58a8b5';
+  ctx.stroke();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '700 92px Baskerville, Georgia, serif';
+  ctx.lineWidth = 5;
+  ctx.strokeStyle = '#090604';
+  ctx.strokeText(String(value), 0, 5);
+  ctx.fillStyle = isRow ? '#fff3d1' : '#ebfcff';
+  ctx.fillText(String(value), 0, 5);
+  ctx.restore();
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/* ------------------------------------------------------------------ */
 /* TableScene                                                          */
 /* ------------------------------------------------------------------ */
 
@@ -760,6 +1120,9 @@ export class TableScene {
     this._lastFrame = performance.now();
     this.pointer = { x: 0, y: 0, tx: 0, ty: 0 };
     this.cameraState = { dist: 14.6, basePos: new THREE.Vector3(), target: CAMERA.target.clone() };
+    this.zoom = 1;
+    this.zoomTarget = 1;
+    this.gaugesVisible = true;
     this.shake = 0;
     this.ambientTick = 0;
     this.lastGaugeUiUpdate = 0;
@@ -806,9 +1169,11 @@ export class TableScene {
   async _loadTextures() {
     const whiteIds = WHITE_CARDS.map((c) => c.id);
     const ids = [...CARDS.map((c) => c.id), ...whiteIds, 'blank', 'blank_ash', 'back'];
+    this.cardImages = {};
     const entries = await Promise.all(
       ids.map(async (id) => {
         const img = await loadImage(`cards/${id}.svg`);
+        this.cardImages[id] = img;
         const c = makeCanvas(720, 1020);
         c.getContext('2d').drawImage(img, 0, 0, 720, 1020);
         const tex = new THREE.CanvasTexture(c);
@@ -841,6 +1206,8 @@ export class TableScene {
       brass: new THREE.MeshStandardMaterial({ color: 0xd0a057, metalness: 0.94, roughness: 1, roughnessMap: r, envMapIntensity: 1.42 }),
       brassDark: new THREE.MeshStandardMaterial({ color: 0x896237, metalness: 0.86, roughness: 1, roughnessMap: r, envMapIntensity: 1.2 }),
       brassBright: new THREE.MeshStandardMaterial({ color: 0xedc17a, metalness: 0.96, roughness: 0.34, envMapIntensity: 1.68 }),
+      tealMetal: new THREE.MeshStandardMaterial({ color: 0x62bfb4, metalness: 0.88, roughness: 0.32, emissive: 0x103b38, emissiveIntensity: 0.55 }),
+      frostMetal: new THREE.MeshStandardMaterial({ color: 0x8ab8eb, metalness: 0.88, roughness: 0.32, emissive: 0x102845, emissiveIntensity: 0.55 }),
       iron: new THREE.MeshStandardMaterial({ color: 0x34312d, metalness: 0.7, roughness: 0.62, envMapIntensity: 0.7 }),
       wood: new THREE.MeshStandardMaterial({ map: this.tex.wood, color: 0xffffff, roughness: 0.72, metalness: 0.02 }),
       boardWood: new THREE.MeshStandardMaterial({ map: this.tex.boardWood, color: 0xffffff, roughness: 0.64, metalness: 0.02 }),
@@ -877,8 +1244,13 @@ export class TableScene {
       cardBody: new RoundedBoxGeometry(TABLE_GEO.cardW + 0.03, 0.048, TABLE_GEO.cardH + 0.03, 3, 0.04),
       cardTop: new THREE.PlaneGeometry(TABLE_GEO.cardW, TABLE_GEO.cardH),
       cardCorner: new RoundedBoxGeometry(0.105, 0.018, 0.105, 2, 0.028),
-      portNozzle: new THREE.CylinderGeometry(0.038, 0.064, 0.14, 12),
-      portCollar: new THREE.CylinderGeometry(0.07, 0.072, 0.04, 14),
+      portNozzle: new THREE.CylinderGeometry(0.016, 0.066, 0.165, 14),
+      portCollar: new THREE.CylinderGeometry(0.074, 0.078, 0.042, 14),
+      portTipRing: new THREE.TorusGeometry(0.036, 0.011, 8, 16),
+      valveFlange: new THREE.BoxGeometry(0.25, 0.046, 0.056),
+      valvePipe: new THREE.CylinderGeometry(0.074, 0.074, 0.105, 18),
+      valveLip: new THREE.TorusGeometry(0.074, 0.015, 8, 20),
+      flyingToken: new THREE.PlaneGeometry(0.46, 0.46),
       arrowGear: flatGearGeometry(0.115, 14, 0.24, 0.03, 0.3),
       arrowHead: (() => {
         const s = new THREE.Shape();
@@ -1167,31 +1539,6 @@ export class TableScene {
       rim.castShadow = true;
       group.add(rim);
 
-      // 领地指示灯：当前这条线谁领先，表圈上的小灯就亮谁的阵营色。
-      const ledPos = new THREE.Vector3(0.286, 0.097, -0.258);
-      const ledBezel = new THREE.Mesh(this.geos.ledBezel, this.mat.brassDark);
-      ledBezel.rotation.x = Math.PI / 2;
-      ledBezel.position.copy(ledPos);
-      group.add(ledBezel);
-      const territoryLed = new THREE.Mesh(this.geos.led, this.mat.ledOff);
-      territoryLed.position.copy(ledPos);
-      territoryLed.position.y += 0.004;
-      territoryLed.scale.y = 0.62;
-      group.add(territoryLed);
-      const territoryGlow = new THREE.Sprite(
-        new THREE.SpriteMaterial({
-          map: this.tex.glowWarm,
-          color: 0xff6a45,
-          transparent: true,
-          opacity: 0,
-          blending: THREE.AdditiveBlending,
-          depthWrite: false,
-        }),
-      );
-      territoryGlow.position.set(ledPos.x, 0.17, ledPos.z);
-      territoryGlow.scale.set(0.4, 0.4, 1);
-      group.add(territoryGlow);
-
       // glass cover
       const glass = new THREE.Mesh(this.geos.dial, this.mat.glass);
       glass.rotation.x = -Math.PI / 2;
@@ -1240,9 +1587,6 @@ export class TableScene {
         needle,
         glow,
         glowMat: glow.material,
-        territoryLed,
-        territoryGlow,
-        leader: undefined,
         currentAngle: 135 * DEG,
         targetAngle: 135 * DEG,
         danger: false,
@@ -1519,13 +1863,29 @@ export class TableScene {
     this._needsResize = false;
   }
 
+  setZoom(target = 1) {
+    this.zoomTarget = clamp(Number(target) || 1, 1, 1.28);
+    this.setGaugesVisible(this.zoomTarget <= 1.01);
+  }
+
+  setGaugesVisible(visible) {
+    this.gaugesVisible = Boolean(visible);
+    for (const g of Object.values(this.gauges)) {
+      if (g?.group) g.group.visible = this.gaugesVisible;
+    }
+  }
+
   _updateCamera(dt) {
     const p = this.pointer;
     p.x = lerp(p.x, p.tx, 1 - Math.exp(-dt * 2.8));
     p.y = lerp(p.y, p.ty, 1 - Math.exp(-dt * 2.8));
+    this.zoom = lerp(this.zoom, this.zoomTarget, 1 - Math.exp(-dt * 9));
     const base = this.cameraState.basePos;
     const target = this.cameraState.target;
-    this.camera.position.set(base.x + p.x * 0.17, base.y + p.y * 0.055, base.z);
+    const zx = target.x + (base.x - target.x) / this.zoom;
+    const zy = target.y + (base.y - target.y) / this.zoom;
+    const zz = target.z + (base.z - target.z) / this.zoom;
+    this.camera.position.set(zx + p.x * 0.17, zy + p.y * 0.055, zz);
     this.camera.lookAt(target.x, target.y, target.z);
     if (this.shake > 0.002) {
       this.camera.position.x += Math.sin(this.time * 83) * 0.06 * this.shake;
@@ -1604,7 +1964,30 @@ export class TableScene {
   /* 贴图 -> 棋盘                                                         */
   /* ------------------------------------------------------------------ */
 
-  _createCard(inst) {
+  _cardSig(inst, scoreMode) {
+    if (!inst) return '';
+    return `${inst.cardId}|${Boolean(inst.blank)}|${inst.ashValue ?? 0}|${inst.row}|${inst.col}|${Boolean(inst.swapped)}|${scoreMode}`;
+  }
+
+  _refreshCardCanvas(group, inst, scoreMode = 'max', opts = {}) {
+    const ud = group?.userData;
+    if (!ud?.tacticalCanvas || !ud?.tacticalTex) return;
+    drawTacticalCardCanvas(ud.tacticalCanvas, this.cardImages, inst, scoreMode, opts);
+    ud.tacticalTex.needsUpdate = true;
+    if (!opts.recessed) ud.canvasSig = this._cardSig(inst, scoreMode);
+  }
+
+  _disposeCardGroup(group) {
+    if (!group) return;
+    const ud = group.userData;
+    ud?.tacticalTex?.dispose?.();
+    ud?.topMat?.dispose?.();
+    if (ud?.portTips) {
+      for (const tip of ud.portTips) tip.material?.dispose?.();
+    }
+  }
+
+  _createCard(inst, scoreMode = 'max') {
     const G = TABLE_GEO;
     const card = CARD_BY_ID[inst.cardId];
     const root = new THREE.Group();
@@ -1615,27 +1998,35 @@ export class TableScene {
     body.castShadow = true;
     body.receiveShadow = true;
     root.add(body);
-    const texKey = inst.blank ? (Number(inst.ashValue) > 0 ? 'blank_ash' : 'blank') : inst.cardId;
+
+    // 每张桌上的实体牌拥有独立 720x1020 CanvasTexture，实时重绘唯一真实大数字
+    const tacticalCanvas = makeCanvas(720, 1020);
+    drawTacticalCardCanvas(tacticalCanvas, this.cardImages, inst, scoreMode);
+    const tacticalTex = new THREE.CanvasTexture(tacticalCanvas);
+    tacticalTex.colorSpace = THREE.SRGBColorSpace;
+    tacticalTex.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
+    tacticalTex.wrapS = tacticalTex.wrapT = THREE.ClampToEdgeWrapping;
+    tacticalTex.needsUpdate = true;
+
     const topMat = new THREE.MeshStandardMaterial({
-      map: this.textures[texKey],
-      roughness: 0.62,
-      metalness: 0.04,
-      envMapIntensity: 0.5,
+      map: tacticalTex,
+      roughness: 0.58,
+      metalness: 0.05,
+      envMapIntensity: 0.54,
     });
     const top = new THREE.Mesh(this.geos.cardTop, topMat);
     top.rotation.x = -Math.PI / 2;
     top.position.y = 0.0265;
     top.receiveShadow = true;
     root.add(top);
+
     const rimMat = inst.blank ? this.mat.rimAsh : inst.owner === 'red' ? this.mat.rimRed : this.mat.rimBlue;
     const rim = new THREE.Mesh(this.geos.cardRim, rimMat);
     rim.rotation.x = -Math.PI / 2;
-    rim.position.y = 0.030;
+    rim.position.y = 0.03;
     rim.castShadow = true;
     root.add(rim);
 
-    // 红方：绯红漆边 + 红铜角标；蓝方：青金石蓝边 + 蓝钢角标。
-    // 角标是四块压在纸边的金属包角，空白废纸会收起它们、褪成灰白。
     const corners = new THREE.Group();
     corners.name = 'owner-corners';
     for (const sx of [-1, 1]) {
@@ -1649,64 +2040,126 @@ export class TableScene {
     corners.visible = !inst.blank;
     root.add(corners);
 
-    // 四边铜嘴：用真实的 3D 锥形阀嘴从边框探出，随卡牌整体顺时针转 90°。
-    // 每个端口朝向都在卡面上有对应的黄铜指示标与 SVG 铜嘴。
+    // 解耦 3D 边缘硬件：对牌动词（校码/拨向）装锋利锥形喷嘴；对线动词（调阀）装双端平口锅炉法兰管箍
     const portsGroup = new THREE.Group();
-    portsGroup.name = 'port-nozzles';
-    for (const dir of card.ports || []) {
-      const nozzle = new THREE.Mesh(this.geos.portNozzle, this.mat.brassBright);
-      const collar = new THREE.Mesh(this.geos.portCollar, this.mat.brassDark);
-      const y = 0.061;
-      if (dir === 'up') {
-        nozzle.position.set(0, y, -(G.cardH / 2 + 0.02));
-        nozzle.rotation.x = -Math.PI / 2;
-        collar.position.set(0, 0.034, -(G.cardH / 2 + 0.002));
-        collar.rotation.x = -Math.PI / 2;
-      } else if (dir === 'down') {
-        nozzle.position.set(0, y, G.cardH / 2 + 0.02);
-        nozzle.rotation.x = Math.PI / 2;
-        collar.position.set(0, 0.034, G.cardH / 2 + 0.002);
-        collar.rotation.x = Math.PI / 2;
-      } else if (dir === 'right') {
-        nozzle.position.set(G.cardW / 2 + 0.02, y, 0);
-        nozzle.rotation.z = -Math.PI / 2;
-        collar.position.set(G.cardW / 2 + 0.002, 0.034, 0);
-        collar.rotation.z = -Math.PI / 2;
-      } else {
-        nozzle.position.set(-(G.cardW / 2 + 0.02), y, 0);
-        nozzle.rotation.z = Math.PI / 2;
-        collar.position.set(-(G.cardW / 2 + 0.002), 0.034, 0);
-        collar.rotation.z = Math.PI / 2;
+    portsGroup.name = 'port-hardware';
+    const portTips = [];
+    const ports = card?.ports || [];
+
+    if (card?.verb === 'valve' && ports.length) {
+      const hasH = ports.includes('left') || ports.includes('right');
+      const hasV = ports.includes('up') || ports.includes('down');
+      const glowHex = (card.n ?? 0) < 0 ? 0xff744d : 0xf2b968;
+      const addFlange = (dir) => {
+        const flange = new THREE.Mesh(this.geos.valveFlange, this.mat.brassDark);
+        const pipe = new THREE.Mesh(this.geos.valvePipe, this.mat.brass);
+        const lipMat = new THREE.MeshBasicMaterial({ color: glowHex, transparent: true, opacity: 0.78 });
+        const lip = new THREE.Mesh(this.geos.valveLip, lipMat);
+        const y = 0.048;
+        if (dir === 'up' || dir === 'down') {
+          const s = dir === 'down' ? 1 : -1;
+          flange.position.set(0, 0.038, s * (G.cardH / 2 + 0.008));
+          pipe.position.set(0, y, s * (G.cardH / 2 + 0.045));
+          pipe.rotation.x = Math.PI / 2;
+          lip.position.set(0, y, s * (G.cardH / 2 + 0.095));
+        } else {
+          const s = dir === 'right' ? 1 : -1;
+          flange.position.set(s * (G.cardW / 2 + 0.008), 0.038, 0);
+          flange.rotation.y = Math.PI / 2;
+          pipe.position.set(s * (G.cardW / 2 + 0.045), y, 0);
+          pipe.rotation.z = Math.PI / 2;
+          lip.position.set(s * (G.cardW / 2 + 0.095), y, 0);
+          lip.rotation.y = Math.PI / 2;
+        }
+        flange.castShadow = true;
+        pipe.castShadow = true;
+        portsGroup.add(flange, pipe, lip);
+        portTips.push(lip);
+      };
+      if (hasH) {
+        addFlange('left');
+        addFlange('right');
       }
-      nozzle.castShadow = true;
-      collar.castShadow = true;
-      portsGroup.add(collar, nozzle);
+      if (hasV) {
+        addFlange('up');
+        addFlange('down');
+      }
+    } else if (ports.length) {
+      const nozzleMat =
+        card?.verb === 'rotate'
+          ? this.mat.tealMetal
+          : (card?.n ?? 0) < 0
+            ? this.mat.frostMetal
+            : this.mat.brassBright;
+      const tipHex =
+        card?.verb === 'rotate' ? 0x8ef2e6 : (card?.n ?? 0) < 0 ? 0x99d4ff : 0xffe094;
+      for (const dir of ports) {
+        const nozzle = new THREE.Mesh(this.geos.portNozzle, nozzleMat);
+        const collar = new THREE.Mesh(this.geos.portCollar, this.mat.brassDark);
+        const tipMat = new THREE.MeshBasicMaterial({ color: tipHex, transparent: true, opacity: 0.76 });
+        const tip = new THREE.Mesh(this.geos.portTipRing, tipMat);
+        const y = 0.056;
+        if (dir === 'up') {
+          nozzle.position.set(0, y, -(G.cardH / 2 + 0.032));
+          nozzle.rotation.x = -Math.PI / 2;
+          collar.position.set(0, 0.036, -(G.cardH / 2 + 0.002));
+          collar.rotation.x = -Math.PI / 2;
+          tip.position.set(0, y, -(G.cardH / 2 + 0.078));
+        } else if (dir === 'down') {
+          nozzle.position.set(0, y, G.cardH / 2 + 0.032);
+          nozzle.rotation.x = Math.PI / 2;
+          collar.position.set(0, 0.036, G.cardH / 2 + 0.002);
+          collar.rotation.x = Math.PI / 2;
+          tip.position.set(0, y, G.cardH / 2 + 0.078);
+        } else if (dir === 'right') {
+          nozzle.position.set(G.cardW / 2 + 0.032, y, 0);
+          nozzle.rotation.z = -Math.PI / 2;
+          collar.position.set(G.cardW / 2 + 0.002, 0.036, 0);
+          collar.rotation.z = -Math.PI / 2;
+          tip.position.set(G.cardW / 2 + 0.078, y, 0);
+          tip.rotation.y = Math.PI / 2;
+        } else {
+          nozzle.position.set(-(G.cardW / 2 + 0.032), y, 0);
+          nozzle.rotation.z = Math.PI / 2;
+          collar.position.set(-(G.cardW / 2 + 0.002), 0.036, 0);
+          collar.rotation.z = Math.PI / 2;
+          tip.position.set(-(G.cardW / 2 + 0.078), y, 0);
+          tip.rotation.y = Math.PI / 2;
+        }
+        nozzle.castShadow = true;
+        collar.castShadow = true;
+        portsGroup.add(collar, nozzle, tip);
+        portTips.push(tip);
+      }
     }
     portsGroup.visible = !inst.blank;
     root.add(portsGroup);
     root.userData = {
       ...inst,
-      rotation: inst.blank ? 0 : inst.rotation,
+      rotation: 0,
       top,
       topMat,
+      tacticalCanvas,
+      tacticalTex,
+      canvasSig: this._cardSig(inst, scoreMode),
       rim,
       portsGroup,
+      portTips,
       body,
       corners,
       cell: null,
       trembleUntil: 0,
       baseX: 0,
       baseZ: 0,
+      isSwappingAnim: false,
     };
     return root;
   }
 
   _placeCardGroup(group, cell) {
     const { x, z } = this.cellCenter(cell);
-    const card = CARD_BY_ID[group.userData.cardId];
-    const rot = card?.plain ? 0 : group.userData.rotation || 0;
     group.position.set(x, TABLE_GEO.cardY, z);
-    group.rotation.set(0, -rot * (Math.PI / 2), 0);
+    group.rotation.set(0, 0, 0);
     group.scale.setScalar(1);
     const ud = group.userData;
     ud.cell = cell;
@@ -1720,12 +2173,12 @@ export class TableScene {
     if (g) g.position.x = g.userData.baseX;
   }
 
-  /** 同步棋盘、卡牌朝向/空白与压力表到一份状态快照。返回动画 Promise。 */
+  /** 同步棋盘、卡牌唯一真实数字与压力表到一份状态快照。返回动画 Promise。 */
   async syncBoard(state, options = {}) {
     if (!this.ready) return;
     const animate = options.animate !== false;
     const entryCell = options.entryCell;
-    const now = this.time;
+    const scoreMode = state?.scoreMode === 'min' ? 'min' : 'max';
     const promises = [];
     const seen = new Set();
     for (let cell = 0; cell < 9; cell++) {
@@ -1734,7 +2187,7 @@ export class TableScene {
       seen.add(cell);
       let group = this.cardGroups[cell];
       if (!group) {
-        group = this._createCard(inst);
+        group = this._createCard(inst, scoreMode);
         this._placeCardGroup(group, cell);
         group.userData.cell = cell;
         this.cardLayer.add(group);
@@ -1743,50 +2196,32 @@ export class TableScene {
       } else {
         const ud = group.userData;
         const wasBlank = ud.blank;
-        const prevRotation = ud.rotation || 0;
-        // texture / blank change
         if (!wasBlank && inst.blank) {
-          ud.topMat.map = this.textures[Number(inst.ashValue) > 0 ? 'blank_ash' : 'blank'];
-          ud.topMat.needsUpdate = true;
           ud.rim.material = this.mat.rimAsh;
           ud.body.material = this.mat.rimAsh;
           ud.corners.visible = false;
           ud.portsGroup.visible = false;
-          ud.rotation = 0;
-          group.rotation.y = 0;
+          group.rotation.set(0, 0, 0);
+          this._refreshCardCanvas(group, inst, scoreMode);
           if (animate) promises.push(this._animateBlankCard(group, cell));
         } else if (wasBlank && !inst.blank) {
-          ud.topMat.map = this.textures[inst.cardId];
-          ud.topMat.needsUpdate = true;
           ud.rim.material = inst.owner === 'red' ? this.mat.rimRed : this.mat.rimBlue;
           ud.body.material = inst.owner === 'red' ? this.mat.rimRed : this.mat.rimBlue;
           ud.corners.visible = true;
           ud.portsGroup.visible = true;
+          this._refreshCardCanvas(group, inst, scoreMode);
+        } else if (!ud.isSwappingAnim && ud.canvasSig !== this._cardSig(inst, scoreMode)) {
+          this._refreshCardCanvas(group, inst, scoreMode);
         }
-        const card = CARD_BY_ID[inst.cardId];
-        const targetRotation = inst.blank ? 0 : inst.rotation;
-        if (card?.plain) {
-          // 白牌不物理转向：只切换 横放/纵放 的牌面数字，保持数字始终正立。
-          const key = (targetRotation % 2 === 1) ? `${inst.cardId}_b` : inst.cardId;
-          if (ud.topMat.map !== this.textures[key]) {
-            ud.topMat.map = this.textures[key];
-            ud.topMat.needsUpdate = true;
-          }
-          group.rotation.y = 0;
-        } else if (!inst.blank && targetRotation !== prevRotation) {
-          const steps = (targetRotation - prevRotation + 4) % 4;
-          if (steps > 0 && animate) promises.push(this._animateCardRotation(group, steps));
-          else group.rotation.y = -targetRotation * (Math.PI / 2);
-        }
-        ud.rotation = targetRotation;
-        Object.assign(ud, { ...inst, rotation: ud.rotation, cell });
+        group.rotation.y = 0;
+        Object.assign(ud, { ...inst, rotation: 0, cell });
       }
     }
-    // remove cards no longer on the board (new game / reset)
     for (let cell = 0; cell < 9; cell++) {
       if (!seen.has(cell) && this.cardGroups[cell]) {
         const g = this.cardGroups[cell];
         this.cardLayer.remove(g);
+        this._disposeCardGroup(g);
         this.cardGroups[cell] = null;
         this._disposeTremble(cell);
       }
@@ -1798,69 +2233,88 @@ export class TableScene {
     if (animate) await Promise.all(promises);
   }
 
+  /** 第一拍：落子入槽咬合 + 端口蓄压点亮 (~280ms) */
   _animateDrop(group, cell) {
+    const card = CARD_BY_ID[group.userData.cardId];
     return this._tween({
-      duration: 420,
+      duration: 280,
       ease: easeOutBack,
       update: (k) => {
-        const y = lerp(TABLE_GEO.cardY + 1.05, TABLE_GEO.cardY, k);
+        const y = lerp(TABLE_GEO.cardY + 0.96, TABLE_GEO.cardY, k);
         group.position.y = y;
-        const s = lerp(0.84, 1, Math.min(1, k * 1.3));
+        const s = lerp(0.86, 1, Math.min(1, k * 1.32));
         group.scale.setScalar(s);
       },
       complete: () => {
         group.position.y = TABLE_GEO.cardY;
         group.scale.setScalar(1);
-        // little landing puff
         const { x, z } = this.cellCenter(cell);
-        this.spawnRing(x, z, 0xd3ab6d, { startScale: 0.85, endScale: 1.35, duration: 0.45, y: 0.3, opacity: 0.36 });
-        // 落子瞬间所有铜嘴一起朝各自的朝向喷一口白汽——这是“响应指示标”的 3D 回声。
-        this._ventPorts(cell, group.userData.rotation || 0, CARD_BY_ID[group.userData.cardId].ports || []);
+        this.spawnRing(x, z, 0xd8b170, { startScale: 0.82, endScale: 1.34, duration: 0.36, y: 0.3, opacity: 0.42 });
+        this._chargePortsOnDrop(group, cell, card);
       },
     });
   }
 
-  _ventPorts(cell, rotation, basePorts, color = 0xf1ddb4) {
+  _chargePortsOnDrop(group, cell, card) {
+    const ud = group.userData;
+    const ports = card?.ports || [];
+    if (!ports.length) return;
     const { x, z } = this.cellCenter(cell);
-    for (const baseDir of basePorts) {
-      const dir = rotateDirection(baseDir, rotation);
+    const ringHex =
+      card.verb === 'rotate'
+        ? 0x8ef2e6
+        : card.verb === 'valve'
+          ? (card.n ?? 0) < 0 ? 0xff7a52 : 0xf2be6b
+          : (card.n ?? 0) < 0 ? 0x99d4ff : 0xffe094;
+    if (ud.portTips?.length) {
+      this._tween({
+        duration: 220,
+        ease: easeOutCubic,
+        update: (k) => {
+          const pulse = 1 + Math.sin(k * Math.PI) * 0.65;
+          for (const tip of ud.portTips) {
+            tip.scale.setScalar(pulse);
+            tip.material.opacity = 0.76 + Math.sin(k * Math.PI) * 0.24;
+          }
+        },
+        complete: () => {
+          for (const tip of ud.portTips) {
+            tip.scale.setScalar(1);
+            tip.material.opacity = 0.76;
+          }
+        },
+      });
+    }
+    const dirs = card.verb === 'valve'
+      ? [
+          ...(ports.includes('left') || ports.includes('right') ? ['left', 'right'] : []),
+          ...(ports.includes('up') || ports.includes('down') ? ['up', 'down'] : []),
+        ]
+      : ports;
+    for (const dir of dirs) {
       const ux = dir === 'right' ? 1 : dir === 'left' ? -1 : 0;
       const uz = dir === 'down' ? 1 : dir === 'up' ? -1 : 0;
       const ox = ux * (ux ? TABLE_GEO.cardW / 2 + 0.08 : 0);
       const oz = uz * (uz ? TABLE_GEO.cardH / 2 + 0.08 : 0);
-      this.emitSteam(x + ox, 0.36, z + oz, 3, 0.16, 0.55);
-      this.spawnRing(x + ox, z + oz, color, {
-        startScale: 0.18,
-        endScale: 0.62,
-        duration: 0.3,
+      this.emitSteam(x + ox, 0.35, z + oz, 2, 0.14, 0.48);
+      this.spawnRing(x + ox, z + oz, ringHex, {
+        startScale: 0.15,
+        endScale: 0.52,
+        duration: 0.24,
         y: 0.32,
-        opacity: 0.5,
+        opacity: 0.55,
       });
     }
   }
 
-  _animateCardRotation(group, steps) {
-    const start = group.rotation.y;
-    const delta = -steps * (Math.PI / 2);
-    const ud = group.userData;
-    return this._tween({
-      duration: 320 + Math.min(steps - 1, 2) * 50,
-      ease: easeInOutCubic,
-      update: (k) => {
-        group.rotation.y = start + delta * k;
-      },
-      complete: () => {
-        const rot = ud.rotation;
-        group.rotation.y = -rot * (Math.PI / 2);
-      },
-    });
+  _animateCardRotation(group) {
+    group.rotation.y = 0;
+    return Promise.resolve();
   }
 
-  _animateBlankCard(group, cell) {
-    const { x, z } = this.cellCenter(cell);
-    const ud = group.userData;
+  _animateBlankCard(group) {
     return this._tween({
-      duration: 360,
+      duration: 320,
       ease: easeOutCubic,
       update: (k) => {
         const s = 1 + Math.sin(k * Math.PI) * 0.075;
@@ -1887,8 +2341,30 @@ export class TableScene {
   }
 
   _redrawGaugeFace(g, threshold, weld) {
-    drawGaugeFace(g.faceCtx, g.meta, threshold, weld);
+    drawGaugeFace(g.faceCtx, g.meta, Math.round(threshold * 10) / 10, weld);
     g.faceTex.needsUpdate = true;
+  }
+
+  _animateGaugeThreshold(lid, fromTh, toTh) {
+    const g = this.gauges[lid];
+    if (!g || fromTh === toTh) return Promise.resolve();
+    g._animatingTh = true;
+    return this._tween({
+      duration: 280,
+      ease: easeInOutCubic,
+      update: (k) => {
+        const cur = Math.round(lerp(fromTh, toTh, k));
+        drawGaugeFace(g.faceCtx, g.meta, cur, g.weld);
+        g.faceTex.needsUpdate = true;
+      },
+      complete: () => {
+        g._animatingTh = false;
+        drawGaugeFace(g.faceCtx, g.meta, toTh, g.weld);
+        g.faceTex.needsUpdate = true;
+        g.lastThreshold = toTh;
+        g.threshold = toTh;
+      },
+    });
   }
 
   setGaugeData(stats) {
@@ -1896,7 +2372,7 @@ export class TableScene {
       const g = this.gauges[lid];
       const d = stats[lid];
       if (!g || !d) continue;
-      if (g.lastThreshold !== d.threshold || g.lastWeld !== d.weld) {
+      if (!g._animatingTh && (g.lastThreshold !== d.threshold || g.lastWeld !== d.weld)) {
         this._redrawGaugeFace(g, d.threshold, d.weld);
         g.lastThreshold = d.threshold;
         g.lastWeld = d.weld;
@@ -1906,12 +2382,6 @@ export class TableScene {
       g.pressure = d.total;
       g.danger = Boolean(d.overloaded);
       g.targetAngle = this._angleForValue(d.total);
-      const leader = d.red > d.blue ? 'red' : d.blue > d.red ? 'blue' : null;
-      if (g.leader !== leader) {
-        g.leader = leader;
-        g.territoryLed.material = leader === 'red' ? this.mat.ledRed : leader === 'blue' ? this.mat.ledBlue : this.mat.ledOff;
-        g.territoryGlow.material.color.setHex(leader === 'red' ? 0xff6242 : 0x56b4ff);
-      }
     }
   }
 
@@ -1925,18 +2395,38 @@ export class TableScene {
   }
 
   /* ------------------------------------------------------------------ */
-  /* 幽灵预览                                                              */
+  /* 幽灵预览（同步使用 3D 战术双标大数字贴图）                            */
   /* ------------------------------------------------------------------ */
 
-  showGhost(cardId, cell, rotation = 0) {
+  showGhost(cardId, cell, scoreMode = 'max') {
     this.clearGhost();
     const card = CARD_BY_ID[cardId];
+    if (!card) return;
     const { x, z } = this.cellCenter(cell);
     const root = new THREE.Group();
     root.position.set(x, 0.29, z);
     root.rotation.y = 0;
-    const texKey = cardId;
-    const mat = new THREE.MeshBasicMaterial({ map: this.textures[texKey], transparent: true, opacity: 0.98, depthWrite: false, side: THREE.DoubleSide });
+    if (!this._ghostCanvas) {
+      this._ghostCanvas = makeCanvas(720, 1020);
+      this._ghostTex = new THREE.CanvasTexture(this._ghostCanvas);
+      this._ghostTex.colorSpace = THREE.SRGBColorSpace;
+      this._ghostTex.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
+    }
+    const resolvedMode = scoreMode === 'min' ? 'min' : 'max';
+    drawTacticalCardCanvas(
+      this._ghostCanvas,
+      this.cardImages,
+      { cardId, row: card.row, col: card.col, swapped: false, blank: false },
+      resolvedMode,
+    );
+    this._ghostTex.needsUpdate = true;
+    const mat = new THREE.MeshBasicMaterial({
+      map: this._ghostTex,
+      transparent: true,
+      opacity: 0.96,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
     const plane = new THREE.Mesh(this.geos.cardTop, mat);
     plane.rotation.x = -Math.PI / 2;
     plane.position.y = 0.06;
@@ -1961,87 +2451,208 @@ export class TableScene {
   }
 
   /* ------------------------------------------------------------------ */
-  /* 落子预演：从四边铜嘴拉出发光管路，指向将受影响的格 / 压力表          */
+  /* 悬停 3D 管线预演：解耦「对牌射流锁环」与「对线贯通导压轨」            */
   /* ------------------------------------------------------------------ */
 
-  showPortPreview(cell, cardId, rotation = 0) {
+  showPortPreview(cell, cardId, state = null, previewRes = null) {
     this.clearPortPreview();
     const card = CARD_BY_ID[cardId];
-    if (!card || !card.ports?.length) return;
-    const action = BOILER_ACTIONS[card.action] || BOILER_ACTIONS.boost;
-    const color = new THREE.Color(action.color).getHex();
+    if (!card) return;
+    const ports = card.ports || [];
     const group = new THREE.Group();
     group.name = 'port-preview';
+    const pulseMats = [];
     const { x, z } = this.cellCenter(cell);
-    const ports = card.ports.map((d) => rotateDirection(d, rotation));
+    const G = TABLE_GEO;
 
-    for (const dir of ports) {
-      const target = portNeighbor(cell, dir);
-      const ux = dir === 'right' ? 1 : dir === 'left' ? -1 : 0;
-      const uz = dir === 'down' ? 1 : dir === 'up' ? -1 : 0;
-      const sx = x + ux * (ux ? TABLE_GEO.cardW / 2 + 0.02 : 0);
-      const sz = z + uz * (uz ? TABLE_GEO.cardH / 2 + 0.02 : 0);
-      const tx = target >= 0 ? this.cellCenter(target).x : x + ux * (TABLE_GEO.cellX * 0.98);
-      const tz = target >= 0 ? this.cellCenter(target).z : z + uz * (TABLE_GEO.cellZ * 0.98);
-      const from = new THREE.Vector3(sx, 0.315, sz);
-      const to = new THREE.Vector3(tx, 0.315, tz);
+    const addConduitBeam = (from, to, hex, radius = 0.034, baseOpacity = 0.88) => {
+      const dirVec = to.clone().sub(from);
+      const len = dirVec.length();
+      if (len < 0.02) return;
+      const mid = from.clone().add(to).multiplyScalar(0.5);
+      const mat = new THREE.MeshBasicMaterial({
+        color: hex,
+        transparent: true,
+        opacity: baseOpacity,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      mat.userData.baseOpacity = baseOpacity;
+      pulseMats.push(mat);
+      const cyl = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, len, 10), mat);
+      cyl.position.copy(mid);
+      cyl.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dirVec.normalize());
+      cyl.renderOrder = 7;
+      group.add(cyl);
+    };
 
-      const lineGeo = new THREE.BufferGeometry().setFromPoints([from, to]);
-      const lineMat = new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.9, depthWrite: false });
-      const line = new THREE.Line(lineGeo, lineMat);
-      line.renderOrder = 6;
-      group.add(line);
+    if (card.verb === 'valve' && ports.length && this.gaugesVisible) {
+      // 对线动词（调阀）：点亮整条横行 / 纵列双轨导压光束，一路直通对应 3D 压力表并套上表盘光环
+      const isDrop = (card.n ?? 0) < 0;
+      const hex = isDrop ? 0xff6e48 : 0xf2bc68;
+      const hasH = ports.includes('left') || ports.includes('right');
+      const hasV = ports.includes('up') || ports.includes('down');
 
-      // 铜嘴口的一小段亮管
-      const stub = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.035, 0.035, 0.16, 8),
-        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85, depthWrite: false }),
-      );
-      stub.position.copy(from);
-      if (ux) stub.rotation.z = Math.PI / 2;
-      else stub.rotation.x = Math.PI / 2;
-      group.add(stub);
+      if (hasH) {
+        const lid = `r${cellRow(cell)}`;
+        const g = this.gauges[lid];
+        const xStart = -(G.boardW / 2 - 0.25);
+        const xEnd = g ? g.basePos.x - 0.42 : G.boardW / 2;
+        for (const zOff of [-0.16, 0.16]) {
+          addConduitBeam(
+            new THREE.Vector3(xStart, 0.31, z + zOff),
+            new THREE.Vector3(xEnd, 0.33, z + zOff),
+            hex,
+            0.026,
+            0.78,
+          );
+        }
+        if (g) {
+          const haloMat = new THREE.MeshBasicMaterial({
+            color: hex,
+            transparent: true,
+            opacity: 0.88,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            side: THREE.DoubleSide,
+          });
+          haloMat.userData.baseOpacity = 0.88;
+          pulseMats.push(haloMat);
+          const halo = new THREE.Mesh(new THREE.RingGeometry(0.45, 0.54, 48), haloMat);
+          halo.rotation.x = -Math.PI / 2 + 0.34;
+          halo.position.set(g.basePos.x, 0.24, g.basePos.z);
+          halo.renderOrder = 8;
+          group.add(halo);
+        }
+      }
 
-      if (target < 0) continue;
-      const ring = new THREE.Mesh(
-        new THREE.RingGeometry(0.2, 0.245, 32),
-        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.75, depthWrite: false, side: THREE.DoubleSide }),
-      );
-      ring.rotation.x = -Math.PI / 2;
-      ring.position.set(tx, 0.258, tz);
-      ring.renderOrder = 7;
-      group.add(ring);
+      if (hasV) {
+        const lid = `c${cellCol(cell)}`;
+        const g = this.gauges[lid];
+        const zStart = -(G.boardD / 2 - 0.25);
+        const zEnd = g ? g.basePos.z - 0.42 : G.boardD / 2;
+        for (const xOff of [-0.16, 0.16]) {
+          addConduitBeam(
+            new THREE.Vector3(x + xOff, 0.31, zStart),
+            new THREE.Vector3(x + xOff, 0.33, zEnd),
+            hex,
+            0.026,
+            0.78,
+          );
+        }
+        if (g) {
+          const haloMat = new THREE.MeshBasicMaterial({
+            color: hex,
+            transparent: true,
+            opacity: 0.88,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            side: THREE.DoubleSide,
+          });
+          haloMat.userData.baseOpacity = 0.88;
+          pulseMats.push(haloMat);
+          const halo = new THREE.Mesh(new THREE.RingGeometry(0.45, 0.54, 48), haloMat);
+          halo.rotation.x = -Math.PI / 2 + 0.34;
+          halo.position.set(g.basePos.x, 0.24, g.basePos.z);
+          halo.renderOrder = 8;
+          group.add(halo);
+        }
+      }
+    } else if (ports.length) {
+      // 对牌动词（校码 / 拨向）：命中存活邻牌拉亮管 + 锥形箭头 + 目标锁环；空槽/界外/死灰仅显示灰暗短残管（空喷提示）
+      const hex =
+        card.verb === 'rotate'
+          ? 0x7ee8dc
+          : (card.n ?? 0) < 0
+            ? 0x8fc7ff
+            : 0xffd27a;
 
-      const arrow = new THREE.Mesh(
-        new THREE.ConeGeometry(0.075, 0.19, 8),
-        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, depthWrite: false }),
-      );
-      arrow.position.set(from.x + (to.x - from.x) * 0.55, 0.34, from.z + (to.z - from.z) * 0.55);
-      if (ux > 0) arrow.rotation.z = -Math.PI / 2;
-      else if (ux < 0) arrow.rotation.z = Math.PI / 2;
-      else if (uz > 0) arrow.rotation.x = Math.PI / 2;
-      else arrow.rotation.x = -Math.PI / 2;
-      group.add(arrow);
+      for (const dir of ports) {
+        const target = portNeighbor(cell, dir);
+        const targetInst = target != null && state?.board ? state.board[target] : null;
+        const isHit = Boolean(targetInst && !targetInst.blank);
+        const ux = dir === 'right' ? 1 : dir === 'left' ? -1 : 0;
+        const uz = dir === 'down' ? 1 : dir === 'up' ? -1 : 0;
+        const sx = x + ux * (ux ? G.cardW / 2 + 0.05 : 0);
+        const sz = z + uz * (uz ? G.cardH / 2 + 0.05 : 0);
+        const from = new THREE.Vector3(sx, 0.33, sz);
+
+        if (!isHit) {
+          const stubEnd = new THREE.Vector3(sx + ux * 0.32, 0.33, sz + uz * 0.32);
+          addConduitBeam(from, stubEnd, 0x9b8e7a, 0.02, 0.28);
+          const missMat = new THREE.MeshBasicMaterial({
+            color: 0x9b8e7a,
+            transparent: true,
+            opacity: 0.24,
+            depthWrite: false,
+            side: THREE.DoubleSide,
+          });
+          const missRing = new THREE.Mesh(new THREE.RingGeometry(0.08, 0.11, 20), missMat);
+          missRing.rotation.x = -Math.PI / 2;
+          missRing.position.set(stubEnd.x, 0.31, stubEnd.z);
+          missRing.renderOrder = 7;
+          group.add(missRing);
+          continue;
+        }
+
+        const tc = this.cellCenter(target);
+        const edgeStop = new THREE.Vector3(
+          tc.x - ux * (ux ? G.cardW / 2 - 0.06 : 0),
+          0.33,
+          tc.z - uz * (uz ? G.cardH / 2 - 0.06 : 0),
+        );
+        addConduitBeam(from, edgeStop, hex, 0.036, 0.9);
+
+        // 方向流向锥头（校码 −2 反向吸取时箭头指向自身喷嘴）
+        const isPull = card.verb === 'value' && (card.n ?? 0) < 0;
+        const arrowMat = new THREE.MeshBasicMaterial({
+          color: hex,
+          transparent: true,
+          opacity: 0.94,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        });
+        arrowMat.userData.baseOpacity = 0.94;
+        pulseMats.push(arrowMat);
+        const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.21, 10), arrowMat);
+        arrow.position.copy(from.clone().lerp(edgeStop, 0.54));
+        arrow.position.y = 0.35;
+        const flowX = isPull ? -ux : ux;
+        const flowZ = isPull ? -uz : uz;
+        if (flowX > 0) arrow.rotation.z = -Math.PI / 2;
+        else if (flowX < 0) arrow.rotation.z = Math.PI / 2;
+        else if (flowZ > 0) arrow.rotation.x = Math.PI / 2;
+        else arrow.rotation.x = -Math.PI / 2;
+        arrow.renderOrder = 8;
+        group.add(arrow);
+
+        // 命中邻牌四周高亮战术锁定框
+        const lockMat = new THREE.MeshBasicMaterial({
+          color: hex,
+          transparent: true,
+          opacity: 0.85,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        });
+        lockMat.userData.baseOpacity = 0.85;
+        pulseMats.push(lockMat);
+        const lockFrame = new THREE.Mesh(
+          frameGeometry(G.cardW + 0.17, G.cardH + 0.17, 0.1, G.cardW + 0.07, G.cardH + 0.07, 0.07),
+          lockMat,
+        );
+        lockFrame.position.set(tc.x, 0.285, tc.z);
+        lockFrame.renderOrder = 8;
+        group.add(lockFrame);
+      }
     }
 
-    // 改表型动作：从落子格再拉一根线到对应的压力表
-    for (const lid of LINE_IDS) {
-      const meta = LINE_META[lid];
-      const onAxis = meta.type === 'row' ? ports.some((d) => d === 'left' || d === 'right') : ports.some((d) => d === 'up' || d === 'down');
-      if (!onAxis) continue;
-      const g = this.gauges[lid];
-      const lineGeo = new THREE.BufferGeometry().setFromPoints([
-        new THREE.Vector3(x, 0.32, z),
-        new THREE.Vector3(g.basePos.x, 0.36, g.basePos.z),
-      ]);
-      const line = new THREE.Line(
-        lineGeo,
-        new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.42, depthWrite: false }),
-      );
-      line.renderOrder = 6;
-      group.add(line);
+    // 若悬停预演将引发过载裁剪，被裁目标牌在 3D 桌面上同步轻微震颤报警
+    for (const cutCell of previewRes?.cutCells || []) {
+      const cg = this.cardGroups[cutCell];
+      if (cg) this._animateInPlaceTremble(cg, cutCell, 0.35);
     }
 
+    group.userData.pulseMats = pulseMats;
     this.previewGroup = group;
     this.scene.add(group);
   }
@@ -2054,6 +2665,257 @@ export class TableScene {
       o.material?.dispose?.();
     });
     this.previewGroup = null;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* 第二拍：On-Play 三动词物理传动演出（先传动形变，到位瞬间落定新数字） */
+  /* ------------------------------------------------------------------ */
+
+  async playVerbTransmission(cell, card, events = [], postState = null) {
+    if (!this.ready || !card || card.verb === 'none') return;
+    const scoreMode = postState?.scoreMode === 'min' ? 'min' : 'max';
+
+    // 空喷反馈：有端口动词但未命中任何有效邻牌时，喷口朝空位短促吐一口白汽
+    if (!events.length) {
+      const { x, z } = this.cellCenter(cell);
+      for (const dir of card.ports || []) {
+        const ux = dir === 'right' ? 1 : dir === 'left' ? -1 : 0;
+        const uz = dir === 'down' ? 1 : dir === 'up' ? -1 : 0;
+        const sx = x + ux * (ux ? TABLE_GEO.cardW / 2 + 0.08 : 0);
+        const sz = z + uz * (uz ? TABLE_GEO.cardH / 2 + 0.08 : 0);
+        this.emitSteam(sx, 0.35, sz, 3, 0.16, 0.6, 0.75);
+      }
+      await sleep(120);
+      return;
+    }
+
+    const tasks = [];
+    for (const ev of events) {
+      if (ev.type === 'inject' || ev.type === 'steal') {
+        tasks.push(this._animateValueVerb3D(ev, postState, scoreMode));
+      } else if (ev.type === 'rotate') {
+        tasks.push(this._animateNumberSwap3D(ev, postState, scoreMode));
+      } else if (ev.type === 'alarm') {
+        tasks.push(this._animateValveVerb3D(ev));
+      }
+    }
+    if (tasks.length) await Promise.all(tasks);
+  }
+
+  _animateValueVerb3D(ev, postState, scoreMode) {
+    const isBuff = ev.type === 'inject';
+    const color = isBuff ? 0xffd57e : 0x8fc9ff;
+    const a = this.cellCenter(ev.cell);
+    const b = this.cellCenter(ev.targetCell);
+    const ux = ev.direction === 'right' ? 1 : ev.direction === 'left' ? -1 : 0;
+    const uz = ev.direction === 'down' ? 1 : ev.direction === 'up' ? -1 : 0;
+    const sx = a.x + ux * (ux ? TABLE_GEO.cardW / 2 + 0.06 : 0);
+    const sz = a.z + uz * (uz ? TABLE_GEO.cardH / 2 + 0.06 : 0);
+    const nozzlePt = new THREE.Vector3(sx, 0.35, sz);
+    const targetPt = new THREE.Vector3(b.x, 0.34, b.z);
+
+    if (isBuff) {
+      this.emitSteam(sx, 0.35, sz, 5, 0.16, 0.85);
+      this.spawnArc(nozzlePt, targetPt, color, 0.28);
+    } else {
+      // 校码 −2：逆向抽压弧光从目标牌吸回自身喷嘴
+      this.spawnArc(targetPt, nozzlePt, color, 0.28);
+      this.emitSteam(b.x, 0.34, b.z, 3, 0.2, 0.65);
+    }
+    this.spawnRing(b.x, b.z, color, {
+      startScale: isBuff ? 0.55 : 1.35,
+      endScale: isBuff ? 1.45 : 0.55,
+      duration: 0.34,
+      y: 0.31,
+      opacity: 0.78,
+    });
+    this.spawnSparks(b.x, 0.34, b.z, {
+      count: 14,
+      colorA: isBuff ? 0xffe69c : 0xc2e6ff,
+      colorB: isBuff ? 0xdf9b48 : 0x5c96cc,
+      speed: 0.85,
+      up: 1.05,
+      size: 0.052,
+      gravity: 1.3,
+      life: 0.6,
+    });
+
+    const targetGroup = this.cardGroups[ev.targetCell];
+    const postInst = postState?.board?.[ev.targetCell];
+    if (!targetGroup) return sleep(260);
+
+    let snapped = false;
+    return this._tween({
+      duration: 290,
+      ease: easeOutCubic,
+      update: (k) => {
+        const wave = Math.sin(k * Math.PI);
+        const scale = isBuff ? 1 + wave * 0.095 : 1 - wave * 0.085;
+        const lift = isBuff ? wave * 0.068 : -wave * 0.015;
+        targetGroup.scale.setScalar(scale);
+        targetGroup.position.y = TABLE_GEO.cardY + lift;
+        if (!snapped && k >= 0.52 && postInst) {
+          snapped = true;
+          this._refreshCardCanvas(targetGroup, postInst, scoreMode);
+        }
+      },
+      complete: () => {
+        targetGroup.scale.setScalar(1);
+        targetGroup.position.y = TABLE_GEO.cardY;
+        if (!snapped && postInst) this._refreshCardCanvas(targetGroup, postInst, scoreMode);
+      },
+    });
+  }
+
+  /** 拨向 3D 飞牌换标演出：卡牌绝不绕 Y 轴旋转，只有右缘横标与底缘纵标腾空沿双弧线互换落槽 */
+  _animateNumberSwap3D(ev, postState, scoreMode) {
+    const a = this.cellCenter(ev.cell);
+    const b = this.cellCenter(ev.targetCell);
+    const ux = ev.direction === 'right' ? 1 : ev.direction === 'left' ? -1 : 0;
+    const uz = ev.direction === 'down' ? 1 : ev.direction === 'up' ? -1 : 0;
+    const sx = a.x + ux * (ux ? TABLE_GEO.cardW / 2 + 0.06 : 0);
+    const sz = a.z + uz * (uz ? TABLE_GEO.cardH / 2 + 0.06 : 0);
+    this.spawnArc(new THREE.Vector3(sx, 0.35, sz), new THREE.Vector3(b.x, 0.34, b.z), 0x8ef2e6, 0.26);
+
+    const targetGroup = this.cardGroups[ev.targetCell];
+    const postInst = postState?.board?.[ev.targetCell];
+    if (!targetGroup || !postInst) return sleep(280);
+
+    const ud = targetGroup.userData;
+    ud.isSwappingAnim = true;
+    // 先把卡面右缘与底缘绘成暗铜空卡槽，表示两枚数字铭牌已弹出腾空
+    this._refreshCardCanvas(targetGroup, postInst, scoreMode, { recessed: true });
+
+    const G = TABLE_GEO;
+    const rightSlot = new THREE.Vector3(b.x + G.cardW * 0.34, G.cardY + 0.055, b.z);
+    const bottomSlot = new THREE.Vector3(b.x, G.cardY + 0.055, b.z + G.cardH * 0.38);
+
+    const rowTokenTex = makeFlyingTokenTexture(ev.before.row, 'row');
+    const colTokenTex = makeFlyingTokenTexture(ev.before.col, 'col');
+    const rowTokenMat = new THREE.MeshBasicMaterial({
+      map: rowTokenTex,
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const colTokenMat = new THREE.MeshBasicMaterial({
+      map: colTokenTex,
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+
+    const tokenFromRight = new THREE.Mesh(this.geos.flyingToken, rowTokenMat);
+    const tokenFromBottom = new THREE.Mesh(this.geos.flyingToken, colTokenMat);
+    tokenFromRight.rotation.x = -Math.PI / 2;
+    tokenFromBottom.rotation.x = -Math.PI / 2;
+    tokenFromRight.renderOrder = 14;
+    tokenFromBottom.renderOrder = 14;
+    this.scene.add(tokenFromRight, tokenFromBottom);
+
+    return this._tween({
+      duration: 310,
+      ease: easeInOutCubic,
+      update: (k) => {
+        const arc = Math.sin(k * Math.PI);
+        // 右缘旧横标沿外侧高弧飞入底缘纵槽
+        tokenFromRight.position.set(
+          lerp(rightSlot.x, bottomSlot.x, k) + arc * 0.24,
+          rightSlot.y + arc * 0.34,
+          lerp(rightSlot.z, bottomSlot.z, k) + arc * 0.18,
+        );
+        tokenFromRight.scale.setScalar(1 + arc * 0.22);
+
+        // 底缘旧纵标沿内侧中弧飞入右缘横槽
+        tokenFromBottom.position.set(
+          lerp(bottomSlot.x, rightSlot.x, k) - arc * 0.22,
+          bottomSlot.y + arc * 0.24,
+          lerp(bottomSlot.z, rightSlot.z, k) - arc * 0.18,
+        );
+        tokenFromBottom.scale.setScalar(1 + arc * 0.18);
+
+        // 卡体仅做对角微翘跷跷板机械震动，Y 轴绝对不旋转（0 rad）
+        targetGroup.rotation.set(arc * 0.055, 0, -arc * 0.055);
+        targetGroup.position.y = G.cardY + arc * 0.032;
+      },
+      complete: () => {
+        this.scene.remove(tokenFromRight, tokenFromBottom);
+        rowTokenMat.dispose();
+        colTokenMat.dispose();
+        rowTokenTex.dispose();
+        colTokenTex.dispose();
+
+        targetGroup.rotation.set(0, 0, 0);
+        targetGroup.position.y = G.cardY;
+        ud.isSwappingAnim = false;
+        this._refreshCardCanvas(targetGroup, postInst, scoreMode);
+
+        // 两枚铭牌落槽咬合火星
+        this.spawnRing(rightSlot.x, rightSlot.z, 0xffd88a, {
+          startScale: 0.18,
+          endScale: 0.65,
+          duration: 0.28,
+          y: 0.31,
+          opacity: 0.8,
+        });
+        this.spawnRing(bottomSlot.x, bottomSlot.z, 0x8ef2e6, {
+          startScale: 0.18,
+          endScale: 0.65,
+          duration: 0.28,
+          y: 0.31,
+          opacity: 0.8,
+        });
+        this.spawnSparks(b.x + 0.18, 0.33, b.z + 0.28, {
+          count: 14,
+          colorA: 0xb6fff6,
+          colorB: 0xffd685,
+          speed: 0.8,
+          up: 1.0,
+          size: 0.048,
+          gravity: 1.4,
+          life: 0.52,
+        });
+      },
+    });
+  }
+
+  _animateValveVerb3D(ev) {
+    const g = this.gauges[ev.line];
+    if (!g) return Promise.resolve();
+    const isDrop = (ev.value ?? 0) < 0;
+    const hex = isDrop ? 0xff6e48 : 0xf2bc68;
+    const a = this.cellCenter(ev.cell);
+    const meta = LINE_META[ev.line];
+    const G = TABLE_GEO;
+
+    // 整条行/列导压轨流光直冲目标 3D 压力表
+    const railStart =
+      meta.type === 'row'
+        ? new THREE.Vector3(-(G.boardW / 2 - 0.2), 0.33, a.z)
+        : new THREE.Vector3(a.x, 0.33, -(G.boardD / 2 - 0.2));
+    const gaugePt = new THREE.Vector3(g.basePos.x, 0.36, g.basePos.z);
+    this.spawnArc(railStart, gaugePt, hex, 0.3);
+    this.spawnArc(new THREE.Vector3(a.x, 0.35, a.z), gaugePt, hex, 0.28);
+    this.emitSteam(a.x, 0.34, a.z, 4, 0.24, 0.9);
+    this.shakeGauge(ev.line, 0.52);
+    this.spawnRing(g.basePos.x, g.basePos.z, hex, {
+      startScale: 0.9,
+      endScale: 2.15,
+      duration: 0.5,
+      y: 0.26,
+      opacity: 0.82,
+    });
+    this.spawnSparks(g.basePos.x, 0.34, g.basePos.z, {
+      count: 16,
+      colorA: isDrop ? 0xffb194 : 0xffe6a6,
+      colorB: isDrop ? 0xe04826 : 0xc98b3c,
+      speed: 0.95,
+      up: 1.2,
+      size: 0.055,
+      gravity: 1.8,
+      life: 0.65,
+    });
+    return this._animateGaugeThreshold(ev.line, ev.before ?? g.threshold, ev.after ?? g.threshold);
   }
 
   /* ------------------------------------------------------------------ */
@@ -2077,7 +2939,6 @@ export class TableScene {
       const cg = this.cardGroups[cell];
       if (cg) this._animateInPlaceTremble(cg, cell, 0.36);
     }
-    // arcs from gauge toward each affected card
     const from = new THREE.Vector3(g.basePos.x + 0.1, 0.42, g.basePos.z);
     const targets = [...(event.cutCells || []), ...(event.shieldCells || [])];
     for (const cell of targets) {
@@ -2137,80 +2998,7 @@ export class TableScene {
     if (!events.length) return;
     let waited = false;
     for (const ev of events) {
-      if (ev.direction && ev.targetCell != null && ['shield', 'inject', 'steal', 'rotate'].includes(ev.type)) {
-        const color = ev.type === 'shield' ? 0xa9eadc : ev.type === 'inject' ? 0xffd28a : ev.type === 'steal' ? 0xc6e4f2 : 0xa9e6df;
-        this._portJet(ev.cell, ev.targetCell, ev.direction, color);
-        waited = true;
-      }
       switch (ev.type) {
-        case 'shield': {
-          const { x, z } = this.cellCenter(ev.targetCell);
-          this.spawnRing(x, z, 0xa9eadc, { startScale: 0.7, endScale: 1.55, duration: 0.6, y: 0.3, opacity: 0.85 });
-          this.spawnRing(x, z, 0x7bc4be, { startScale: 0.4, endScale: 1.15, duration: 0.5, y: 0.3, opacity: 0.65 });
-          waited = true;
-          break;
-        }
-        case 'inject': {
-          const { x, z } = this.cellCenter(ev.targetCell);
-          this.spawnSparks(x, 0.33, z, { count: 12, colorA: 0xffe2a1, colorB: 0xdca064, speed: 0.8, up: 1.0, size: 0.05, gravity: 1.1, life: 0.7 });
-          waited = true;
-          break;
-        }
-        case 'boundary': {
-          const { x, z } = this.cellCenter(ev.cell);
-          this.spawnRing(x, z, 0xf4d99f, { startScale: 0.55, endScale: 1.3, duration: 0.5, y: 0.3, opacity: 0.7 });
-          this.spawnSparks(x, 0.32, z, { count: 10, colorA: 0xffefc7, colorB: 0xd7b56e, speed: 0.55, up: 0.8, size: 0.045, gravity: 0.8, life: 0.6 });
-          waited = true;
-          break;
-        }
-        case 'steal': {
-          const a = this.cellCenter(ev.targetCell);
-          this.spawnSparks(a.x, 0.33, a.z, { count: 12, colorA: 0xd2efdf, colorB: 0x85b5a8, speed: 0.9, up: 1.1, size: 0.055, gravity: 1.2, life: 0.65 });
-          waited = true;
-          break;
-        }
-        case 'rotate': {
-          waited = true;
-          break;
-        }
-        case 'whirl': {
-          const origin = this.cellCenter(ev.cell);
-          for (const t of ev.targets) {
-            const q = this.cellCenter(t.cell);
-            this.spawnRing(q.x, q.z, 0x9edbd5, { startScale: 0.6, endScale: 1.25, duration: 0.45, y: 0.3, opacity: 0.55 });
-            this._portJet(ev.cell, t.cell, t.direction, 0xa9e6df);
-          }
-          waited = true;
-          break;
-        }
-        case 'alarm': {
-          this.shakeGauge(ev.line, 0.55);
-          const g = this.gauges[ev.line];
-          this.spawnRing(g.basePos.x, g.basePos.z, 0xff6d45, { startScale: 1.0, endScale: 2.1, duration: 0.5, y: 0.26, opacity: 0.7 });
-          const a = this.cellCenter(ev.cell);
-          this.spawnArc(new THREE.Vector3(a.x, 0.34, a.z), new THREE.Vector3(g.basePos.x, 0.35, g.basePos.z), 0xff9b78, 0.32);
-          this.emitSteam(a.x, 0.33, a.z, 4, 0.3, 1.0);
-          waited = true;
-          break;
-        }
-        case 'spark': {
-          this.shakeGauge(ev.line, 0.45);
-          const { x, z } = this.cellCenter(ev.cell);
-          this.spawnSparks(x, 0.34, z, { count: 20, colorA: 0xffd179, colorB: 0xf58143, speed: 0.8, up: 1.5, size: 0.06, gravity: 1.5, life: 0.85 });
-          const g = this.gauges[ev.line];
-          this.spawnArc(new THREE.Vector3(x, 0.36, z), new THREE.Vector3(g.basePos.x, 0.35, g.basePos.z), 0xffb46d, 0.32);
-          waited = true;
-          break;
-        }
-        case 'reclaim': {
-          const { x, z } = this.cellCenter(ev.cell);
-          this.spawnSparks(x, 0.32, z, { count: 18, colorA: 0xffe2a1, colorB: 0xc9a05e, speed: 0.7, up: 1.0, size: 0.055, gravity: 0.6, life: 0.8 });
-          for (const tc of ev.targetCells || []) {
-            this._portJet(ev.cell, tc, directionFromTo(ev.cell, tc), 0xe6d2a6);
-          }
-          waited = true;
-          break;
-        }
         case 'weld': {
           for (const lid of ev.lines) {
             this.shakeGauge(lid, 0.64);
@@ -2229,17 +3017,11 @@ export class TableScene {
           waited = true;
           break;
         }
-        case 'pepperRight': {
-          const { x, z } = this.cellCenter(ev.targetCell);
-          this.spawnSparks(x, 0.32, z, { count: 12, colorA: 0xffdb9c, colorB: 0xe79551, speed: 0.6, up: 0.85, size: 0.05, gravity: 0.8, life: 0.65 });
-          waited = true;
-          break;
-        }
         default:
           break;
       }
     }
-    if (waited) await sleep(260);
+    if (waited) await sleep(220);
   }
 
   /* ------------------------------------------------------------------ */
@@ -2462,10 +3244,16 @@ export class TableScene {
     if (this.gearOrnaments) {
       for (const g of this.gearOrnaments) g.mesh.rotation.y = t * g.spin;
     }
-    // ghost / hover frame pulse
+    // ghost / hover frame & port preview pulse
     if (this.ghost) {
       this.ghost.position.y = 0.29 + Math.sin(t * 3.6) * 0.018;
       if (this.hoverFrame.visible) this.hoverFrame.material.opacity = 0.62 + Math.sin(t * 4.4) * 0.26;
+    }
+    if (this.previewGroup?.userData?.pulseMats) {
+      const wave = 0.78 + Math.sin(t * 6.4) * 0.22;
+      for (const m of this.previewGroup.userData.pulseMats) {
+        m.opacity = (m.userData.baseOpacity ?? 0.85) * wave;
+      }
     }
     // trembles
     for (const [cell, group] of [...this.trembles.entries()]) {
@@ -2481,6 +3269,7 @@ export class TableScene {
   }
 
   _updateGauges(dt) {
+    if (!this.gaugesVisible) return;
     for (const lid of LINE_IDS) {
       const g = this.gauges[lid];
       if (!g) continue;
@@ -2511,12 +3300,6 @@ export class TableScene {
         g.steamTimer = 0;
       }
 
-      const territoryTarget = g.leader ? 0.55 + Math.sin(this.time * 3.8 + g.phase) * 0.16 : 0;
-      g.territoryGlow.material.opacity = lerp(
-        g.territoryGlow.material.opacity,
-        territoryTarget,
-        1 - Math.exp(-dt * 5),
-      );
       const e = g.danger ? 0.26 + Math.sin(this.time * 9 + g.phase) * 0.08 : 0;
       g.dialMat.emissive.setRGB(e * 0.6, e * 0.11, e * 0.05);
       g.dialMat.emissiveIntensity = g.danger ? 1 : 0;
@@ -2551,7 +3334,9 @@ export class TableScene {
   resetBoard() {
     for (let cell = 0; cell < 9; cell++) {
       if (this.cardGroups[cell]) {
-        this.cardLayer.remove(this.cardGroups[cell]);
+        const g = this.cardGroups[cell];
+        this.cardLayer.remove(g);
+        this._disposeCardGroup(g);
         this.cardGroups[cell] = null;
       }
     }
@@ -2564,6 +3349,5 @@ export class TableScene {
     this.shake = 0;
     this.displayState = null;
     this.displayStats = null;
-    this.time = this.time;
   }
 }
