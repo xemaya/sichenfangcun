@@ -817,18 +817,18 @@ function drawTacticalCardCanvas(canvas, cardImages, inst, scoreMode = 'max', opt
     if (plainImg) ctx.drawImage(plainImg, 0, 0, W, H);
     if (inst.neutral) {
       ctx.save();
-      ctx.fillStyle = 'rgba(18,13,8,0.9)';
-      ctx.strokeStyle = '#c49a58';
-      ctx.lineWidth = 2;
+      ctx.fillStyle = 'rgba(22,15,9,0.96)';
+      ctx.strokeStyle = '#f0c57d';
+      ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.roundRect(40, 828, 216, 48, 8);
+      ctx.roundRect(24, 792, 308, 66, 9);
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = '#f0d2a0';
-      ctx.font = '700 25px "Songti SC", "STSong", serif';
+      ctx.fillStyle = '#ffe1a8';
+      ctx.font = '800 31px "Songti SC", "STSong", serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('镇盘 · 无主', 148, 853);
+      ctx.fillText('镇盘 · 无主', 178, 826);
       ctx.restore();
     }
     return;
