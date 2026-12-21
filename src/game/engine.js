@@ -304,7 +304,7 @@ export function computeLineData(state, lid) {
     weld: false,
     hasChain: false,
     chainOwners: [],
-    overloaded: total > threshold,
+    overloaded: state.pressure ? total >= threshold : total > threshold,
     overage: total - threshold,
   };
 }
@@ -497,7 +497,82 @@ function linesOfCell(cell) {
  * - 同批先全部翻面，再统一向四邻存活牌 +1/+1 溅射。
  * - 溅射可能抬高相邻线，触发下一轮连爆；无存活牌可裁的线直接 stalled。
  */
+/**
+ * 压力锅：每一轮同时读六线，标记所有该裁的牌，按格去重后一次移除，
+ * 再统一降红线。这样对角线镜像局面不会因横/纵结算顺序不同而分叉。
+ */
+function settlePressure(work) {
+  const rounds = [];
+  let guard = 0;
+  while (guard < 80) {
+    guard += 1;
+    const lines = Object.fromEntries(LINE_IDS.map((lid) => [lid, computeLineData(work, lid)]));
+    const bursts = [];
+    const cutMap = new Map();
+    for (const lid of LINE_IDS) {
+      const d = lines[lid];
+      if (!d.overloaded) continue;
+      const live = d.cards.filter((c) => !c.blank);
+      if (!live.length) continue;
+      const peak = Math.max(...live.map((c) => c.value));
+      const selected = live.filter((c) => c.value === peak);
+      const cutCards = selected.map((c) => ({ cell: c.cell, cardId: c.cardId, owner: c.owner, value: c.value, trait: null }));
+      bursts.push({
+        type: 'burst',
+        line: lid,
+        cutCells: selected.map((c) => c.cell),
+        cutCards,
+        shielded: [],
+        chainHits: [],
+        splashed: [],
+        pressure: d.total,
+        threshold: d.threshold,
+        round: rounds.length + 1,
+        reverse: false,
+      });
+      for (const c of cutCards) {
+        if (!cutMap.has(c.cell)) cutMap.set(c.cell, { ...c, lines: [] });
+        cutMap.get(c.cell).lines.push(lid);
+      }
+    }
+    if (!bursts.length) break;
+    const cutItems = [...cutMap.values()];
+    for (const c of cutItems) work.board[c.cell] = null;
+    work.cutCount = (work.cutCount || 0) + cutItems.length;
+    work.heat = (work.heat || 0) + cutItems.length;
+    work.bounty[work.turn] = (work.bounty[work.turn] || 0) + cutItems.length;
+
+    const events = [...bursts];
+    for (const c of cutItems) {
+      events.push({
+        type: 'cut',
+        cell: c.cell,
+        cardId: c.cardId,
+        owner: c.owner,
+        value: c.value,
+        line: c.lines[0],
+        lines: c.lines,
+        removed: true,
+        ash: false,
+        ember: false,
+      });
+    }
+    rounds.push({
+      line: bursts.map((b) => b.line),
+      lines: bursts.map((b) => b.line),
+      cutCells: cutItems.map((c) => c.cell),
+      shielded: [],
+      splashed: [],
+      pressure: bursts.reduce((sum, b) => sum + b.pressure, 0),
+      events,
+      state: clone(work),
+    });
+  }
+  return { rounds, stalled: [] };
+}
+
 function settleBursts(work, triggerCell = null) {
+  if (work.pressure) return settlePressure(work);
   const rounds = [];
   const stalled = new Set();
   const reverseLines = new Set();

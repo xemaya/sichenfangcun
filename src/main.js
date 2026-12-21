@@ -401,7 +401,7 @@ function rulesMarkup() {
   return `
     <div class="rules-hero rules-hero--compact">
       <div class="rules-quote">
-        <span class="rq-small">《四四戏》核心规则书 v4.3 · 一屏读完</span>
+        <span class="rq-small">《四四戏》核心规则书 v4.3.1 · 一屏读完</span>
         <h3>九格落满，点数定局。</h3>
         <p>每张牌正交直连两块表：<b>右缘暖铜横标加横行（→）</b>、<b>底缘青钢纵标加纵列（↓）</b>，亮金王冠高亮终局主计分值。落子按边缘尖嘴或贯通导压管触发一次；标准局超压裁成 0 点空白废纸，<b>死灰局</b>烧成 3/3 死灰并向四邻溅射。</p>
       </div>
@@ -953,7 +953,7 @@ function refreshGuidance() {
     sig = `selected:${selectedCardId}:${state.turnNo}`;
     if (state.variant === 'pressure') {
       hint = '压力锅：每裁一张，所有红线一起下降；被裁牌移除，空格可继续落';
-      text = `【${esc(card.name)} · 单数字 ${card.value}】→ 行/列求和超过当前红线就炸，炸完格子空出来继续放`;
+      text = `【${esc(card.name)} · 单数字 ${card.value}】→ 行/列求和达到当前红线就炸，炸完格子空出来继续放`;
     } else if (state.variant === 'plain') {
       hint = '素版：悬停空槽，表盘直接报还差几点爆';
       text = `【${esc(card.name)} · 单数字 ${card.value}${card.trait ? ` · ${esc(card.traitLabel)}` : ''}】→ 行/列求和超过 14，裁掉该线最大牌`;
@@ -1300,8 +1300,8 @@ function lineTooltipHtml(lid, snapshot = viewState) {
     const remain = d.threshold - d.total;
     return (
       `<div class="tt-head"><h4 class="tt-name">${LINE_META[lid].label}</h4><span class="tt-rarity">气压表</span></div>` +
-      `<div class="tt-stats"><span>当前 <b>${d.total}</b></span><span>阈值 <b>${d.threshold}</b></span><span>${remain >= 0 ? `余 <b>${remain}</b>` : '<b>爆!</b>'}</span></div>` +
-      `<p class="tt-effect">${d.total > d.threshold ? '这条线已过载：裁掉当前最大的存活牌，包括镇盘牌。' : `还差 ${remain} 点爆线；只做加法，没有动词。`}</p>`
+      `<div class="tt-stats"><span>当前 <b>${d.total}</b></span><span>阈值 <b>${d.threshold}</b></span><span>${d.overloaded ? '<b>爆!</b>' : `余 <b>${remain}</b>`}</span></div>` +
+      `<p class="tt-effect">${d.overloaded ? '这条线已达到红线：裁掉当前最大的存活牌。' : `还差 ${remain} 点爆线；只做加法，没有动词。`}</p>`
     );
   }
   const bits = [`红 <span class="tt-red">${d.red}</span>`, `蓝 <span class="tt-blue">${d.blue}</span>`];

@@ -680,3 +680,78 @@ test('压力锅：终局分数含引爆点，牌组打空后结束', () => {
   assert.equal(s.result.blueTotal, s.result.survivorBlue + s.result.bounty.blue);
   assert.ok(s.board.filter(Boolean).length < 9);
 });
+
+/* ------------------------------------------------------------------ */
+/* 压力锅：横纵同判 / 14 点爆 / 对角线对称                             */
+/* ------------------------------------------------------------------ */
+
+test('压力锅：正好 14 点也爆，达线即裁', () => {
+  const s = createGame(PLAIN_DECK, PLAIN_DECK, { rng: makeRng(31), variant: 'pressure' });
+  s.board = Array(9).fill(null);
+  s.turn = 'blue';
+  s.hands.blue = ['p2', 'p3', 'p4', 'p5'];
+  s.decks.blue = [];
+  s.hands.red = ['p2', 'p3', 'p4', 'p5'];
+  s.decks.red = [];
+  s.board[0] = makeStub('p9', 'blue');
+  s.board[1] = makeStub('p5', 'blue');
+  const before = computeLineData(s, 'r0');
+  assert.equal(before.total, 14);
+  assert.equal(before.overloaded, true);
+  const r = playCard(s, { cardId: 'p2', cell: 4 });
+  assert.equal(r.state.heat, 1);
+  assert.equal(r.state.board[0], null);
+  assert.equal(r.state.board[1].blank, false);
+});
+
+test('压力锅：横纵同时超压，同一张牌只移除一次、只计 1 点锅压', () => {
+  const s = createGame(PLAIN_DECK, PLAIN_DECK, { rng: makeRng(32), variant: 'pressure' });
+  s.board = Array(9).fill(null);
+  s.turn = 'blue';
+  s.hands.blue = ['p2', 'p3', 'p4', 'p5'];
+  s.decks.blue = [];
+  s.hands.red = ['p2', 'p3', 'p4', 'p5'];
+  s.decks.red = [];
+  s.board[4] = makeStub('p9', 'blue');
+  s.board[3] = makeStub('p3', 'blue');
+  s.board[5] = makeStub('p4', 'blue');
+  s.board[1] = makeStub('p4', 'blue');
+  s.board[7] = makeStub('p4', 'blue');
+  const row = computeLineData(s, 'r1');
+  const col = computeLineData(s, 'c1');
+  assert.ok(row.total >= 14 && col.total >= 14);
+  const r = playCard(s, { cardId: 'p2', cell: 0 });
+  assert.equal(r.state.board[4], null);
+  assert.equal(r.state.heat, 1);
+  assert.equal(r.state.bounty.blue, 1);
+  assert.equal(r.events.filter((e) => e.type === 'cut' && e.cell === 4).length, 1);
+});
+
+test('压力锅：沿对角线翻转后结算结果镜像一致', () => {
+  const cards = [
+    [0, 'p8', 'blue'], [1, 'p5', 'red'], [3, 'p4', 'blue'], [4, 'p9', 'red'], [7, 'p3', 'blue'],
+  ];
+  const make = (flip) => {
+    const s = createGame(PLAIN_DECK, PLAIN_DECK, { rng: makeRng(33), variant: 'pressure' });
+    s.board = Array(9).fill(null);
+    s.turn = 'blue';
+    s.hands.blue = ['p2', 'p3', 'p4', 'p5'];
+    s.decks.blue = [];
+    s.hands.red = ['p2', 'p3', 'p4', 'p5'];
+    s.decks.red = [];
+    for (const [cell, id, owner] of cards) {
+      const pos = flip ? (cell % 3) * 3 + Math.floor(cell / 3) : cell;
+      s.board[pos] = makeStub(id, owner);
+    }
+    return s;
+  };
+  const a = make(false);
+  const b = make(true);
+  const ra = playCard(a, { cardId: 'p2', cell: 5 });
+  const rb = playCard(b, { cardId: 'p2', cell: 7 });
+  assert.equal(ra.state.heat, rb.state.heat);
+  assert.deepEqual(ra.state.bounty, rb.state.bounty);
+  const cutA = ra.events.filter((e) => e.type === 'cut').map((e) => e.cell).sort();
+  const cutB = rb.events.filter((e) => e.type === 'cut').map((e) => (e.cell % 3) * 3 + Math.floor(e.cell / 3)).sort();
+  assert.deepEqual(cutA, cutB);
+});
