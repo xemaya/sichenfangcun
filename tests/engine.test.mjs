@@ -676,8 +676,8 @@ test('压力锅：终局分数含引爆点，牌组打空后结束', () => {
   assert.equal(s.result.handSize, 4);
   assert.ok(s.result.bounty.red + s.result.bounty.blue > 0);
   assert.equal(s.result.winner, s.result.redTotal > s.result.blueTotal ? 'red' : s.result.blueTotal > s.result.redTotal ? 'blue' : 'draw');
-  assert.equal(s.result.redTotal, s.result.survivorRed + s.result.bounty.red);
-  assert.equal(s.result.blueTotal, s.result.survivorBlue + s.result.bounty.blue);
+  assert.equal(s.result.redTotal, s.result.bounty.red);
+  assert.equal(s.result.blueTotal, s.result.bounty.blue);
   assert.ok(s.board.filter(Boolean).length < 9);
 });
 

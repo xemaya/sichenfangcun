@@ -373,8 +373,8 @@ export function computeFinalScores(state) {
     lines[lid] = { ...d, winner };
   }
   const bounty = state.pressure ? (state.bounty || { red: 0, blue: 0 }) : { red: 0, blue: 0 };
-  const redTotal = points.red + (bounty.red || 0);
-  const blueTotal = points.blue + (bounty.blue || 0);
+  const redTotal = state.pressure ? (bounty.red || 0) : points.red + (bounty.red || 0);
+  const blueTotal = state.pressure ? (bounty.blue || 0) : points.blue + (bounty.blue || 0);
   let winner = null;
   let decidedBy = 'points';
   if (redTotal > blueTotal) winner = 'red';

@@ -401,7 +401,7 @@ function rulesMarkup() {
   return `
     <div class="rules-hero rules-hero--compact">
       <div class="rules-quote">
-        <span class="rq-small">《四四戏》核心规则书 v4.3.1 · 一屏读完</span>
+        <span class="rq-small">《四四戏》核心规则书 v4.4 · 一屏读完</span>
         <h3>九格落满，点数定局。</h3>
         <p>每张牌正交直连两块表：<b>右缘暖铜横标加横行（→）</b>、<b>底缘青钢纵标加纵列（↓）</b>，亮金王冠高亮终局主计分值。落子按边缘尖嘴或贯通导压管触发一次；标准局超压裁成 0 点空白废纸，<b>死灰局</b>烧成 3/3 死灰并向四邻溅射。</p>
       </div>
@@ -990,8 +990,8 @@ function refreshTally(snapshot = viewState) {
   if (!snapshot) return;
   const live = livePoints(snapshot);
   const bounty = snapshot.pressure ? snapshot.bounty || { red: 0, blue: 0 } : { red: 0, blue: 0 };
-  dom.tallyHuman.textContent = String(live.blue + (bounty.blue || 0));
-  dom.tallyAi.textContent = String(live.red + (bounty.red || 0));
+  dom.tallyHuman.textContent = String(snapshot.pressure ? (bounty.blue || 0) : live.blue + (bounty.blue || 0));
+  dom.tallyAi.textContent = String(snapshot.pressure ? (bounty.red || 0) : live.red + (bounty.red || 0));
   if (dom.tallyFoeName) dom.tallyFoeName.textContent = activePersona?.name || '对手';
 }
 
@@ -2212,7 +2212,9 @@ function renderResultPane() {
   let sub = '';
   if (r.winner === 'draw') {
     title = '点数持平，茶凉了一半。';
-    sub = `双方存活牌点数完全相同（${humanColor === 'blue' ? r.blueTotal : r.redTotal} : ${humanColor === 'blue' ? r.redTotal : r.blueTotal}），此局作和。`;
+    sub = r.variant === 'pressure'
+      ? `双方引爆点完全相同（${humanColor === 'blue' ? r.blueTotal : r.redTotal} : ${humanColor === 'blue' ? r.redTotal : r.blueTotal}），此局作和。`
+      : `双方存活牌点数完全相同（${humanColor === 'blue' ? r.blueTotal : r.redTotal} : ${humanColor === 'blue' ? r.redTotal : r.blueTotal}），此局作和。`;
   } else {
     const humanWon = r.winner === humanColor;
     title = humanWon ? '这一桌，归你了。' : `${activePersona.name}收走了这一局。`;
@@ -2221,7 +2223,9 @@ function renderResultPane() {
     const aiPts = humanColor === 'blue' ? r.redTotal : r.blueTotal;
     const winnerName = humanWon ? '你' : activePersona.name;
     const scoreWord = r.scoreMode === 'min' ? '较低值点数' : '点数';
-    sub = `${winnerName}以存活牌${scoreWord} ${humanPts} : ${aiPts} 取胜。`;
+    sub = r.variant === 'pressure'
+      ? `${winnerName}以引爆点 ${humanPts} : ${aiPts} 取胜。`
+      : `${winnerName}以存活牌${scoreWord} ${humanPts} : ${aiPts} 取胜。`;
   }
   const lineNames = { r0: 'R1', r1: 'R2', r2: 'R3', c0: 'C1', c1: 'C2', c2: 'C3' };
   const linesHtml = LINE_IDS.map((lid) => {
@@ -2246,7 +2250,7 @@ function renderResultPane() {
   }).join('');
 
   const motto = r.variant === 'pressure'
-    ? '压力锅 · 每裁1张锅压−1 · 存活 + 引爆点'
+    ? '压力锅 · 引爆点定胜负 · 存活牌不计分'
     : r.variant === 'plain'
     ? '素版 · 单数字 · 固定 14 · 1 张镇盘牌'
     : r.winner === 'draw'
@@ -2279,9 +2283,9 @@ function renderResultPane() {
     `<span class="rs-colon">:</span>` +
     `<div class="rs-side foe"><strong>${aiTotal}</strong><span>${esc(activePersona.name)}</span></div>` +
     `</div>` +
-    (r.variant === 'pressure' ? `<div class="result-bounty">存活 ${r.survivorBlue || 0} + 引爆点 ${r.bounty?.blue || 0}　·　对手 ${r.survivorRed || 0} + ${r.bounty?.red || 0}</div>` : '') +
+    (r.variant === 'pressure' ? `<div class="result-bounty">引爆点 ${r.bounty?.blue || 0} : ${r.bounty?.red || 0}　·　存活牌只作战况，不计分</div>` : '') +
     `<div class="result-lines">${linesHtml}</div>` +
-    `<div class="result-tiebreak"><span>战线对比（只影响压力表，不决定胜负）</span><b>你 ${humanTotalLines} 条 · ${esc(activePersona.name)} ${aiTotalLines} 条</b></div>` +
+    `<div class="result-tiebreak"><span>${r.variant === 'pressure' ? '战线存活只作战况，不计分' : '战线对比（只影响压力表，不决定胜负）'}</span><b>你 ${humanTotalLines} 条 · ${esc(activePersona.name)} ${aiTotalLines} 条</b></div>` +
     `<blockquote class="result-quote"><p>「${esc(personaQuote)}」</p><cite>— ${esc(activePersona.name)} · ${esc(activePersona.title)}</cite></blockquote>` +
     `<div class="result-actions">` +
     `<button type="button" class="btn btn-primary" data-result-action="again"><span class="btn-main">再来一局</span></button>` +
