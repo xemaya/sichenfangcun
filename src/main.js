@@ -397,7 +397,7 @@ function rulesMarkup() {
   return `
     <div class="rules-hero rules-hero--compact">
       <div class="rules-quote">
-        <span class="rq-small">《四四戏》核心规则书 v4.2 · 一屏读完</span>
+        <span class="rq-small">《四四戏》核心规则书 v4.2.1 · 一屏读完</span>
         <h3>九格落满，点数定局。</h3>
         <p>每张牌正交直连两块表：<b>右缘暖铜横标加横行（→）</b>、<b>底缘青钢纵标加纵列（↓）</b>，亮金王冠高亮终局主计分值。落子按边缘尖嘴或贯通导压管触发一次；标准局超压裁成 0 点空白废纸，<b>死灰局</b>烧成 3/3 死灰并向四邻溅射。</p>
       </div>

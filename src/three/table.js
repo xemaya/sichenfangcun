@@ -1256,7 +1256,7 @@ export class TableScene {
       rivet: new THREE.SphereGeometry(0.032, 12, 8),
       gearCorner: flatGearGeometry(0.255, 14, 0.22, 0.035, 0.26),
       hubSmall: new THREE.CylinderGeometry(0.072, 0.072, 0.06, 20),
-      cardRim: frameGeometry(TABLE_GEO.cardW + 0.085, TABLE_GEO.cardH + 0.085, 0.085, TABLE_GEO.cardW - 0.025, TABLE_GEO.cardH - 0.025, 0.045),
+      cardRim: frameGeometry(TABLE_GEO.cardW + 0.03, TABLE_GEO.cardH + 0.03, 0.058, TABLE_GEO.cardW - 0.01, TABLE_GEO.cardH - 0.01, 0.038),
       cardBody: new RoundedBoxGeometry(TABLE_GEO.cardW + 0.03, 0.048, TABLE_GEO.cardH + 0.03, 3, 0.04),
       cardTop: new THREE.PlaneGeometry(TABLE_GEO.cardW, TABLE_GEO.cardH),
       cardCorner: new RoundedBoxGeometry(0.105, 0.018, 0.105, 2, 0.028),
@@ -2049,7 +2049,7 @@ export class TableScene {
 
     const rimMat = inst.blank ? this.mat.rimAsh : neutral ? this.mat.rimNeutral : inst.owner === 'red' ? this.mat.rimRed : this.mat.rimBlue;
     const rim = new THREE.Mesh(this.geos.cardRim, rimMat);
-    rim.rotation.x = -Math.PI / 2;
+    // frameGeometry 已经在 XZ 平面；再次旋转会让牌框立起来，投出遮住邻牌的斜影。
     rim.position.y = 0.03;
     rim.castShadow = true;
     content.add(rim);
