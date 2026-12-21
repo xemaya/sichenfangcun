@@ -123,6 +123,10 @@ const dom = {
   screenResult: $('#screen-result'),
   btnStart: $('#btn-start'),
   btnPlain: $('#btn-plain'),
+  btnPressure: $('#btn-pressure'),
+  heatReadout: $('#heat-readout'),
+  heatValue: $('#heat-value'),
+  heatThreshold: $('#heat-threshold'),
   screenPlain: $('#screen-plain'),
   plainCompanionGrid: $('#plain-companion-grid'),
   plainPickCount: $('#plain-pick-count'),
@@ -397,7 +401,7 @@ function rulesMarkup() {
   return `
     <div class="rules-hero rules-hero--compact">
       <div class="rules-quote">
-        <span class="rq-small">《四四戏》核心规则书 v4.2.1 · 一屏读完</span>
+        <span class="rq-small">《四四戏》核心规则书 v4.3 · 一屏读完</span>
         <h3>九格落满，点数定局。</h3>
         <p>每张牌正交直连两块表：<b>右缘暖铜横标加横行（→）</b>、<b>底缘青钢纵标加纵列（↓）</b>，亮金王冠高亮终局主计分值。落子按边缘尖嘴或贯通导压管触发一次；标准局超压裁成 0 点空白废纸，<b>死灰局</b>烧成 3/3 死灰并向四邻溅射。</p>
       </div>
@@ -913,10 +917,13 @@ function overloadWarning(pv) {
   if (!pv) return '';
   const lines = [...new Set((pv.bursts || []).map((e) => e.line).filter(Boolean))]
     .map((lid) => LINE_META[lid]?.short || lid.toUpperCase());
-  const names = (pv.cutCells || []).slice(0, 4).map((cell) => {
-    const inst = pv.state.board[cell];
-    return inst ? getCard(inst.cardId).name : cellLabel(cell);
-  });
+  const names = (pv.cutInfo || []).slice(0, 4).map((e) => getCard(e.cardId).name);
+  if (!names.length) {
+    for (const cell of (pv.cutCells || []).slice(0, 4)) {
+      const inst = pv.state.board[cell];
+      names.push(inst ? getCard(inst.cardId).name : cellLabel(cell));
+    }
+  }
   const extra = (pv.cutCells || []).length > names.length ? ` 等 ${pv.cutCells.length} 张` : '';
   const placed = pv.cutCells.includes(pv.cell);
   return `⚠ 落子即过载${lines.length ? `（${lines.join('、')}）` : ''}：将裁掉 ${names.join('、')}${extra}${placed ? '，包括这张新牌' : ''}。`;
@@ -944,7 +951,10 @@ function refreshGuidance() {
   } else if (selectedCardId) {
     const card = getCard(selectedCardId);
     sig = `selected:${selectedCardId}:${state.turnNo}`;
-    if (state.variant === 'plain') {
+    if (state.variant === 'pressure') {
+      hint = '压力锅：每裁一张，所有红线一起下降；被裁牌移除，空格可继续落';
+      text = `【${esc(card.name)} · 单数字 ${card.value}】→ 行/列求和超过当前红线就炸，炸完格子空出来继续放`;
+    } else if (state.variant === 'plain') {
       hint = '素版：悬停空槽，表盘直接报还差几点爆';
       text = `【${esc(card.name)} · 单数字 ${card.value}${card.trait ? ` · ${esc(card.traitLabel)}` : ''}】→ 行/列求和超过 14，裁掉该线最大牌`;
     } else if (card.plain) {
@@ -979,8 +989,9 @@ function refreshGuidance() {
 function refreshTally(snapshot = viewState) {
   if (!snapshot) return;
   const live = livePoints(snapshot);
-  dom.tallyHuman.textContent = String(live.blue);
-  dom.tallyAi.textContent = String(live.red);
+  const bounty = snapshot.pressure ? snapshot.bounty || { red: 0, blue: 0 } : { red: 0, blue: 0 };
+  dom.tallyHuman.textContent = String(live.blue + (bounty.blue || 0));
+  dom.tallyAi.textContent = String(live.red + (bounty.red || 0));
   if (dom.tallyFoeName) dom.tallyFoeName.textContent = activePersona?.name || '对手';
 }
 
@@ -1026,7 +1037,7 @@ function refreshGaugeTickets(stats, { preview = false } = {}) {
             ? ' is-low'
             : '';
     const fill = Math.max(0, Math.min(1, d.total / Math.max(1, d.threshold)));
-    const plainRemain = state?.variant === 'plain' ? `<span class="g-rem">${d.total > d.threshold ? '爆!' : `余 ${d.threshold - d.total}`}</span>` : '';
+    const plainRemain = (state?.variant === 'plain' || state?.variant === 'pressure') ? `<span class="g-rem">${d.total > d.threshold ? '爆!' : `余 ${d.threshold - d.total}`}</span>` : '';
     card.innerHTML =
       `<span class="g-row"><b class="g-name">${d.short}</b><b class="g-total${bump}">${d.total}</b>${deltaChip}<small class="g-th${thCls}">${thText}</small>${plainRemain}</span>` +
       `<span class="g-bar"><i class="g-fill" style="--p:${fill.toFixed(3)}"></i></span>`;
@@ -1038,6 +1049,15 @@ function refreshGaugeTickets(stats, { preview = false } = {}) {
     btn.classList.toggle('is-near', !d.weld && !d.overloaded && d.total >= d.threshold - 3);
   }
   renderPressureStrip(stats);
+  if (dom.heatReadout) {
+    const pressure = state?.variant === 'pressure';
+    dom.heatReadout.hidden = !pressure;
+    if (pressure) {
+      const heat = Number(state.heat || 0);
+      if (dom.heatValue) dom.heatValue.textContent = `锅压 ${heat}`;
+      if (dom.heatThreshold) dom.heatThreshold.textContent = `红线 ${Math.max(Number(state.heatFloor || 10), 14 - heat)}`;
+    }
+  }
   refreshGaugeModes();
 }
 
@@ -1276,7 +1296,7 @@ function cardZoomHtml(cardId, ctx = {}) {
 function lineTooltipHtml(lid, snapshot = viewState) {
   if (!snapshot) return '';
   const d = computeLineData(snapshot, lid);
-  if (snapshot.variant === 'plain') {
+  if (snapshot.variant === 'plain' || snapshot.variant === 'pressure') {
     const remain = d.threshold - d.total;
     return (
       `<div class="tt-head"><h4 class="tt-name">${LINE_META[lid].label}</h4><span class="tt-rarity">气压表</span></div>` +
@@ -1307,7 +1327,9 @@ function compareCutCells(preState, postState) {
     const before = preState.board[c];
     const after = postState.board[c];
     // 新落下的牌如果当场被裁，preState 里没有它；也必须算进预演裁剪。
-    if (after && after.blank && (!before || !before.blank)) out.push(c);
+    if ((after && after.blank) || (!after && before)) {
+      if (!before || !before.blank) out.push(c);
+    }
   }
   return out;
 }
@@ -1433,6 +1455,7 @@ function setPlayPreview(cardId, cell) {
   const cutCells = compareCutCells(state, res.state);
   const events = (res.events || []).filter((e) => e.type !== 'cut' && e.type !== 'burst');
   const bursts = (res.events || []).filter((e) => e.type === 'burst');
+  const cutInfo = (res.events || []).filter((e) => e.type === 'cut');
   const placed = res.state.board[cell];
   const values = placed
     ? {
@@ -1442,7 +1465,7 @@ function setPlayPreview(cardId, cell) {
     : null;
   const sameGhost = previewPlay && previewPlay.cardId === cardId && previewPlay.cell === cell && table && table.ghost;
   if (!sameGhost) table.showGhost(cardId, cell, state.scoreMode);
-  previewPlay = { cardId, cell, state: res.state, cutCells, bursts, events, values };
+  previewPlay = { cardId, cell, state: res.state, cutCells, cutInfo, bursts, events, values };
   previewClamp = null;
   applyPreviewVisuals();
   refreshGuidance();
@@ -2222,7 +2245,9 @@ function renderResultPane() {
     );
   }).join('');
 
-  const motto = r.variant === 'plain'
+  const motto = r.variant === 'pressure'
+    ? '压力锅 · 每裁1张锅压−1 · 存活 + 引爆点'
+    : r.variant === 'plain'
     ? '素版 · 单数字 · 固定 14 · 1 张镇盘牌'
     : r.winner === 'draw'
     ? '双方点数相同 · 作和'
@@ -2254,12 +2279,13 @@ function renderResultPane() {
     `<span class="rs-colon">:</span>` +
     `<div class="rs-side foe"><strong>${aiTotal}</strong><span>${esc(activePersona.name)}</span></div>` +
     `</div>` +
+    (r.variant === 'pressure' ? `<div class="result-bounty">存活 ${r.survivorBlue || 0} + 引爆点 ${r.bounty?.blue || 0}　·　对手 ${r.survivorRed || 0} + ${r.bounty?.red || 0}</div>` : '') +
     `<div class="result-lines">${linesHtml}</div>` +
     `<div class="result-tiebreak"><span>战线对比（只影响压力表，不决定胜负）</span><b>你 ${humanTotalLines} 条 · ${esc(activePersona.name)} ${aiTotalLines} 条</b></div>` +
     `<blockquote class="result-quote"><p>「${esc(personaQuote)}」</p><cite>— ${esc(activePersona.name)} · ${esc(activePersona.title)}</cite></blockquote>` +
     `<div class="result-actions">` +
     `<button type="button" class="btn btn-primary" data-result-action="again"><span class="btn-main">再来一局</span></button>` +
-    (r.variant === 'plain' ? '' : `<button type="button" class="btn btn-ghost" data-result-action="adjust">调整牌组</button>`) +
+    ((r.variant === 'plain' || r.variant === 'pressure') ? '' : `<button type="button" class="btn btn-ghost" data-result-action="adjust">调整牌组</button>`) +
     `<button type="button" class="btn btn-text" data-result-action="title">回到封面</button>` +
     `</div>` +
     `<p class="result-footnote">牌桌仍然可查看：悬停任意牌面，可读它的点数与效果。</p>`;
@@ -2281,6 +2307,7 @@ function showTitle() {
   dom.screenResult.hidden = true;
   dom.app.classList.remove('mode-game');
   dom.app.classList.remove('plain-mode');
+  dom.app.classList.remove('pressure-mode');
   dom.app.classList.add('mode-title');
   setupOrigin = null;
   hoveredHandId = null;
@@ -2299,30 +2326,33 @@ function showTitle() {
 
 async function startMatch({ side = 'blue', cards = null, rng = null, opponent = chosenOpponent, variant = null, rule = null, companions = plainPlayerCompanions, aiCompanions = plainAICompanions } = {}) {
   const isPlain = variant === 'plain';
+  const isPressure = variant === 'pressure';
   const isWhite = (variant || (whiteMode ? 'white' : 'classic')) === 'white';
   plainPlayerCompanions = Array.isArray(companions) ? companions.slice(0, 2) : [];
   plainAICompanions = Array.isArray(aiCompanions) ? aiCompanions.slice(0, 2) : [];
-  const plainBlueDeck = buildPlainDeck(plainPlayerCompanions);
-  const plainRedDeck = buildPlainDeck(plainAICompanions);
-  const useDeck = isPlain ? plainBlueDeck : isWhite ? [...WHITE_DECK] : [...(cards || deck)];
-  if (!isPlain && !isWhite && !validateDeck(useDeck).ok) {
+  const plainBlueDeck = isPressure ? [...PLAIN_DECK] : buildPlainDeck(plainPlayerCompanions);
+  const plainRedDeck = isPressure ? [...PLAIN_DECK] : buildPlainDeck(plainAICompanions);
+  const useDeck = isPlain || isPressure ? plainBlueDeck : isWhite ? [...WHITE_DECK] : [...(cards || deck)];
+  if (!isPlain && !isPressure && !isWhite && !validateDeck(useDeck).ok) {
     toast('需要恰好八张不重复的风物，才能落座开牌。');
     return;
   }
   const ep = ++actionEpoch;
   sfx.ensure();
   const persona = getPersona(opponent);
-  const activeRule = isPlain
+  const activeRule = isPressure
+    ? { id: 'pressure', name: '压力锅', short: '压力锅', desc: '炸个不停 · 被裁牌移除 · 锅压每裁一张 −1', scoreMode: 'max', threshold: 14, handSize: 4, ashPressure: 0, splashMode: 'none' }
+    : isPlain
     ? { id: 'plain', name: '素版', short: '素版', desc: '单数字 · 固定 14 · 1 张镇盘 · 摸 4 打 1', scoreMode: 'max', threshold: 14, handSize: 4, ashPressure: 0, splashMode: 'none' }
     : getMatchRule(isWhite ? 'standard' : (rule || matchRuleId));
-  if (!isWhite && !isPlain && !rule) matchRuleId = activeRule.id;
+  if (!isWhite && !isPlain && !isPressure && !rule) matchRuleId = activeRule.id;
   humanColor = 'blue';
   aiColor = 'red';
   chosenSide = 'blue';
   chosenOpponent = persona.id;
   activePersona = persona;
   whiteMode = isWhite;
-  if (!isWhite && !isPlain) deck = [...useDeck];
+  if (!isWhite && !isPlain && !isPressure) deck = [...useDeck];
   savePreferences();
 
   busy = true;
@@ -2349,21 +2379,22 @@ async function startMatch({ side = 'blue', cards = null, rng = null, opponent = 
   dom.app.classList.add('mode-game');
   dom.app.classList.toggle('white-mode', isWhite);
   dom.app.classList.toggle('plain-mode', isPlain);
+  dom.app.classList.toggle('pressure-mode', isPressure);
   setupOrigin = null;
 
   const actualRng = rng || Math.random;
   let newState;
   try {
     newState = createGame(
-      isPlain ? plainRedDeck : isWhite ? [...WHITE_DECK] : useDeck,
-      isPlain ? plainBlueDeck : isWhite ? [...WHITE_DECK] : [...persona.deck],
+      isPlain || isPressure ? plainRedDeck : isWhite ? [...WHITE_DECK] : useDeck,
+      isPlain || isPressure ? plainBlueDeck : isWhite ? [...WHITE_DECK] : [...persona.deck],
       {
         rng: actualRng,
-        variant: isPlain ? 'plain' : isWhite ? 'white' : 'classic',
+        variant: isPressure ? 'pressure' : isPlain ? 'plain' : isWhite ? 'white' : 'classic',
         rule: activeRule,
       },
     );
-    if (newState.variant !== 'plain') newState.turn = 'blue';
+    if (!newState.plain) newState.turn = 'blue';
     newState.turnNo = 0;
   } catch (err) {
     console.error(err);
@@ -2387,7 +2418,9 @@ async function startMatch({ side = 'blue', cards = null, rng = null, opponent = 
   refreshGuidance();
   addLog(
     'gold',
-    isPlain
+    isPressure
+      ? `压力锅开局 · 每裁一张锅压 -1 · 对手【${persona.name}】`
+      : isPlain
       ? `素版开局 · 你带 ${plainPlayerCompanions.map((id) => COMPANION_CARDS.find((c) => c.id === id)?.name || id).join('、') || '无伙伴'} · 电脑带 ${plainAICompanions.map((id) => COMPANION_CARDS.find((c) => c.id === id)?.name || id).join('、') || '无伙伴'}。`
       : isWhite
         ? `白牌试验 · 双方各持 1–8 数字牌 · 对手【${persona.name}】`
@@ -2416,7 +2449,7 @@ function handleResultAction(action) {
   if (busy) return;
   if (action === 'again') {
     dom.screenResult.hidden = true;
-    startMatch({ side: humanColor, cards: [...deck], variant: state?.variant === 'plain' ? 'plain' : whiteMode ? 'white' : 'classic', companions: plainPlayerCompanions, aiCompanions: pickAICompanions() });
+    startMatch({ side: humanColor, cards: [...deck], variant: state?.variant === 'plain' ? 'plain' : state?.variant === 'pressure' ? 'pressure' : whiteMode ? 'white' : 'classic', companions: plainPlayerCompanions, aiCompanions: pickAICompanions() });
   } else if (action === 'adjust') {
     openSetup('result');
   } else if (action === 'title') {
@@ -2509,6 +2542,11 @@ function bindGlobalEvents() {
     sfx.ensure();
     sfx.select();
     openPlainSetup();
+  });
+  dom.btnPressure?.addEventListener('click', () => {
+    sfx.ensure();
+    sfx.select();
+    startMatch({ variant: 'pressure' });
   });
   dom.btnPlainStart?.addEventListener('click', () => {
     sfx.ensure();

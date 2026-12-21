@@ -624,3 +624,59 @@ test('伙伴：诺蒙被裁时连坐同线次大的存活牌', () => {
   assert.equal(r.state.board[3].blank, true);
   assert.equal(r.state.board[4].chainUsed, true);
 });
+
+/* ------------------------------------------------------------------ */
+/* 压力锅 B：裁牌移除、空格复用、锅压全局下降、引爆点                   */
+/* ------------------------------------------------------------------ */
+
+test('压力锅：无镇盘、双方各4张、锅压0/最低10、无伙伴牌', () => {
+  const s = createGame(PLAIN_DECK, PLAIN_DECK, { rng: makeRng(21), variant: 'pressure' });
+  assert.equal(s.variant, 'pressure');
+  assert.equal(s.pressure, true);
+  assert.equal(s.board.filter(Boolean).length, 0);
+  assert.equal(s.hands.red.length, 4);
+  assert.equal(s.hands.blue.length, 4);
+  assert.equal(s.decks.red.length, 4);
+  assert.equal(s.heat, 0);
+  assert.equal(s.heatFloor, 10);
+  assert.deepEqual(s.bounty, { red: 0, blue: 0 });
+  assert.equal(s.hands.blue.some((id) => id.startsWith('c_')), false);
+  assert.equal(computeLineData(s, 'r0').threshold, 14);
+});
+
+test('压力锅：裁牌移除并留下可复用空格，锅压/引爆点同步增长', () => {
+  const s = createGame(PLAIN_DECK, PLAIN_DECK, { rng: makeRng(22), variant: 'pressure' });
+  s.board = Array(9).fill(null);
+  s.turn = 'blue';
+  s.hands.blue = ['p9', 'p2', 'p3', 'p4'];
+  s.decks.blue = ['p5'];
+  s.hands.red = ['p2', 'p3', 'p4', 'p5'];
+  s.decks.red = [];
+  s.board[3] = makeStub('p6', 'blue');
+  const r = playCard(s, { cardId: 'p9', cell: 4 });
+  assert.equal(r.state.board[4], null);
+  assert.equal(r.state.board[3].blank, false);
+  assert.equal(r.state.heat, 1);
+  assert.equal(r.state.bounty.blue, 1);
+  assert.equal(computeLineData(r.state, 'r1').threshold, 13);
+  assert.equal(r.state.hands.blue.includes('p5'), true);
+});
+
+test('压力锅：终局分数含引爆点，牌组打空后结束', () => {
+  let s = createGame(PLAIN_DECK, PLAIN_DECK, { rng: makeRng(23), variant: 'pressure' });
+  let guard = 0;
+  while (s.status === 'playing') {
+    if (++guard > 40) throw new Error('压力锅无法结束');
+    const a = aiNextAction(s, s.turn);
+    assert.ok(a);
+    s = playCard(s, a).state;
+  }
+  assert.equal(s.result.variant, 'pressure');
+  assert.equal(s.result.ruleName, '压力锅');
+  assert.equal(s.result.handSize, 4);
+  assert.ok(s.result.bounty.red + s.result.bounty.blue > 0);
+  assert.equal(s.result.winner, s.result.redTotal > s.result.blueTotal ? 'red' : s.result.blueTotal > s.result.redTotal ? 'blue' : 'draw');
+  assert.equal(s.result.redTotal, s.result.survivorRed + s.result.bounty.red);
+  assert.equal(s.result.blueTotal, s.result.survivorBlue + s.result.bounty.blue);
+  assert.ok(s.board.filter(Boolean).length < 9);
+});

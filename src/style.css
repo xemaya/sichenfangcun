@@ -7600,3 +7600,45 @@ kbd {
 @media (max-width: 900px) {
   .plain-companion-grid { grid-template-columns: repeat(3, 1fr); }
 }
+
+/* 压力锅：全局锅压读数 */
+#heat-readout {
+  position: absolute;
+  top: 86px;
+  left: 50%;
+  z-index: 44;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  padding: 5px 13px;
+  border: 1px solid rgba(224, 145, 82, 0.58);
+  border-radius: 3px;
+  background: rgba(31, 13, 8, 0.86);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 202, 150, 0.14);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+#heat-readout[hidden] { display: none; }
+
+#heat-readout b {
+  font-family: var(--serif);
+  font-size: 12px;
+  color: #ffb183;
+  letter-spacing: 0.08em;
+}
+
+#heat-readout span {
+  font-family: var(--latin);
+  font-size: 10px;
+  color: #e7c08e;
+}
+
+.result-bounty {
+  margin: 5px 0 0;
+  font-family: var(--latin);
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  color: #d9b985;
+}

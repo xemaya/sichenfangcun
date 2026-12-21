@@ -80,6 +80,44 @@ export function createGame(redDeck, blueDeck, options = {}) {
   const red = shuffle(redDeck, rng);
   const blue = shuffle(blueDeck, rng);
   const thresholds = Object.fromEntries(LINE_IDS.map((lid) => [lid, Number(rule.threshold) || BASE_THRESHOLD]));
+  if (options.variant === 'pressure') {
+    const pressureRule = {
+      id: 'pressure',
+      name: '压力锅',
+      short: '压力锅',
+      desc: '炸个不停 · 移除被裁牌 · 锅压每裁一张 −1',
+      scoreMode: 'max',
+      threshold: 14,
+      handSize: 4,
+      ashPressure: 0,
+      splashMode: 'none',
+    };
+    return {
+      variant: 'pressure',
+      plain: true,
+      pressure: true,
+      rule: pressureRule,
+      scoreMode: 'max',
+      ashPressure: 0,
+      splashMode: 'none',
+      heat: 0,
+      heatFloor: 10,
+      heatMode: true,
+      cutCount: 0,
+      bounty: { red: 0, blue: 0 },
+      board: Array(9).fill(null),
+      hands: { red: red.slice(0, 4), blue: blue.slice(0, 4) },
+      decks: { red: red.slice(4), blue: blue.slice(4) },
+      turn: rng() < 0.5 ? 'red' : 'blue',
+      turnNo: 0,
+      phase: 'playing',
+      status: 'playing',
+      thresholds: Object.fromEntries(LINE_IDS.map((lid) => [lid, 14])),
+      lines: createEmptyLines(),
+      clamp: { owner: 'blue', available: false, line: null, value: 0 },
+      result: null,
+    };
+  }
   if (options.variant === 'plain') {
     const plainRule = {
       id: 'plain',
@@ -240,7 +278,10 @@ export function computeLineData(state, lid) {
     }
     cards.push({ cell, uid: inst.uid, cardId: inst.cardId, owner: inst.owner, neutral: Boolean(inst.neutral), value, blank: Boolean(inst.blank), ash: Boolean(inst.blank) });
   }
-  const threshold = state.thresholds?.[lid] ?? BASE_THRESHOLD;
+  const baseThreshold = state.thresholds?.[lid] ?? BASE_THRESHOLD;
+  const threshold = state.pressure
+    ? Math.max(Number(state.heatFloor ?? 10), baseThreshold - Number(state.heat || 0))
+    : baseThreshold;
   const total = red + blue + neutral + ash;
   return {
     id: lid,
@@ -314,7 +355,7 @@ export function liveTally(state) {
 }
 
 export function computeFinalScores(state) {
-  const variant = state.variant === 'white' ? 'white' : state.variant === 'plain' ? 'plain' : 'classic';
+  const variant = state.variant === 'white' ? 'white' : state.variant === 'plain' ? 'plain' : state.variant === 'pressure' ? 'pressure' : 'classic';
   const points = livePoints(state);
   const lines = {};
   let redLines = 0;
@@ -331,10 +372,13 @@ export function computeFinalScores(state) {
     }
     lines[lid] = { ...d, winner };
   }
+  const bounty = state.pressure ? (state.bounty || { red: 0, blue: 0 }) : { red: 0, blue: 0 };
+  const redTotal = points.red + (bounty.red || 0);
+  const blueTotal = points.blue + (bounty.blue || 0);
   let winner = null;
   let decidedBy = 'points';
-  if (points.red > points.blue) winner = 'red';
-  else if (points.blue > points.red) winner = 'blue';
+  if (redTotal > blueTotal) winner = 'red';
+  else if (blueTotal > redTotal) winner = 'blue';
   else {
     winner = 'draw';
     decidedBy = 'draw';
@@ -343,8 +387,11 @@ export function computeFinalScores(state) {
     lines,
     redLines,
     blueLines,
-    redTotal: points.red,
-    blueTotal: points.blue,
+    redTotal,
+    blueTotal,
+    survivorRed: points.red,
+    survivorBlue: points.blue,
+    bounty,
     winner,
     decidedBy,
     variant,
@@ -540,19 +587,27 @@ function settleBursts(work, triggerCell = null) {
     const cutCells = selected.map((c) => c.cell);
     const cutCards = selected.map((c) => ({ cell: c.cell, cardId: c.cardId, owner: c.owner, value: c.value, trait: work.board[c.cell]?.trait || null }));
 
-    // 先整批结算：普通牌 0/0，余烬牌保留主人计 3 分，压力归 0。
-    for (const c of cutCards) {
-      const inst = work.board[c.cell];
-      const ember = inst.trait === 'ember';
-      inst.blank = true;
-      inst.ash = !ember;
-      inst.ember = ember;
-      if (!ember) inst.owner = null;
-      const ashValue = ember ? 0 : Number(work.ashPressure ?? ASH_PRESSURE);
-      inst.ashValue = ashValue;
-      inst.row = ashValue;
-      inst.col = ashValue;
-      inst.rotation = 0;
+    // 压力锅：被裁牌直接移除，空格可继续落子；普通局仍翻成废纸。
+    if (work.pressure) {
+      for (const c of cutCards) work.board[c.cell] = null;
+      work.cutCount = (work.cutCount || 0) + cutCards.length;
+      work.heat = (work.heat || 0) + cutCards.length;
+      work.bounty[work.turn] = (work.bounty[work.turn] || 0) + cutCards.length;
+    } else {
+      // 先整批结算：普通牌 0/0，余烬牌保留主人计 3 分，压力归 0。
+      for (const c of cutCards) {
+        const inst = work.board[c.cell];
+        const ember = inst.trait === 'ember';
+        inst.blank = true;
+        inst.ash = !ember;
+        inst.ember = ember;
+        if (!ember) inst.owner = null;
+        const ashValue = ember ? 0 : Number(work.ashPressure ?? ASH_PRESSURE);
+        inst.ashValue = ashValue;
+        inst.row = ashValue;
+        inst.col = ashValue;
+        inst.rotation = 0;
+      }
     }
 
     // 死灰局仍保留十字溅射；素版没有死灰/溅射。
@@ -595,8 +650,9 @@ function settleBursts(work, triggerCell = null) {
         line: lid,
         value: c.value,
         trait: c.trait,
-        ash: !work.board[c.cell]?.ember,
-        ember: Boolean(work.board[c.cell]?.ember),
+        ash: work.pressure ? false : !work.board[c.cell]?.ember,
+        ember: work.pressure ? false : Boolean(work.board[c.cell]?.ember),
+        removed: Boolean(work.pressure),
       });
     }
     for (const x of shielded) events.push({ type: 'shield', ...x, line: lid });
